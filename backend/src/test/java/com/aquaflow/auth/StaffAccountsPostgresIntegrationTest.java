@@ -28,8 +28,8 @@ class StaffAccountsPostgresIntegrationTest {
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     private static final String PASSWORD = "Test-only-password-2026";
 
-    @Test void adminCreatesBothRolesAndTheyLoginWithCorrectPermissions() throws Exception {
-        for (String role : new String[]{"SALES_STAFF", "DELIVERY_STAFF"}) {
+    @Test void adminCreatesSalesRoleAndItLogsInWithCorrectPermissions() throws Exception {
+        for (String role : new String[]{"SALES_STAFF"}) {
             String email = java.util.UUID.randomUUID()+"@staff.test";
             var request = new StaffRequests.Create("Staff Test", email, "0901234567", role, PASSWORD);
             String response = mvc.perform(post("/api/v1/admin/staff").with(user("admin").roles("ADMIN"))
@@ -50,7 +50,7 @@ class StaffAccountsPostgresIntegrationTest {
 
     @Test void passwordResetAndDisableInvalidateExistingTokens() throws Exception {
         String email = java.util.UUID.randomUUID()+"@staff.test";
-        var account = staff.create(new StaffRequests.Create("Test", email, null, "DELIVERY_STAFF", PASSWORD));
+        var account = staff.create(new StaffRequests.Create("Test", email, null, "SALES_STAFF", PASSWORD));
         String first = auth.login(new LoginRequest(email, PASSWORD)).accessToken();
         mvc.perform(put("/api/v1/admin/staff/"+account.id()+"/password").with(user("admin").roles("ADMIN"))
                 .contentType("application/json").content("{\"password\":\"New-test-password-2026\"}")).andExpect(status().isNoContent());
@@ -68,7 +68,7 @@ class StaffAccountsPostgresIntegrationTest {
         mvc.perform(get(base)).andExpect(status().isUnauthorized());
         mvc.perform(post(base).with(user("sales").roles("SALES_STAFF")).contentType("application/json").content("{}"))
             .andExpect(status().isForbidden());
-        for (String role : new String[]{"ADMIN", "CUSTOMER"}) {
+        for (String role : new String[]{"ADMIN", "CUSTOMER", "DELIVERY_STAFF"}) {
             mvc.perform(post(base).with(user("admin").roles("ADMIN")).contentType("application/json")
                 .content(json.writeValueAsString(new StaffRequests.Create("Test", "test@test.com", null, role, PASSWORD))))
                 .andExpect(status().isBadRequest());

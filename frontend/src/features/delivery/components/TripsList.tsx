@@ -22,7 +22,7 @@ type TripsListProps = {
   onOpen: (id: number) => void
 }
 
-/** Danh sách chuyến dạng dòng: nhóm theo việc cần làm, tìm theo số chuyến/tài xế/xe, lọc theo ngày. */
+/** Danh sách chuyến dạng dòng: nhóm theo việc cần làm, tìm theo số chuyến/nhân viên/xe, lọc theo ngày. */
 export function TripsList({ trips, loading, dueLabel, onOpen }: TripsListProps) {
   const [chosenGroup, setGroup] = useState<TripGroup | null>(null)
   const [range, setRange] = useState<Range>('7')
@@ -58,7 +58,7 @@ export function TripsList({ trips, loading, dueLabel, onOpen }: TripsListProps) 
             allowClear
             aria-label="Tìm chuyến"
             prefix={<Search size={16} className="af-input-icon" />}
-            placeholder="Số chuyến, tài xế, xe"
+            placeholder="Số chuyến, nhân viên phụ trách, xe"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -108,12 +108,12 @@ export function TripsList({ trips, loading, dueLabel, onOpen }: TripsListProps) 
             ),
           },
           {
-            title: 'Tài xế',
+            title: 'Nhân viên phụ trách',
             key: 'driver',
             ellipsis: true,
             render: (_, trip) => (
               <>
-                {trip.driverName ?? 'Chưa phân tài xế'}
+                {trip.driverName ?? 'Chưa có nhân viên phụ trách'}
                 {trip.vehicle && <small className="af-text-muted"> · {trip.vehicle}</small>}
               </>
             ),

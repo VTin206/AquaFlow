@@ -32,7 +32,7 @@ const show = (driver: boolean) =>
         <MemoryRouter initialEntries={['/start']}>
           <Routes>
             <Route path="/start" element={<LiveNotificationPopover driver={driver} />} />
-            <Route path="/driver" element={<p>Màn hình chuyến</p>} />
+            <Route path="/delivery" element={<p>Màn hình chuyến</p>} />
           </Routes>
         </MemoryRouter>
       </App>

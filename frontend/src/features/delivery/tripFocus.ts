@@ -4,7 +4,7 @@ import type { TripStatus } from './types'
 
 export type TripViewStatus = TripStatus | 'Đã hủy'
 /** Bước tiếp theo của chuyến, cũng là nút chính duy nhất ở chân ngăn kéo. */
-export type TripNext = 'addOrders' | 'assignDriver' | 'dispatch' | 'depart' | 'settle'
+export type TripNext = 'addOrders' | 'dispatch' | 'depart' | 'settle'
 
 /** Đưa trạng thái BE về cùng cách gọi với bản dùng thử; đã có kết quả đủ các điểm thì chờ đối soát. */
 export function liveTripStatus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): TripViewStatus {
@@ -15,15 +15,12 @@ export function liveTripStatus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): T
 }
 
 /** Theo thứ tự BE yêu cầu: có đơn → có tài xế → xuất kho → khởi hành → có kết quả đủ các điểm → đối soát. */
-export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'driverId' | 'orders'>): { focus: OrderFocus; next?: TripNext } {
+export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): { focus: OrderFocus; next?: TripNext } {
   const total = trip.orders.length
   if (trip.status === 'CANCELLED') return { focus: { tone: 'muted', title: 'Chuyến đã hủy' } }
   if (trip.status === 'COMPLETED') return { focus: { tone: 'done', title: 'Chuyến đã đối soát xong' } }
   if (trip.status === 'CREATED') {
     if (!total) return { next: 'addOrders', focus: { tone: 'action', title: 'Cần thêm đơn vào chuyến', description: 'Chuyến chưa có đơn nào.' } }
-    if (!trip.driverId) {
-      return { next: 'assignDriver', focus: { tone: 'action', title: 'Cần phân tài xế', description: 'Phải có tài xế mới xuất kho được.' } }
-    }
     const preparing = trip.orders.filter((order) => order.orderStatus === 'PREPARING').length
     if (preparing) {
       return {

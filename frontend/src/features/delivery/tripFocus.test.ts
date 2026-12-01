@@ -13,7 +13,7 @@ const trip = (status: 'CREATED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED', ord
 describe('liveTripFocus', () => {
   it('walks through the steps the backend requires, one primary action at a time', () => {
     expect(liveTripFocus(trip('CREATED', [], null)).next).toBe('addOrders')
-    expect(liveTripFocus(trip('CREATED', [stop('PREPARING')], null)).next).toBe('assignDriver')
+    expect(liveTripFocus(trip('CREATED', [stop('PREPARING')], null)).next).toBe('dispatch')
     expect(liveTripFocus(trip('CREATED', [stop('PREPARING'), stop('OUT_FOR_DELIVERY')])).next).toBe('dispatch')
     expect(liveTripFocus(trip('CREATED', [stop('OUT_FOR_DELIVERY')])).next).toBe('depart')
     expect(liveTripFocus(trip('IN_PROGRESS', [stop('DELIVERED', 'SUCCESS')])).next).toBe('settle')

@@ -64,7 +64,6 @@ export function StaffAccountsPage() {
               options={[
                 { value: 'all', label: <CountLabel label="Tất cả" count={countRole('all')} /> },
                 { value: 'SALES_STAFF', label: <CountLabel label="Bán hàng" count={countRole('SALES_STAFF')} /> },
-                { value: 'DELIVERY_STAFF', label: <CountLabel label="Giao hàng" count={countRole('DELIVERY_STAFF')} /> },
               ]}
             />
             <div className="af-staff-filters">
@@ -277,7 +276,7 @@ function AccountForm({
               <Input autoComplete="off" />
             </Form.Item>
             <Form.Item name="role" label="Vai trò" rules={[{ required: true }]}>
-              <Select options={['SALES_STAFF', 'DELIVERY_STAFF'].map((value) => ({ value, label: roleLabel(value) }))} />
+              <Select options={[{ value: 'SALES_STAFF', label: roleLabel('SALES_STAFF') }]} />
             </Form.Item>
           </>
         )}

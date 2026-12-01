@@ -55,7 +55,6 @@ public class LocalAccountBootstrap implements ApplicationRunner {
         transactions.executeWithoutResult(status -> {
             seed("admin", "ADMIN", "AquaFlow Admin", null);
             seed("sales", "SALES_STAFF", "AquaFlow Sales", null);
-            seed("driver", "DELIVERY_STAFF", "AquaFlow Driver", null);
             seed("customer", "CUSTOMER", "AquaFlow Customer", "0900000004");
         });
     }

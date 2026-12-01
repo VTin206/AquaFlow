@@ -47,8 +47,10 @@ test('lọc nhân viên theo vai trò, trạng thái và tìm theo tên/số đi
     </QueryClientProvider>,
   )
   expect(await screen.findByText('Nguyễn Bán')).toBeTruthy()
-  fireEvent.click(screen.getByText('Giao hàng'))
-  await waitFor(() => expect(screen.queryByText('Nguyễn Bán')).toBeNull())
+  fireEvent.click(screen.getByText('Bán hàng'))
+  expect(screen.getByText('Nguyễn Bán')).toBeTruthy()
+  expect(screen.queryByText('Trần Giao')).toBeNull()
+  fireEvent.click(screen.getByText('Tất cả'))
   expect(screen.getByText('Trần Giao')).toBeTruthy()
   expect(screen.getByText('Lê Nghỉ')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Tìm nhân viên'), { target: { value: '0902' } })

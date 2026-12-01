@@ -21,7 +21,6 @@ export function accountDestination(user: AuthUser | null, requested = '/') {
     '/orders',
     '/inventory',
     '/delivery',
-    '/driver',
     '/products',
     '/suppliers',
     '/customers',

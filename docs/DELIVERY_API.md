@@ -1,12 +1,14 @@
 # Delivery REST API
 
+Phương án 2: không còn workspace `/driver` và không tạo tài khoản giao hàng mới. SALES_STAFF quản lý toàn bộ vòng đời chuyến; `driver_id`/`driver_name` chỉ được giữ làm trường tương thích cho dữ liệu và client cũ.
+
 Migration V10 bổ sung chỉ mục và bảo vệ chi tiết hàng trên chuyến khỏi trùng lặp.
 Phụ thuộc Dispatch V9; không xuất kho lần hai khi khởi hành.
 
 ## Phân quyền
 
-- `ADMIN`, `SALES_STAFF`: tạo và cập nhật Trip, phân tài xế, thêm/bỏ đơn, Dispatch, hủy chuyến chưa chạy và đối soát.
-- `DELIVERY_STAFF`: chỉ đọc Trip được giao, khởi hành và ghi kết quả giao.
+- `ADMIN`, `SALES_STAFF`: tạo và cập nhật Trip, thêm/bỏ đơn, Dispatch, hủy chuyến chưa chạy và đối soát.
+- `DELIVERY_STAFF`: role legacy chỉ giữ để đọc dữ liệu cũ; không còn workspace tài xế riêng.
 - JWT bắt buộc; danh sách của tài xế được lọc bằng user ID phía server, không nhận tên/ID tài xế từ client để bỏ qua kiểm tra quyền.
 
 ## Tài nguyên
@@ -16,7 +18,7 @@ Base `/api/v1/delivery`.
 | Method | Path | Kết quả |
 | --- | --- | --- |
 | GET | `/trips` | Danh sách chuyến theo quyền |
-| POST | `/trips` | Tạo chuyến, `201` + `Location`; body `{driverId?, vehicle?}` |
+| POST | `/trips` | Tạo chuyến, `201` + `Location`; body `{vehicleId?, vehicle?}`. Nhân viên đang thao tác được tự gắn vào chuyến. |
 | GET | `/trips/{id}` | Chi tiết chuyến, đơn, hàng theo lô và biên bản đối soát |
 | PATCH | `/trips/{id}` | `{status: "CANCELLED"}`; chỉ hủy chuyến `CREATED` |
 | PUT | `/trips/{id}/driver` | `{driverId}`; tài xế phải active và có role DELIVERY_STAFF |
@@ -58,10 +60,10 @@ Biên bản ghi số liệu bàn giao thực tế, chưa thay thế module thanh
 
 - Chuyến: `CREATED → IN_PROGRESS → COMPLETED`; `CREATED → CANCELLED`.
 - Chỉ xếp đơn `DELIVERY` đang `PREPARING` vào Trip `CREATED`; một đơn không được có Assignment hoạt động thứ hai.
-- Chỉ Dispatch khi Trip có tài xế `DELIVERY_STAFF` đang hoạt động. Endpoint Trip-wide gọi từng Assignment bằng transaction riêng.
+- Chỉ Dispatch khi Trip có nhân viên phụ trách đang hoạt động. Endpoint Trip-wide gọi từng Assignment bằng transaction riêng.
 - Dispatch riêng Assignment yêu cầu chính đơn đó đang `PREPARING` và Assignment thuộc Trip mục tiêu, active; thất bại ở Assignment khác không rollback đơn đã Dispatch trước đó.
 - API Dispatch theo đơn cũng kiểm tra Assignment hoạt động, Trip `CREATED` và tài xế hợp lệ; không thể xuất DELIVERY trước khi gán Trip.
-- Khởi hành yêu cầu tài xế active, có đơn và mọi đơn đã Dispatch. Chi tiết hàng lấy từ phiếu xuất gốc; không trừ tồn lần nữa.
+- Khởi hành yêu cầu nhân viên phụ trách active, có đơn và mọi đơn đã Dispatch. Chi tiết hàng lấy từ phiếu xuất gốc; không trừ tồn lần nữa.
 - Giao thành công: đơn `DELIVERED`, ghi thời gian nhận và số hàng đã giao; thanh toán giữ nguyên.
 - Giao thất bại: giữ `OUT_FOR_DELIVERY`, bật `delivery_failed`, lưu lý do. Có thể ghi lần giao tiếp trên cùng chuyến.
 - Hủy Trip trước Dispatch giải phóng Assignment, giữ đơn `PREPARING` để điều phối lại.
@@ -73,7 +75,7 @@ Biên bản ghi số liệu bàn giao thực tế, chưa thay thế module thanh
 `400`: dữ liệu thiếu/sai; `401`: chưa đăng nhập; `403`: sai quyền hoặc truy cập chuyến của tài xế khác;
 `404`: không có tài nguyên; `409`: trạng thái xung đột, đơn đã được xếp, lặp kết quả thành công hoặc đối soát.
 
-FE `/delivery` và `/driver` gọi API thật cho tài khoản thật; demo vẫn dùng dữ liệu mẫu.
+ FE `/delivery` gọi API thật cho tài khoản thật; demo vẫn dùng dữ liệu mẫu.
 Giao diện có trạng thái tải, lỗi/thử lại, danh sách rỗng và làm mới sau thao tác; tự tải lại chuyến mỗi 15 giây.
 Tài xế có danh sách sản phẩm/lô/số lượng, nút gọi, chỉ đường và ghi kết quả; lịch sử giao đọc từ API.
 

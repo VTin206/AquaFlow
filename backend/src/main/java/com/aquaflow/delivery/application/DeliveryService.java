@@ -113,11 +113,11 @@ public class DeliveryService {
     @Transactional
     public TripResponse create(CreateTripRequest request, long actorId, boolean admin) {
         requireStoreStaff(admin);
-        String driverName = null;
-        if (request.driverId() != null) {
-            driverName = requireActiveDriver(request.driverId());
-            requireDriverFree(request.driverId(), driverName, null);
-        }
+        // The operator is now the SALES_STAFF member creating the trip. Keep
+        // driverId in the contract for old clients and historical records.
+        long operatorId = request.driverId() != null ? request.driverId() : actorId;
+        String driverName = requireActiveDriver(operatorId);
+        requireDriverFree(operatorId, driverName, null);
         String plate = DeliveryRepository.clean(request.vehicle());
         if (request.vehicleId() != null) {
             var vehicle = vehicles.lock(request.vehicleId());
@@ -127,7 +127,7 @@ public class DeliveryService {
             });
             plate = vehicle.plate();
         }
-        Long id = repository.createTrip(actorId, request.driverId(), driverName, plate, request.vehicleId());
+        Long id = repository.createTrip(actorId, operatorId, driverName, plate, request.vehicleId());
         return repository.viewTrip(repository.findTrip(id));
     }
 
@@ -214,8 +214,8 @@ public class DeliveryService {
         requireVisible(trip, actorId, admin);
         if ("IN_PROGRESS".equals(trip.status())) return repository.viewTrip(trip);
         requireStatus(trip, "CREATED");
-        if (trip.driverId() == null) throw new ConflictException("Chưa phân công tài xế");
-        requireActiveDriver(trip.driverId());
+        long operatorId = trip.driverId() != null ? trip.driverId() : trip.createdBy();
+        requireActiveDriver(operatorId);
         List<Long> orderIds = repository.assignedOrders(tripId);
         if (orderIds.isEmpty()) throw new ConflictException("Chuyến chưa có đơn hàng");
         for (Long orderId : orderIds) {
@@ -265,7 +265,8 @@ public class DeliveryService {
         requireStoreStaff(admin);
         TripRow trip = repository.lockTrip(tripId);
         requireStatus(trip, "IN_PROGRESS");
-        if (trip.driverId() == null) throw new ConflictException("Chuyến chưa có tài xế");
+        long operatorId = trip.driverId() != null ? trip.driverId() : trip.createdBy();
+        requireActiveDriver(operatorId);
         if (!repository.allOrdersHaveResult(tripId)) {
             throw new ConflictException("Vẫn còn đơn chưa ghi nhận kết quả giao");
         }
@@ -282,7 +283,7 @@ public class DeliveryService {
             throw new BadRequestException("Cần ghi lý do khi tiền hoặc vỏ bàn giao có chênh lệch");
         }
         // Only records the physical handover; it does NOT create a payment/refund or restock.
-        repository.settleTrip(tripId, actorId, trip.driverId(), request);
+        repository.settleTrip(tripId, actorId, operatorId, request);
         return repository.viewTrip(repository.findTrip(tripId));
     }
 
@@ -311,7 +312,7 @@ public class DeliveryService {
 
     private String requireActiveDriver(long driverId) {
         return repository.activeDriverName(driverId).orElseThrow(() ->
-                new BadRequestException("Tài xế không tồn tại, không hoạt động hoặc không có role DELIVERY_STAFF"));
+                new BadRequestException("Nhân viên phụ trách không tồn tại, không hoạt động hoặc không có role cửa hàng (SALES_STAFF/DELIVERY_STAFF)"));
     }
 
     private void rollbackPreparedRedelivery(long orderId) {

@@ -15,7 +15,7 @@ export function TripManifest({ trip, stops, settings }: { trip: Trip; stops: Ord
       <PrintHeader settings={settings} title="PHIẾU CHUYẾN GIAO HÀNG" code={trip.id} date={printDate()} />
       <section className="af-doc-meta af-doc-meta-grid">
         <span>
-          Tài xế: <strong>{trip.driver || 'Chưa phân tài xế'}</strong>
+          Nhân viên phụ trách: <strong>{trip.driver || 'Chưa có nhân viên phụ trách'}</strong>
         </span>
         <span>Biển số: {trip.vehicle ?? '—'}</span>
         <span>
@@ -66,7 +66,7 @@ export function TripManifest({ trip, stops, settings }: { trip: Trip; stops: Ord
           <small>(Ký, ghi rõ họ tên)</small>
         </div>
         <div>
-          <strong>Tài xế nhận hàng</strong>
+          <strong>Nhân viên nhận hàng</strong>
           <small>(Ký, ghi rõ họ tên)</small>
         </div>
       </section>

@@ -45,7 +45,6 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
   const { ops } = backend
   const detail = backend.useDetail(tripId)
   const collections = backend.useCollections(tripId)
-  const drivers = backend.useDrivers(canManage)
   const available = backend.useAvailable()
   const ordersQuery = useOrderList()
   const { data: settings } = useSettings()
@@ -97,7 +96,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
           <TripManifest
             trip={{
               id: `#${trip.id}`,
-              driver: trip.driverName ?? 'Chưa phân tài xế',
+              driver: trip.driverName ?? 'Nhân viên phụ trách',
               vehicle: trip.vehicle ?? undefined,
               orderIds: stopOrders.map((order) => order.id),
               createdAt: trip.createdAt,
@@ -108,15 +107,6 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
           />,
         ),
     },
-    ...(editable && next !== 'assignDriver'
-      ? [
-          {
-            key: 'driver',
-            label: trip.driverId ? 'Đổi tài xế' : 'Phân tài xế',
-            onClick: () => setAction({ kind: 'driver', tripId: trip.id }),
-          },
-        ]
-      : []),
     ...(editable && next !== 'addOrders'
       ? [{ key: 'add', label: 'Thêm đơn', onClick: () => setAction({ kind: 'add', tripId: trip.id }) }]
       : []),
@@ -126,10 +116,6 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
     !canManage && next !== 'depart' ? null : next === 'addOrders' ? (
       <Button type="primary" disabled={change.isPending} onClick={() => setAction({ kind: 'add', tripId: trip.id })}>
         Thêm đơn
-      </Button>
-    ) : next === 'assignDriver' ? (
-      <Button type="primary" disabled={change.isPending} onClick={() => setAction({ kind: 'driver', tripId: trip.id })}>
-        Phân tài xế
       </Button>
     ) : next === 'dispatch' ? (
       <Popconfirm
@@ -182,7 +168,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
                 Chuyến #{trip.id} <TripStatusTag status={liveTripStatus(trip)} />
               </span>
               <small>
-                {trip.driverName ?? 'Chưa phân tài xế'}
+                {trip.driverName ?? 'Nhân viên phụ trách'}
                 {trip.vehicle ? ` · ${trip.vehicle}` : ''}
               </small>
             </div>
@@ -285,7 +271,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
                           </Button>
                         </Popconfirm>
                       )}
-                      {editable && trip.driverId && stop.orderStatus === 'PREPARING' && (
+                      {editable && stop.orderStatus === 'PREPARING' && (
                         <Popconfirm
                           title={`Xuất kho đơn ${stop.orderCode}?`}
                           okText="Xuất kho"
@@ -342,7 +328,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
                     ))}
                   </ul>
                 ) : (
-                  <p className="af-order-more-empty">Tài xế chưa ghi khoản thu nào.</p>
+                  <p className="af-order-more-empty">Chưa ghi khoản thu nào.</p>
                 ),
               },
             ]}
@@ -364,11 +350,10 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
               : undefined
           }
           loading={change.isPending}
-          drivers={drivers.data ?? []}
+          drivers={[]}
           available={available.data ?? []}
-          optionError={action.kind === 'driver' ? drivers.error : action.kind === 'add' ? available.error : null}
+          optionError={action.kind === 'add' ? available.error : null}
           onRetry={() => {
-            void drivers.refetch()
             void available.refetch()
           }}
           onClose={() => setAction(null)}
@@ -451,7 +436,7 @@ function SettlementResult({ settlement }: { settlement: SettlementInput & { hand
                 value={settlement.depositConfirmed ?? 0}
                 tone={(settlement.depositConfirmed ?? 0) < (settlement.depositReported ?? 0) ? 'refund' : 'paid'}
               />{' '}
-              / tài xế báo {currency(settlement.depositReported ?? 0)}{' '}
+              / nhân viên báo {currency(settlement.depositReported ?? 0)}{' '}
               {(settlement.depositConfirmed ?? 0) !== (settlement.depositReported ?? 0) && <Tag color="red">Lệch</Tag>}
             </>
           ),

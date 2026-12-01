@@ -20,8 +20,10 @@ const byLabel: Record<string, RoleCode> = {
 /** Vai trò không nhận ra thì dùng quyền thấp nhất của nhân viên văn phòng. */
 export function roleOfUser(user: Pick<AuthUser, 'role'>): RoleCode {
   const raw = user.role.trim()
+  if (raw === 'DELIVERY_STAFF') return 'SALES_STAFF'
   if (raw in roleNames) return raw as RoleCode
-  return byLabel[raw.toLowerCase()] ?? 'SALES_STAFF'
+  const resolved = byLabel[raw.toLowerCase()] ?? 'SALES_STAFF'
+  return resolved === 'DELIVERY_STAFF' ? 'SALES_STAFF' : resolved
 }
 
 const pageRoles: Record<string, RoleCode[]> = {
@@ -29,8 +31,7 @@ const pageRoles: Record<string, RoleCode[]> = {
   '/orders': ['ADMIN', 'SALES_STAFF'],
   '/inventory': ['ADMIN', 'SALES_STAFF'],
   '/delivery': ['ADMIN', 'SALES_STAFF'],
-  // Màn hình tài xế chỉ dành cho tài khoản giao hàng; chủ cửa hàng theo dõi chuyến ở trang Giao hàng.
-  '/driver': ['DELIVERY_STAFF'],
+  '/driver': [],
   '/products': ['ADMIN', 'SALES_STAFF'],
   '/suppliers': ['ADMIN', 'SALES_STAFF'],
   '/customers': ['ADMIN', 'SALES_STAFF'],
@@ -45,7 +46,10 @@ const pageRoles: Record<string, RoleCode[]> = {
 export const canOpen = (role: RoleCode, path: string) => (pageRoles[path] ?? ['ADMIN']).includes(role)
 
 /** Trang mở đầu tiên sau khi đăng nhập. */
-export const homeOf = (role: RoleCode) => (role === 'DELIVERY_STAFF' ? '/driver' : '/')
+export const homeOf = (role: RoleCode) => {
+  void role
+  return '/'
+}
 
 /** Thao tác cần quyền riêng trong một trang. Backend vẫn phải kiểm tra lại. */
 const actionRoles = {

@@ -24,7 +24,7 @@ describe('FE1 access and API contracts', () => {
       expect(accountDestination(user, '//example.com')).toBe('/shop/orders')
     }
     expect(accountDestination({ name: 'Sales', role: 'SALES_STAFF' }, '/settings')).toBe('/')
-    expect(accountDestination({ name: 'Driver', role: 'DELIVERY_STAFF' })).toBe('/driver')
+    expect(accountDestination({ name: 'Driver', role: 'DELIVERY_STAFF' })).toBe('/')
     expect(accountDestination({ name: 'Admin', role: 'ADMIN' }, '/login')).toBe('/')
     expect(isStaff({ name: 'Unknown', role: 'unknown' })).toBe(false)
   })

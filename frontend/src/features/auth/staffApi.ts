@@ -7,7 +7,7 @@ export type StaffAccount = {
   role: 'SALES_STAFF' | 'DELIVERY_STAFF'
   status: 'ACTIVE' | 'INACTIVE'
 }
-export type StaffCreate = Pick<StaffAccount, 'fullName' | 'email' | 'role'> & { phone?: string; password: string }
+export type StaffCreate = Pick<StaffAccount, 'fullName' | 'email'> & { phone?: string; role: 'SALES_STAFF'; password: string }
 export type StaffUpdate = Pick<StaffAccount, 'fullName' | 'status'> & { phone?: string }
 const base = '/admin/staff'
 export const staffApi = {

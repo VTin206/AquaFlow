@@ -15,6 +15,7 @@ import java.util.Locale;
 @Transactional(readOnly = true)
 public class StaffAccountService {
     private static final List<String> STAFF = List.of("SALES_STAFF", "DELIVERY_STAFF");
+    private static final List<String> CREATABLE_STAFF = List.of("SALES_STAFF");
     private final UserRepository users;
     private final RoleRepository roles;
     private final PasswordEncoder passwords;
@@ -27,7 +28,7 @@ public class StaffAccountService {
     public UserResponse get(long id) { return view(staff(id)); }
     @Transactional
     public UserResponse create(StaffRequests.Create request) {
-        if (!STAFF.contains(request.role())) throw new BadRequestException("Invalid staff role");
+        if (!CREATABLE_STAFF.contains(request.role())) throw new BadRequestException("Only SALES_STAFF accounts can be created");
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         if (users.findByEmailIgnoreCase(email).isPresent()) throw new ConflictException("Email already exists");
         Role role = roles.findByCodeIgnoreCase(request.role()).orElseThrow(() -> new BadRequestException("Staff role not configured"));

@@ -2,14 +2,13 @@ import { useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Col, Form, Input, Modal, Row, Select } from 'antd'
 import { ModalTotalFooter } from '@/shared/components/ModalTotalFooter'
-import { QueryError } from '@/shared/components/QueryError'
 import { currency } from '@/shared/utils/format'
 import { modalWidth } from '@/shared/utils/modal'
 import { useTripBackend, type CreateResult } from '../tripBackend'
 import type { WaitingOrder } from './WaitingOrdersCard'
-import { driverLabel, suggestVehicle, vehicleBlocker, vehicleLabel } from '../vehiclePlan'
+import { suggestVehicle, vehicleBlocker, vehicleLabel } from '../vehiclePlan'
 
-type Values = { driverId?: number; vehicle?: string; vehicleId?: number }
+type Values = { vehicle?: string; vehicleId?: number }
 
 /** Tạo chuyến rồi thêm lần lượt từng đơn; đơn nào lỗi thì báo lại, các đơn khác vẫn ở trên chuyến. */
 export function CreateTripModal({
@@ -25,7 +24,6 @@ export function CreateTripModal({
   const client = useQueryClient()
   const backend = useTripBackend()
   const [form] = Form.useForm<Values>()
-  const drivers = backend.useDrivers()
   const vehicles = backend.useVehicles()
   const units = orders.reduce((sum, order) => sum + order.units, 0)
   const fleet = (vehicles.data ?? []).filter((vehicle) => vehicle.active)
@@ -92,23 +90,6 @@ export function CreateTripModal({
               </Form.Item>
             )}
           </Col>
-          <Col xs={24} sm={12}>
-            <Form.Item name="driverId" label="Tài xế">
-              <Select
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                loading={drivers.isPending}
-                popupMatchSelectWidth={false}
-                placeholder="Chọn sau cũng được"
-                options={drivers.data?.map((driver) => ({
-                  value: driver.id,
-                  label: driverLabel(driver),
-                  disabled: driver.busyTripId != null,
-                }))}
-              />
-            </Form.Item>
-          </Col>
         </Row>
         {fleet.length > 0 && !suggested && (
           <Alert
@@ -118,8 +99,6 @@ export function CreateTripModal({
             style={{ marginBottom: 16 }}
           />
         )}
-        {drivers.isError && drivers.error && <QueryError error={drivers.error} onRetry={drivers.refetch} />}
-        {drivers.data && !drivers.data.length && <Alert type="info" title="Chưa có tài xế đang hoạt động." style={{ marginBottom: 16 }} />}
       </Form>
       <h4 className="af-trip-stops-title">Đơn trên chuyến</h4>
       <ul className="af-trip-stops">

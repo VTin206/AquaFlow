@@ -227,8 +227,8 @@ describe('counter handover', () => {
 
   it('keeps delivery orders on the trip workflow', async () => {
     show(order)
-    // Đơn giao tận nơi chưa ở chuyến nào: chọn tài xế ngay trong chi tiết đơn, không bàn giao tại quầy.
-    expect(await screen.findByRole('button', { name: 'Giao cho tài xế' })).toBeTruthy()
+    // Đơn giao tận nơi được chuyển sang màn hình quản lý chuyến, không bàn giao tại quầy.
+    expect(await screen.findByRole('button', { name: 'Xếp chuyến' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull()
   })
 

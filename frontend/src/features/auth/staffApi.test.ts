@@ -24,14 +24,14 @@ describe('staff accounts and delivery REST resources', () => {
     expect(api.post).toHaveBeenNthCalledWith(1, '/delivery/trips/2/orders/3/collections', input)
     expect(api.post).toHaveBeenNthCalledWith(2, '/delivery/trips/2/orders/3/collections', input)
   })
-  it('keeps staff management private and directs drivers to their own workspace', () => {
+  it('keeps staff management private and routes legacy delivery accounts to the shared workspace', () => {
     expect(canOpen('ADMIN', '/staff')).toBe(true)
     for (const role of ['SALES_STAFF', 'DELIVERY_STAFF'] as const) {
       expect(canOpen(role, '/staff')).toBe(false)
       expect(canOpen(role, '/settings')).toBe(false)
     }
-    expect(homeOf('DELIVERY_STAFF')).toBe('/driver')
-    expect(canOpen('DELIVERY_STAFF', '/driver')).toBe(true)
+    expect(homeOf('DELIVERY_STAFF')).toBe('/')
+    expect(canOpen('DELIVERY_STAFF', '/delivery')).toBe(false)
     expect(canOpen('ADMIN', '/driver')).toBe(false)
     expect(canOpen('SALES_STAFF', '/driver')).toBe(false)
     expect(canOpen('SALES_STAFF', '/delivery')).toBe(true)

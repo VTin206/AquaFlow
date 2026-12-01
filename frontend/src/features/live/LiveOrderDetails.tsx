@@ -21,10 +21,9 @@ import { QueryError } from '@/shared/components/QueryError'
 import { currency } from '@/shared/utils/format'
 import { dueTone } from '@/shared/utils/money'
 import { useStaff } from '@/features/auth/useStaff'
+import { useAuth } from '@/features/auth/useAuth'
 import { can } from '@/features/auth/permissions'
 import { OrderIntakeModal } from '@/features/orders/components/OrderIntakeModal'
-import { AssignDriverModal } from '@/features/delivery/components/AssignDriverModal'
-import { activeTripOf } from '@/features/delivery/driverChoices'
 import { Pencil } from 'lucide-react'
 import { tripLabels } from '@/features/delivery/deliveryApi'
 import { catalogApi } from './catalogApi'
@@ -72,12 +71,12 @@ const paymentTagColors: Record<keyof typeof paymentStatusLabels, string> = {
  */
 export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => void }) {
   const staff = useStaff()
-  const canManage = staff?.role === 'ADMIN' || staff?.role === 'SALES_STAFF'
+  const { user } = useAuth()
+  const canManage = (staff?.role === 'ADMIN' || staff?.role === 'SALES_STAFF') && user?.role !== 'DELIVERY_STAFF'
   // Nhận trả hàng làm giảm doanh thu và có thể hoàn tiền nên chỉ chủ cửa hàng (BE cũng chặn).
   const canTakeReturns = staff?.role === 'ADMIN'
   const [returning, setReturning] = useState(false)
   const [editingOrder, setEditingOrder] = useState(false)
-  const [assigningDriver, setAssigningDriver] = useState(false)
   const canEdit = !!staff && can(staff.role, 'editOrder')
   const returns = useOrderReturns(id)
   const activity = useOrderActivity(id, canManage)
@@ -233,23 +232,11 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
           </Button>
         </Popconfirm>
       ) : canDispatch(order) ? (
-        // Đơn chưa ở chuyến nào: chọn tài xế ngay tại đây; đã ở chuyến thì mở trang Giao hàng như cũ.
-        canSeeTrips &&
-        trips.isSuccess &&
-        !activeTripOf(
-          order.id,
-          trips.data.map((entry) => entry.trip),
-        ) ? (
-          <Button type="primary" disabled={update.isPending} onClick={() => setAssigningDriver(true)}>
-            Giao cho tài xế
+        <Link to="/delivery" onClick={onClose}>
+          <Button type="primary" disabled={update.isPending}>
+            Xếp chuyến
           </Button>
-        ) : (
-          <Link to="/delivery" onClick={onClose}>
-            <Button type="primary" disabled={update.isPending}>
-              Xếp chuyến
-            </Button>
-          </Link>
-        )
+        </Link>
       ) : null
     ) : null
 
@@ -538,7 +525,6 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
     >
       {printer.portal}
       {editingOrder && order && <OrderIntakeModal editing={order} onClose={() => setEditingOrder(false)} />}
-      {assigningDriver && order && <AssignDriverModal order={order} onClose={() => setAssigningDriver(false)} />}
       {returning && order && (
         <LiveOrderReturnModal
           order={{

@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from '@/app/layouts/AppLayout'
-import { DriverLayout } from '@/app/layouts/DriverLayout'
 import { ThemedArea } from '@/app/layouts/ThemedArea'
 import { RequireAuth } from './RequireAuth'
 import { RequireCustomer } from './RequireCustomer'
@@ -16,7 +15,6 @@ const CustomersPage = lazy(() => import('@/features/customers/CustomersPage').th
 const SuppliersPage = lazy(() => import('@/features/suppliers/SuppliersPage').then((m) => ({ default: m.SuppliersPage })))
 const DeliveryPage = lazy(() => import('@/features/delivery/DeliveryPage').then((m) => ({ default: m.DeliveryPage })))
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
-const DriverPage = lazy(() => import('@/features/delivery/DriverPage').then((m) => ({ default: m.DriverPage })))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const StaffAccountsPage = lazy(() => import('@/features/auth/StaffAccountsPage').then((m) => ({ default: m.StaffAccountsPage })))
 const ActivityPage = lazy(() => import('@/features/activity/ActivityPage').then((m) => ({ default: m.ActivityPage })))
@@ -82,16 +80,6 @@ export function App() {
             <Route path="articles" element={<ArticlesPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-          {/* Nhân viên giao hàng dùng khung riêng, không vào trang quản lý. */}
-          <Route
-            element={
-              <ThemedArea>
-                <DriverLayout />
-              </ThemedArea>
-            }
-          >
-            <Route path="driver" element={<DriverPage />} />
           </Route>
         </Route>
       </Routes>

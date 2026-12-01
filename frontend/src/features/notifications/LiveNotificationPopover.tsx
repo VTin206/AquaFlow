@@ -94,7 +94,7 @@ export function LiveNotificationPopover({ driver = false }: { driver?: boolean }
       navigate('/inventory')
     } else if (item.entityType === 'TRIP') {
       close()
-      navigate('/driver')
+      navigate('/delivery')
     }
   }
 

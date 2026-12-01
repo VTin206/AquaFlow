@@ -98,7 +98,7 @@ public class DeliveryRepository {
     public List<DriverResponse> drivers() {
         return jdbc.query("""
                 SELECT u.id, u.full_name FROM users u JOIN roles r ON r.id = u.role_id
-                WHERE u.status = 'ACTIVE' AND r.code = 'DELIVERY_STAFF' ORDER BY u.full_name, u.id
+                WHERE u.status = 'ACTIVE' AND r.code IN ('ADMIN', 'SALES_STAFF', 'DELIVERY_STAFF') ORDER BY u.full_name, u.id
                 """, (rs, i) -> new DriverResponse(rs.getLong("id"), rs.getString("full_name")));
     }
 
@@ -149,7 +149,7 @@ public class DeliveryRepository {
     public Optional<String> activeDriverName(long driverId) {
         return jdbc.query("""
                 SELECT u.full_name FROM users u JOIN roles r ON r.id = u.role_id
-                WHERE u.id = ? AND u.status = 'ACTIVE' AND r.code = 'DELIVERY_STAFF'
+                WHERE u.id = ? AND u.status = 'ACTIVE' AND r.code IN ('ADMIN', 'SALES_STAFF', 'DELIVERY_STAFF')
                 """, (rs, i) -> rs.getString(1), driverId).stream().findFirst();
     }
 
@@ -201,7 +201,7 @@ public class DeliveryRepository {
                 JOIN roles r ON r.id = u.role_id
                 WHERE a.order_id = ? AND a.active
                   AND t.status = 'CREATED'
-                  AND u.status = 'ACTIVE' AND r.code = 'DELIVERY_STAFF'
+                  AND u.status = 'ACTIVE' AND r.code IN ('ADMIN', 'SALES_STAFF', 'DELIVERY_STAFF')
                 ORDER BY a.id
                 LIMIT 2
                 FOR UPDATE OF t, a
@@ -222,7 +222,7 @@ public class DeliveryRepository {
                 JOIN roles r ON r.id = u.role_id
                 WHERE a.trip_id = ? AND a.order_id = ? AND a.active
                   AND t.status = 'CREATED'
-                  AND u.status = 'ACTIVE' AND r.code = 'DELIVERY_STAFF'
+                  AND u.status = 'ACTIVE' AND r.code IN ('ADMIN', 'SALES_STAFF', 'DELIVERY_STAFF')
                 FOR UPDATE OF t, a
                 """, (rs, row) -> rs.getLong("id"), tripId, orderId).isEmpty();
         if (!valid) {

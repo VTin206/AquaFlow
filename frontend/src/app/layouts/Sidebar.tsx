@@ -144,13 +144,13 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapse }: Sid
             <strong>Đơn hàng:</strong> tạo đơn hoặc nhận đơn từ trang khách, xác nhận rồi chuẩn bị hàng.
           </li>
           <li>
-            <strong>Giao hàng:</strong> xếp đơn vào chuyến, chọn tài xế, xuất kho.
+            <strong>Giao hàng:</strong> xếp đơn vào chuyến, xuất kho và theo dõi chuyến.
           </li>
           <li>
-            <strong>Tài xế:</strong> đăng nhập tài khoản giao hàng trên điện thoại, khởi hành và ghi kết quả từng điểm giao.
+            <strong>Nhân viên phụ trách:</strong> khởi hành, ghi kết quả từng điểm giao và đối soát chuyến.
           </li>
           <li>
-            <strong>Giao hàng:</strong> đối soát tiền và vỏ khi tài xế về.
+            <strong>Giao hàng:</strong> đối soát tiền và vỏ khi chuyến hoàn tất.
           </li>
         </ol>
         <p className="af-form-hint">Trên máy tính, nhấn Ctrl + K để tìm nhanh.</p>
