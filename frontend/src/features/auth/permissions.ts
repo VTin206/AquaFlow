@@ -40,7 +40,7 @@ const pageRoles: Record<string, RoleCode[]> = {
   // Nội dung công khai trên trang khách: chỉ chủ cửa hàng sửa (BE: /api/v1/admin/shop-articles).
   '/articles': ['ADMIN'],
   '/settings': ['ADMIN'],
-  '/staff': ['ADMIN'],
+  '/staff': [],
 }
 
 export const canOpen = (role: RoleCode, path: string) => (pageRoles[path] ?? ['ADMIN']).includes(role)

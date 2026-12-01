@@ -449,16 +449,17 @@ class DeliveryPostgresIntegrationTest {
     @Test
     void restResourcesEnforceRolesAndExposeOnlyOwnDriverTrips() throws Exception {
         String base = "/api/v1/delivery/trips";
+        long salesId = user("SALES_STAFF", UUID.randomUUID() + "-sales@delivery.test");
         mvc.perform(get(base)).andExpect(status().isUnauthorized());
         mvc.perform(post(base).with(actor(driverId, "DELIVERY_STAFF")).contentType("application/json").content("{}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(base).with(actor(ownerId, "SALES_STAFF")).contentType("application/json").content("{}"))
+        mvc.perform(post(base).with(actor(salesId, "SALES_STAFF")).contentType("application/json").content("{}"))
                 .andExpect(status().isCreated());
         mvc.perform(post(base).with(actor(ownerId, "ADMIN")).contentType("application/json").content("{}"))
                 .andExpect(status().isCreated()).andExpect(header().exists("Location"));
         long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
         mvc.perform(get(base + "/" + trip).with(actor(otherDriverId, "DELIVERY_STAFF"))).andExpect(status().isForbidden());
-        mvc.perform(get(base + "/" + trip).with(actor(ownerId, "SALES_STAFF"))).andExpect(status().isOk());
+        mvc.perform(get(base + "/" + trip).with(actor(salesId, "SALES_STAFF"))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/delivery/drivers").with(actor(driverId, "DELIVERY_STAFF"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/delivery/drivers").with(actor(ownerId, "ADMIN"))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/delivery/available-orders").with(actor(ownerId, "ADMIN"))).andExpect(status().isOk());
@@ -485,6 +486,32 @@ class DeliveryPostgresIntegrationTest {
         mvc.perform(put(base + "/" + trip + "/settlement").with(actor(ownerId, "ADMIN"))
                 .contentType("application/json").content("{\"cashReported\":-1,\"cashConfirmed\":0,\"bottlesExpected\":0,\"bottlesConfirmed\":0}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ownerCanCompleteATripWithoutAssigningAStaffAccount() throws Exception {
+        String base = "/api/v1/delivery/trips";
+        var owner = actor(ownerId, "ADMIN");
+        var trip = mvc.perform(post(base).with(owner).contentType("application/json").content("{}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.driverId").value(ownerId))
+                .andReturn().getResponse().getHeader("Location");
+
+        mvc.perform(post(base).with(owner).contentType("application/json").content("{}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post(trip + "/orders").with(owner).contentType("application/json")
+                        .content("{\"orderId\":" + orderId + "}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post(trip + "/dispatch").with(owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orders[0].orderStatus").value("OUT_FOR_DELIVERY"));
+        mvc.perform(put(trip + "/departure").with(owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+        mvc.perform(post(trip + "/orders/" + orderId + "/attempts").with(owner).contentType("application/json")
+                        .content("{\"outcome\":\"SUCCESS\",\"recipientName\":\"Nguyen A\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(put(trip + "/settlement").with(owner).contentType("application/json")
+                        .content("{\"cashReported\":0,\"cashConfirmed\":0,\"bottlesExpected\":0,\"bottlesConfirmed\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.orders[0].orderStatus").value("DELIVERED"));
     }
 
     @Test

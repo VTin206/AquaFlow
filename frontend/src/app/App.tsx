@@ -16,7 +16,6 @@ const SuppliersPage = lazy(() => import('@/features/suppliers/SuppliersPage').th
 const DeliveryPage = lazy(() => import('@/features/delivery/DeliveryPage').then((m) => ({ default: m.DeliveryPage })))
 const ReportsPage = lazy(() => import('@/features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
-const StaffAccountsPage = lazy(() => import('@/features/auth/StaffAccountsPage').then((m) => ({ default: m.StaffAccountsPage })))
 const ActivityPage = lazy(() => import('@/features/activity/ActivityPage').then((m) => ({ default: m.ActivityPage })))
 const ArticlesPage = lazy(() => import('@/features/articles/ArticlesPage').then((m) => ({ default: m.ArticlesPage })))
 const ShopLayout = lazy(() => import('@/features/shop/ShopLayout').then((m) => ({ default: m.ShopLayout })))
@@ -73,7 +72,6 @@ export function App() {
             <Route path="products" element={<ProductsPage />} />
             <Route path="customers" element={<CustomersPage />} />
             <Route path="suppliers" element={<SuppliersPage />} />
-            <Route path="staff" element={<StaffAccountsPage />} />
             <Route path="delivery" element={<DeliveryPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="activity" element={<ActivityPage />} />

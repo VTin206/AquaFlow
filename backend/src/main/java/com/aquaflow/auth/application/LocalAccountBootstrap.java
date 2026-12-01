@@ -20,7 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
- * Optional local-only seed for one account per role. Credentials are supplied via environment variables
+ * Optional local-only seed for the owner and a customer. Credentials are supplied via environment variables
  * and are never committed or changed when an account already exists.
  */
 @Component
@@ -54,7 +54,6 @@ public class LocalAccountBootstrap implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         transactions.executeWithoutResult(status -> {
             seed("admin", "ADMIN", "AquaFlow Admin", null);
-            seed("sales", "SALES_STAFF", "AquaFlow Sales", null);
             seed("customer", "CUSTOMER", "AquaFlow Customer", "0900000004");
         });
     }

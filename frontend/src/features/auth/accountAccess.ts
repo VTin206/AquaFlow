@@ -27,7 +27,6 @@ export function accountDestination(user: AuthUser | null, requested = '/') {
     '/reports',
     '/activity',
     '/settings',
-    '/staff',
   ]
   if (staffPaths.includes(requested) && canOpen(roleOfUser(user), requested)) return requested
   return homeOf(roleOfUser(user))

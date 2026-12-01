@@ -9,7 +9,6 @@ import {
   Package,
   ShoppingBag,
   Truck,
-  UserCog,
   Users,
 } from 'lucide-react'
 
@@ -31,7 +30,6 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
       { path: '/products', label: 'Sản phẩm', icon: Package },
       { path: '/suppliers', label: 'Nhà cung cấp', icon: Building2 },
       { path: '/customers', label: 'Khách hàng', icon: Users },
-      { path: '/staff', label: 'Nhân viên', icon: UserCog },
       { path: '/articles', label: 'Bài viết', icon: Newspaper },
       { path: '/reports', label: 'Báo cáo', icon: FileBarChart },
       { path: '/activity', label: 'Nhật ký', icon: History },

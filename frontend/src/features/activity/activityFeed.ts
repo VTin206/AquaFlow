@@ -61,7 +61,6 @@ export const entityPages: Record<string, { path: string; label: string }> = {
   DISPATCH: { path: '/inventory', label: 'Mở trang Kho hàng' },
   INVENTORY_RETURN: { path: '/inventory', label: 'Mở trang Kho hàng' },
   DELIVERY_TRIP: { path: '/delivery', label: 'Mở trang Giao hàng' },
-  STAFF_ACCOUNT: { path: '/staff', label: 'Mở trang Nhân viên' },
   SHOP_ARTICLE: { path: '/articles', label: 'Mở trang Bài viết' },
   STOCK_ADJUSTMENT: { path: '/inventory', label: 'Mở trang Kho hàng' },
 }

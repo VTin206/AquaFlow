@@ -1,6 +1,6 @@
 # Delivery REST API
 
-Phương án 2: không còn workspace `/driver` và không tạo tài khoản giao hàng mới. SALES_STAFF quản lý toàn bộ vòng đời chuyến; `driver_id`/`driver_name` chỉ được giữ làm trường tương thích cho dữ liệu và client cũ.
+Chủ cửa hàng (`ADMIN`) xử lý toàn bộ vòng đời chuyến trên `/delivery`. Tài khoản `SALES_STAFF` hiện có giữ các quyền đã được cấp. Các trường `driver_id` và `driver_name` phục vụ dữ liệu và client cũ. Xem [API tài khoản nhân viên cũ](STAFF_ACCOUNTS_API.md).
 
 Migration V10 bổ sung chỉ mục và bảo vệ chi tiết hàng trên chuyến khỏi trùng lặp.
 Phụ thuộc Dispatch V9; không xuất kho lần hai khi khởi hành.
@@ -77,7 +77,7 @@ Biên bản ghi số liệu bàn giao thực tế, chưa thay thế module thanh
 
  FE `/delivery` gọi API thật cho tài khoản thật; demo vẫn dùng dữ liệu mẫu.
 Giao diện có trạng thái tải, lỗi/thử lại, danh sách rỗng và làm mới sau thao tác; tự tải lại chuyến mỗi 15 giây.
-Tài xế có danh sách sản phẩm/lô/số lượng, nút gọi, chỉ đường và ghi kết quả; lịch sử giao đọc từ API.
+Người vận hành xem sản phẩm, lô, số lượng, gọi khách, mở chỉ đường và ghi kết quả ngay trên trang Giao hàng. Lịch sử giao đọc từ API.
 
 ## Kiểm thử
 
@@ -87,5 +87,4 @@ quyền theo tài xế và role, HTTP 201/Location, validation, chống nhân đ
 và hai chuyến đồng thời tranh một đơn. Các test giao hàng không tạo payment hoặc nhập lại tồn.
 
 FE: `npm test` kiểm tra adapter gửi đúng method/path/body và giữ nguyên lỗi 403.
-Kiểm tra thủ công: đăng nhập ADMIN → xuất kho đơn DELIVERY → Giao hàng → tạo chuyến →
-phân tài xế → thêm đơn → khởi hành; đăng nhập tài xế để ghi kết quả; ADMIN đối soát.
+Để kiểm tra thủ công, đăng nhập ADMIN, tạo chuyến trên trang Giao hàng, thêm đơn DELIVERY đang chuẩn bị, xuất kho, khởi hành, ghi kết quả và đối soát.
