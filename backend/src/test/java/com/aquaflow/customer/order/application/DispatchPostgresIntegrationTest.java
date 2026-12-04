@@ -282,15 +282,17 @@ class DispatchPostgresIntegrationTest {
     }
 
     @Test
-    void deliveryDispatchRejectsATripWithoutAnActiveDriver() throws Exception {
-        batch("NO-DRIVER", 10, 5);
+    void deliveryDispatchUsesTripCreatorWhenDriverIsOmitted() throws Exception {
+        batch("CREATOR-AS-DRIVER", 10, 5);
         prepare();
         long tripId = delivery.create(new com.aquaflow.delivery.api.DeliveryDtos.CreateTripRequest(null, null), actorId, true).id();
         delivery.addOrder(tripId, new com.aquaflow.delivery.api.DeliveryDtos.AddOrderRequest(orderId), actorId, true);
 
-        assertThatThrownBy(() -> dispatches.create(orderId, actorId)).isInstanceOf(ConflictException.class);
+        assertThat(jdbc.queryForObject("SELECT driver_id FROM delivery_trips WHERE id = ?", Long.class, tripId))
+                .isEqualTo(actorId);
+        assertThat(dispatches.create(orderId, actorId).orderStatus()).isEqualTo(OrderStatus.OUT_FOR_DELIVERY);
         mvc.perform(post(url()).with(staff())).andExpect(status().isConflict());
-        assertUnchanged();
+        assertThat(dispatches.list(orderId)).hasSize(1);
     }
 
     @Test
