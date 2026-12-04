@@ -17,13 +17,13 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Chuyển khoản qua SePay. Mỗi đơn có một mã thanh toán (AQF + 8 ký tự) để khách ghi vào nội dung chuyển khoản.
+ * Chuyển khoản qua SePay. Mỗi đơn có một mã thanh toán (DH + 8 ký tự) để khách ghi vào nội dung chuyển khoản.
  * Webhook chỉ tự ghi phiếu thu khi đúng tài khoản cửa hàng, tiền vào, đúng mã và đúng số còn phải thu; các trường hợp
  * khác được lưu lại để nhân viên đối soát thủ công. Mỗi giao dịch SePay chỉ được ghi một lần.
  */
 @Service
 public class SepayService {
-    static final String PREFIX = "AQF";
+    static final String PREFIX = "DH";
     static final String ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
     static final int LENGTH = 8;
     private static final Pattern CODE = Pattern.compile(PREFIX + "[" + ALPHABET + "]{" + LENGTH + "}");

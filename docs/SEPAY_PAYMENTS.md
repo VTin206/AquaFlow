@@ -2,7 +2,7 @@
 
 ## Quy tắc
 
-- Mỗi đơn có một mã thanh toán dạng `AQF` + 8 ký tự (bỏ 0/O/1/I/L), ví dụ `AQF7K2M9QXP`. Khách ghi mã vào nội dung chuyển khoản.
+- Mỗi đơn có một mã thanh toán dạng `DH` + 8 ký tự (bỏ 0/O/1/I/L), ví dụ `DH7K2M9QXP`. Khách ghi mã vào nội dung chuyển khoản.
 - Mã được tạo khi khách mở thông tin thanh toán lần đầu. Số tiền luôn bằng số còn phải thu hiện tại; nếu nhân viên đã thu một phần thì mã giữ nguyên, số tiền giảm theo.
 - Webhook chỉ tự ghi phiếu thu khi **đủ cả** các điều kiện: tiền vào, đúng số tài khoản trong Cài đặt cửa hàng, có mã thanh toán hợp lệ, đơn đã xác nhận và chưa hủy, số tiền **bằng đúng** số còn phải thu.
 - Phiếu thu tự động là `BANK_TRANSFER`, mã giao dịch `SEPAY-<id SePay>`, người ghi hiển thị "SePay (tự động)". Phiếu đi qua cùng sổ `payments`/`payment_allocations` nên công nợ, báo cáo và trạng thái thanh toán cập nhật như phiếu nhân viên ghi ([thanh toán và công nợ](PAYMENTS_RECEIVABLES.md)).
@@ -30,7 +30,7 @@ Nhân viên xử lý các giao dịch này bằng màn ghi phiếu thu/hoàn hi�
 `payment-request` trả:
 
 ```json
-{ "orderId": 12, "status": "PENDING", "paymentCode": "AQF7K2M9QXP", "amount": 100000,
+{ "orderId": 12, "status": "PENDING", "paymentCode": "DH7K2M9QXP", "amount": 100000,
   "bankName": "MB Bank", "bankAccount": "0123456789", "bankHolder": "AQUAFLOW" }
 ```
 
@@ -49,7 +49,7 @@ Số tài khoản nhận tiền lấy từ **Cài đặt cửa hàng → Ngân h
 
 Trên SePay (my.sepay.vn):
 
-1. **Cấu hình công ty → Cấu trúc mã thanh toán**: tiền tố `AQF`, hậu tố 8 ký tự chữ và số.
+1. **Cấu hình công ty → Cấu trúc mã thanh toán**: tiền tố `DH` (mặc định của SePay), hậu tố 8 ký tự chữ và số.
 2. **Tích hợp WebHooks → Thêm**: sự kiện *Có tiền vào*, URL `https://<tên miền>/api/v1/payments/sepay/webhook`, chứng thực *API Key* bằng `SEPAY_WEBHOOK_API_KEY`, **không** bỏ qua giao dịch thiếu mã (để chúng vào danh sách đối soát).
 3. Chạy máy cá nhân thì mở đường hầm HTTPS (`cloudflared tunnel --url http://localhost:8080` hoặc ngrok) và dùng URL đó.
 
