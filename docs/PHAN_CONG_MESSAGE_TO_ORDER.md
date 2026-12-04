@@ -4,7 +4,7 @@
 
 Giúp khách đặt nước bằng tin nhắn trên Website Chat và Zalo OA, giảm việc nhập lại thông tin đơn. AquaFlow lập bản nháp để khách kiểm tra và chỉnh sửa. Đơn chính thức và giữ kho chỉ phát sinh khi khách xác nhận. Với khách chọn chuyển khoản, SePay giúp đối soát giao dịch và cập nhật trạng thái thanh toán của đơn.
 
-Giữ bộ phân tích mock để đội phát triển kiểm tra luồng từ tin nhắn đến xác nhận đơn trên máy cá nhân và trong CI mà không cần API key hoặc kết nối Gemini. Dùng Gemini khi nghiệm thu khả năng hiểu cách nhắn tự nhiên của khách.
+Website Chat và Zalo OA dùng Gemini để phân tích tin nhắn tiếng Việt, trích xuất sản phẩm, số lượng và thông tin giao hàng. Backend đối chiếu kết quả với danh mục thực tế và hỏi lại khách khi thông tin thiếu hoặc chưa rõ.
 
 ## Hiện trạng
 
@@ -14,12 +14,12 @@ Nhánh làm việc là `feat/be-message-to-order`. Website Chat, đơn nháp, pa
 
 | Task | Người | Việc cần làm và tiêu chí bàn giao |
 |---|---|---|
-| **1. Backend + Gemini** | Người 1 | Thêm Gemini qua `OrderMessageParser`, giữ mock cho local và CI. Kiểm tra tin thiếu giờ giao, sản phẩm mơ hồ, dữ liệu sai và timeout. Bàn giao cấu hình Gemini và kết quả test. |
-| **2. Website Chat + thanh toán** | Người 2 | Dùng hai tài khoản để kiểm tra quyền truy cập nháp, sửa sản phẩm và thông tin giao, hủy và xác nhận lặp. Hiển thị QR, mã thanh toán và trạng thái từ backend ở trang chi tiết đơn. Chạy với mock trước, rồi chạy lại với Gemini và SePay Test Mode. Bàn giao ảnh hoặc video cho thấy một đơn được tạo, kho được giữ một lần và trạng thái thanh toán cập nhật đúng. |
+| **1. Backend + Gemini** | Người 1 | Tích hợp Gemini qua `OrderMessageParser` và chọn làm bộ phân tích mặc định khi chạy ứng dụng. Đọc `GEMINI_API_KEY` từ cấu hình backend. Kiểm tra tin thiếu giờ giao, sản phẩm mơ hồ, dữ liệu sai và timeout. Bàn giao cấu hình và kết quả kiểm thử với Gemini thật. |
+| **2. Website Chat + thanh toán** | Người 2 | Dùng hai tài khoản để kiểm tra quyền truy cập nháp, sửa sản phẩm và thông tin giao, hủy và xác nhận lặp. Hiển thị QR, mã thanh toán và trạng thái từ backend ở trang chi tiết đơn. Nghiệm thu luồng chat với Gemini và thanh toán với SePay Test Mode. Bàn giao ảnh hoặc video cho thấy một đơn được tạo, kho được giữ một lần và trạng thái thanh toán cập nhật đúng. |
 | **3. Zalo OA + xác minh điện thoại** | Người 3 | Chuẩn bị OA, quyền gửi tin Tư vấn và Twilio Verify. Đăng ký webhook HTTPS và kiểm thử người dùng chưa liên kết, xác minh OTP, liên kết hồ sơ theo số đã xác minh và xác nhận đơn. Bàn giao kết quả thử trên Zalo thật, gồm ca gửi lại webhook không phát sinh đơn trùng. |
 | **4. SePay** | Người 4 | Tạo mã thanh toán sau khi khách xác nhận đơn `MESSAGE`. Xác thực webhook, đối chiếu tài khoản nhận, chiều tiền vào, mã thanh toán và số tiền còn phải thu. Ghi nhận `BANK_TRANSFER` đúng một lần theo mã giao dịch SePay qua nghiệp vụ [thanh toán và công nợ](PAYMENTS_RECEIVABLES.md). Chuyển giao dịch sai mã, thiếu hoặc thừa tiền sang đối soát thủ công. Bàn giao API cho Task 2 và kết quả SePay Test Mode. |
 
-Task 1, Task 3 và Task 4 có thể làm song song. Task 2 kiểm tra luồng chat bằng mock trước, sau đó phối hợp với Task 1 để thử Gemini và Task 4 để thử thanh toán trên SePay Test Mode.
+Task 1, Task 3 và Task 4 có thể làm song song. Task 2 và Task 3 phối hợp với Task 1 để nghiệm thu Gemini trên Website Chat và Zalo. Task 2 phối hợp với Task 4 để thử thanh toán trên SePay Test Mode.
 
 ## Tra nhanh khi chạy và nghiệm thu
 
@@ -45,7 +45,7 @@ Các endpoint dưới đây dùng prefix `/api/v1/message-orders` và yêu cầu
 | Tích hợp | Biến môi trường và lưu ý |
 |---|---|
 | PostgreSQL test | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. Kiểm tra Flyway `V40__message_to_order.sql` trên database độc lập. |
-| Gemini | `GEMINI_API_KEY` cho provider sẽ triển khai ở Task 1. Parser hiện tại là mock. |
+| Gemini | Cấu hình `GEMINI_API_KEY` trên backend để chạy parser Gemini sau khi Task 1 hoàn tất. |
 | Zalo OA | `ZALO_OA_MODE=live`, `ZALO_OA_APP_SECRET`, `ZALO_OA_ACCESS_TOKEN`. Secret trống khiến webhook trả 503. Cần duy trì access token còn hạn. Tin phản hồi hiện được gửi một lần sau khi lưu. |
 | SMS | `ZALO_PHONE_PROVIDER=twilio`, `ZALO_TWILIO_VERIFY_SERVICE_SID`, `ZALO_TWILIO_ACCOUNT_SID`, `ZALO_TWILIO_AUTH_TOKEN`. `ZALO_PHONE_VERIFICATION_MOCK_CODE` chỉ dùng để test mock ngoài profile `prod`. |
 | SePay | Task 4 bàn giao tên biến cho secret webhook và cấu hình tài khoản Test Mode. |
