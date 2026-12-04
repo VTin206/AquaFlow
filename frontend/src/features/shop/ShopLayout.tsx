@@ -137,6 +137,7 @@ export function ShopLayout() {
             >
               Tra cứu đơn
             </NavLink>
+            {ownOrders && <NavLink to="/shop/chat" className={({ isActive }) => `af-shop-nav-link${isActive ? ' is-active' : ''}`}>Đặt hàng qua chat</NavLink>}
           </nav>
           <div className="af-shop-icons">
             <Button

@@ -1,0 +1,768 @@
+package com.aquaflow.messageorder.application;
+
+import com.aquaflow.customer.domain.Customer;
+import com.aquaflow.customer.order.api.dto.OrderCreateRequest;
+import com.aquaflow.customer.order.api.dto.OrderItemRequest;
+import com.aquaflow.customer.order.application.OrderService;
+import com.aquaflow.customer.order.domain.DeliveryWindow;
+import com.aquaflow.customer.order.domain.FulfillmentType;
+import com.aquaflow.customer.order.domain.OrderChannel;
+import com.aquaflow.customer.repository.CustomerRepository;
+import com.aquaflow.inventory.domain.Product;
+import com.aquaflow.inventory.repository.ProductRepository;
+import com.aquaflow.messageorder.api.MessageOrderDtos.*;
+import com.aquaflow.messageorder.domain.*;
+import com.aquaflow.messageorder.domain.OrderDraft.Status;
+import com.aquaflow.messageorder.repository.*;
+import com.aquaflow.shared.address.DeliveryWards;
+import com.aquaflow.shared.api.BadRequestException;
+import com.aquaflow.shared.api.ConflictException;
+import com.aquaflow.shared.api.NotFoundException;
+import com.aquaflow.shared.api.RateLimiter;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.math.BigDecimal;
+import java.text.Normalizer;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.*;
+import java.util.regex.Pattern;
+
+@Service
+@Lazy
+public class MessageOrderService {
+    static final ZoneOffset SHOP_OFFSET = ZoneOffset.ofHours(7);
+    private static final Pattern PHONE = Pattern.compile("(?:0|\\+84)\\d{9,10}");
+    private static final Pattern VERIFY =
+            Pattern.compile("^xac minh\\s+(\\+?\\d{10,13})(?:\\s+(\\d{4,10}))?$");
+    private static final String PARSER_ERROR =
+            "Mình chưa xử lý được tin nhắn này. Bạn vui lòng gửi lại thông tin đặt hàng.";
+
+    private final ChatMessageRepository messages;
+    private final OrderDraftRepository drafts;
+    private final CustomerChannelRepository channels;
+    private final CustomerRepository customers;
+    private final ProductRepository products;
+    private final OrderMessageParser parser;
+    private final OrderService orders;
+    private final ZaloMessageAdapter zalo;
+    private final ZaloPhoneVerification phoneVerification;
+    private final RateLimiter smsRequests =
+            new RateLimiter(Clock.systemUTC(), Duration.ofMinutes(10), 10_000);
+
+    public MessageOrderService(
+            ChatMessageRepository messages,
+            OrderDraftRepository drafts,
+            CustomerChannelRepository channels,
+            CustomerRepository customers,
+            ProductRepository products,
+            @Qualifier("boundedOrderParser") OrderMessageParser parser,
+            OrderService orders,
+            ZaloMessageAdapter zalo,
+            ZaloPhoneVerification phoneVerification) {
+        this.messages = messages;
+        this.drafts = drafts;
+        this.channels = channels;
+        this.customers = customers;
+        this.products = products;
+        this.parser = parser;
+        this.orders = orders;
+        this.zalo = zalo;
+        this.phoneVerification = phoneVerification;
+    }
+
+    @Transactional
+    public List<MessageResponse> sendWebsite(Long userId, String content) {
+        Conversation conversation = lockWebsite(userId);
+        String text = validateText(content);
+        saveMessage(conversation, ChatMessage.Direction.INBOUND, text);
+        saveMessage(conversation, ChatMessage.Direction.OUTBOUND, analyze(conversation, text));
+        return history(conversation.customerId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<MessageResponse> websiteHistory(Long userId) {
+        return history(customer(userId).getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<DraftResponse> websiteDrafts(Long userId) {
+        return recentDrafts(Conversation.website(customer(userId))).stream()
+                .map(this::draftDto)
+                .toList();
+    }
+
+    @Transactional
+    public List<MessageResponse> receiveZalo(String externalId, String content, String providerId) {
+        String text = validateText(content);
+        if (externalId == null
+                || externalId.isBlank()
+                || externalId.length() > 200
+                || providerId == null
+                || providerId.isBlank()
+                || providerId.length() > 200) {
+            throw new BadRequestException("Invalid Zalo event");
+        }
+        var verify = VERIFY.matcher(withoutAccents(text).toLowerCase(Locale.ROOT));
+        boolean verifying = verify.matches();
+        String storedText = verifying ? "Yêu cầu xác minh số điện thoại" : text;
+        if (messages.insertZaloIfNew(externalId, storedText, providerId) == 0) return List.of();
+
+        channels.insertIfAbsent(externalId);
+        CustomerChannel channel = channels.findByExternalUserId(externalId).orElseThrow();
+        String reply;
+        if (verifying) {
+            reply =
+                    verify.group(2) == null
+                            ? startPhoneVerification(channel, verify.group(1))
+                            : verifyPhone(channel, verify.group(1), verify.group(2));
+        } else {
+            reply = routeZalo(Conversation.zalo(channel), text);
+        }
+        ChatMessage outbound =
+                saveMessage(Conversation.zalo(channel), ChatMessage.Direction.OUTBOUND, reply);
+        sendAfterCommit(externalId, reply);
+        return List.of(messageDto(outbound));
+    }
+
+    @Transactional
+    public void recordRejectedZaloOrder(String externalId, String content, String providerId) {
+        if (messages.insertZaloIfNew(externalId, validateText(content), providerId) == 0) return;
+        String reply =
+                "Chưa tạo được đơn. Bạn vui lòng kiểm tra sản phẩm và tồn kho, sau đó chỉnh sửa"
+                    + " hoặc xác nhận lại.";
+        saveMessage(
+                new Conversation(MessageChannel.ZALO, null, externalId, null, null),
+                ChatMessage.Direction.OUTBOUND,
+                reply);
+        sendAfterCommit(externalId, reply);
+    }
+
+    private String verifyPhone(CustomerChannel channel, String number, String code) {
+        String phone = normalizePhone(number);
+        String challenge = channel.takeVerificationAttempt(phone, now());
+        if (challenge == null || !phoneVerification.verify(challenge, code)) {
+            return "Chưa xác minh được số điện thoại.";
+        }
+        channel.verifyPhone(phone);
+        channel.linkCustomer(
+                customers.findByPhoneAndActiveTrue(phone).map(Customer::getId).orElse(null));
+        return activeDraft(Conversation.zalo(channel))
+                .map(
+                        draft -> {
+                            draft.verifyPhone(phone, channel.getCustomerId());
+                            return updateStatusAndSummarize(draft, Conversation.zalo(channel));
+                        })
+                .orElse("Đã xác minh số điện thoại. Bạn có thể nhắn sản phẩm và số lượng cần đặt.");
+    }
+
+    private String startPhoneVerification(CustomerChannel channel, String number) {
+        if (!PHONE.matcher(number).matches())
+            return "Bạn vui lòng cung cấp số điện thoại Việt Nam hợp lệ.";
+        String phone = normalizePhone(number);
+        if (!smsRequests.tryAcquire("sender:" + channel.getExternalUserId(), 3)
+                || !smsRequests.tryAcquire("phone:" + phone, 3)
+                || !smsRequests.tryAcquire("global", 100)) {
+            return "Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau.";
+        }
+        var challenge = phoneVerification.begin(phone);
+        if (challenge.isEmpty()) return "Chưa gửi được mã xác minh. Bạn vui lòng thử lại sau.";
+        channel.startVerification(phone, challenge.get(), now().plusMinutes(10));
+        return "Khi nhận mã, nhắn “Xác minh <số điện thoại> <mã>” để hoàn tất.";
+    }
+
+    private String routeZalo(Conversation conversation, String text) {
+        String command = normalize(text);
+        if (!Set.of("xac nhan", "huy", "xem nhap").contains(command))
+            return analyze(conversation, text);
+        OrderDraft draft = activeDraft(conversation).orElse(null);
+        if (draft == null) return "Hiện chưa có bản nháp đang mở.";
+        return switch (command) {
+            case "huy" -> {
+                draft.setStatus(Status.CANCELLED);
+                yield "Đã hủy bản nháp #" + draft.getId() + ".";
+            }
+            case "xac nhan" -> {
+                if (draft.getStatus() != Status.READY || !missing(draft, conversation).isEmpty()) {
+                    yield updateStatusAndSummarize(draft, conversation);
+                }
+                yield "Đã tạo đơn " + confirm(draft, conversation, null).order().orderCode() + ".";
+            }
+            default -> updateStatusAndSummarize(draft, conversation);
+        };
+    }
+
+    private String analyze(Conversation conversation, String text) {
+        OrderMessageParser.ParsedMessage parsed;
+        try {
+            parsed = parser.parse(text);
+            if (!validParserOutput(parsed)) return PARSER_ERROR;
+        } catch (RuntimeException e) {
+            return PARSER_ERROR;
+        }
+
+        OrderDraft draft = activeDraft(conversation).orElse(null);
+        if (draft == null) {
+            draft =
+                    drafts.save(
+                            new OrderDraft(
+                                    conversation.channel(),
+                                    conversation.customerId(),
+                                    conversation.externalId(),
+                                    now().plusHours(24)));
+        }
+        OffsetDateTime at =
+                parsed.requestedAt() == null
+                        ? draft.getRequestedDeliveryAt()
+                        : parsed.requestedAt();
+        OffsetDateTime until =
+                parsed.requestedAt() == null
+                        ? draft.getRequestedDeliveryUntil()
+                        : parsed.requestedUntil();
+        if (parsed.startTime() != null && at != null) {
+            var day = at.withOffsetSameInstant(SHOP_OFFSET).toLocalDate();
+            at = day.atTime(parsed.startTime()).atOffset(SHOP_OFFSET);
+            until =
+                    parsed.endTime() == null
+                            ? null
+                            : day.atTime(parsed.endTime()).atOffset(SHOP_OFFSET);
+        }
+        if (!DeliveryWindow.isValid(at, until))
+            return "Khung giờ giao chưa hợp lệ. Bạn vui lòng gửi lại giờ bắt đầu và kết thúc.";
+        String phone =
+                choose(
+                        parsed.recipientPhone(),
+                        choose(draft.getRecipientPhone(), conversation.verifiedPhone()));
+        phone = phone == null ? null : normalizePhone(phone);
+        draft.updateDetails(
+                choose(parsed.recipientName(), draft.getRecipientName()),
+                phone,
+                choose(parsed.deliveryAddress(), draft.getDeliveryAddress()),
+                choose(canonicalWard(parsed.deliveryArea()), draft.getDeliveryArea()),
+                at,
+                until,
+                choose(parsed.note(), draft.getNote()),
+                phone != null && phone.equals(conversation.verifiedPhone()));
+
+        if (!parsed.items().isEmpty()) {
+            resolveItems(draft, parsed.items(), normalize(text).startsWith("sua san pham "));
+        }
+        String reply = updateStatusAndSummarize(draft, conversation);
+        drafts.save(draft);
+        return reply;
+    }
+
+    private void resolveItems(
+            OrderDraft draft, List<OrderMessageParser.RequestedItem> requested, boolean replace) {
+        Map<Long, Integer> quantities = new LinkedHashMap<>();
+        if (!replace)
+            draft.getItems()
+                    .forEach(item -> quantities.put(item.getProductId(), item.getQuantity()));
+        List<String> questions = new ArrayList<>();
+        List<Product> catalog = products.findByActive(true);
+        for (var item : requested) {
+            String term = normalizeProduct(item.productText());
+            List<Product> exact =
+                    catalog.stream()
+                            .filter(
+                                    product ->
+                                            normalizeProduct(product.getName()).equals(term)
+                                                    || normalize(product.getSku()).equals(term))
+                            .toList();
+            List<Product> matches =
+                    term.isBlank()
+                            ? List.of()
+                            : exact.isEmpty()
+                                    ? catalog.stream()
+                                            .filter(
+                                                    product ->
+                                                            (" "
+                                                                            + normalizeProduct(
+                                                                                    product
+                                                                                            .getName())
+                                                                            + " ")
+                                                                    .contains(" " + term + " "))
+                                            .toList()
+                                    : exact;
+            if (matches.isEmpty()) {
+                questions.add("Chưa tìm thấy “" + item.productText() + "” trong danh mục.");
+            } else if (matches.size() > 1) {
+                questions.add(
+                        "Có nhiều sản phẩm phù hợp với “"
+                                + item.productText()
+                                + "”: "
+                                + String.join(
+                                        ", ",
+                                        matches.stream().limit(5).map(Product::getName).toList())
+                                + ".");
+            } else {
+                quantities.put(matches.getFirst().getId(), item.quantity());
+            }
+        }
+        draft.replaceItems(
+                quantities.entrySet().stream()
+                        .map(entry -> new OrderDraftItem(entry.getKey(), entry.getValue()))
+                        .toList());
+        draft.setProductQuestions(questions.isEmpty() ? null : String.join("\n", questions));
+    }
+
+    private String updateStatusAndSummarize(OrderDraft draft, Conversation conversation) {
+        List<String> missing = missing(draft, conversation);
+        boolean ready = missing.isEmpty() && draft.getProductQuestions() == null;
+        draft.setStatus(ready ? Status.READY : Status.NEEDS_INFO);
+        if (!ready) {
+            String questions =
+                    draft.getProductQuestions() == null
+                            ? ""
+                            : draft.getProductQuestions()
+                                    + " Vui lòng nhắn lại toàn bộ danh sách theo mẫu “Sửa sản phẩm:"
+                                    + " 2 Tên sản phẩm”. ";
+            return questions
+                    + (missing.isEmpty()
+                            ? ""
+                            : "Bạn vui lòng bổ sung: " + String.join(", ", missing) + ".");
+        }
+        if (conversation.channel() == MessageChannel.WEBSITE) {
+            return "Đơn nháp #"
+                    + draft.getId()
+                    + " đã sẵn sàng. Bạn hãy kiểm tra và xác nhận trong phần tóm tắt.";
+        }
+        DraftResponse summary = draftDto(draft);
+        String lines =
+                String.join(
+                        ", ",
+                        summary.items().stream()
+                                .map(item -> item.quantity() + " × " + item.productName())
+                                .toList());
+        return "Nháp #"
+                + draft.getId()
+                + ": "
+                + lines
+                + ". Tạm tính "
+                + summary.subtotal().toPlainString()
+                + " ₫. Giao cho "
+                + draft.getRecipientName()
+                + " tại "
+                + draft.getDeliveryAddress()
+                + ", "
+                + draft.getDeliveryArea()
+                + ". Giờ giao "
+                + localDateTime(draft.getRequestedDeliveryAt())
+                + (draft.getRequestedDeliveryUntil() == null
+                        ? ""
+                        : " đến " + localDateTime(draft.getRequestedDeliveryUntil()))
+                + ". Nhắn “Xác nhận”, “Hủy” hoặc “Sửa sản phẩm: 2 Tên sản phẩm”.";
+    }
+
+    @Transactional(readOnly = true)
+    public DraftResponse getWebsiteDraft(Long id, Long userId) {
+        Conversation conversation = Conversation.website(customer(userId));
+        return draftDto(
+                drafts.findDetails(id)
+                        .filter(draft -> owns(draft, conversation))
+                        .orElseThrow(MessageOrderService::draftNotFound));
+    }
+
+    @Transactional
+    public DraftResponse updateWebsiteDraft(Long id, Long userId, UpdateDraftRequest request) {
+        Conversation conversation = lockWebsite(userId);
+        OrderDraft draft = lockOwned(id, conversation);
+        ensureEditable(draft);
+        if (!DeliveryWindow.isValid(
+                request.requestedDeliveryAt(), request.requestedDeliveryUntil())) {
+            throw new BadRequestException("Khung giờ giao không hợp lệ");
+        }
+        if (!blank(request.deliveryArea()) && !DeliveryWards.contains(request.deliveryArea())) {
+            throw new BadRequestException("Phường/xã chưa được hỗ trợ giao hàng");
+        }
+        Set<Long> seen = new HashSet<>();
+        List<OrderDraftItem> items = new ArrayList<>();
+        for (var item : request.items()) {
+            if (!seen.add(item.productId()))
+                throw new BadRequestException("Sản phẩm bị trùng trong bản nháp");
+            Product product =
+                    products.findById(item.productId())
+                            .filter(Product::isActive)
+                            .orElseThrow(
+                                    () ->
+                                            new BadRequestException(
+                                                    "Sản phẩm không tồn tại hoặc đã ngừng bán"));
+            items.add(new OrderDraftItem(product.getId(), item.quantity()));
+        }
+        draft.replaceItems(items);
+        draft.setProductQuestions(null);
+        draft.updateDetails(
+                trim(request.recipientName()),
+                normalizePhone(request.recipientPhone()),
+                trim(request.deliveryAddress()),
+                trim(request.deliveryArea()),
+                request.requestedDeliveryAt(),
+                request.requestedDeliveryUntil(),
+                trim(request.note()),
+                false);
+        draft.setStatus(missing(draft, conversation).isEmpty() ? Status.READY : Status.NEEDS_INFO);
+        return draftDto(draft);
+    }
+
+    @Transactional
+    public ConfirmResponse confirmWebsiteDraft(Long id, Long userId, ConfirmDraftRequest review) {
+        Conversation conversation = lockWebsite(userId);
+        return confirm(lockOwned(id, conversation), conversation, review);
+    }
+
+    private ConfirmResponse confirm(
+            OrderDraft draft, Conversation conversation, ConfirmDraftRequest review) {
+        if (draft.getStatus() == Status.CONFIRMED) {
+            var existing =
+                    orders.findById(draft.getConfirmedOrderId())
+                            .orElseThrow(MessageOrderService::draftNotFound);
+            return new ConfirmResponse(draftDto(draft), existing);
+        }
+        ensureEditable(draft);
+        if (draft.getStatus() != Status.READY || !missing(draft, conversation).isEmpty()) {
+            throw new ConflictException("Đơn nháp cần bổ sung thông tin trước khi xác nhận");
+        }
+        List<OrderItemRequest> items =
+                draft.getItems().stream()
+                        .map(item -> new OrderItemRequest(item.getProductId(), item.getQuantity()))
+                        .toList();
+        Long customerId = conversation.customerId();
+        if (conversation.channel() == MessageChannel.ZALO && customerId != null) {
+            Customer linked =
+                    customers
+                            .findByIdAndActiveTrue(customerId)
+                            .orElseThrow(MessageOrderService::draftNotFound);
+            if (!Objects.equals(linked.getPhone(), conversation.verifiedPhone())) {
+                throw new ConflictException(
+                        "Số điện thoại liên kết đã thay đổi. Vui lòng xác minh lại.");
+            }
+        }
+        BigDecimal subtotal = draftDto(draft).subtotal();
+        if (review != null
+                && (!review.updatedAt().isEqual(draft.getUpdatedAt())
+                        || review.subtotal().compareTo(subtotal) != 0)) {
+            throw new ConflictException(
+                    "Bản nháp hoặc giá đã thay đổi. Vui lòng tải lại và kiểm tra trước khi xác"
+                        + " nhận.");
+        }
+        var request =
+                new OrderCreateRequest(
+                        customerId,
+                        OrderChannel.MESSAGE,
+                        FulfillmentType.DELIVERY,
+                        draft.getRecipientName(),
+                        draft.getRecipientPhone(),
+                        draft.getDeliveryAddress(),
+                        draft.getDeliveryArea(),
+                        draft.getRequestedDeliveryAt(),
+                        items,
+                        draft.getNote(),
+                        0,
+                        subtotal,
+                        draft.getRequestedDeliveryUntil(),
+                        null);
+        var order =
+                orders.createForConfirmedMessageDraft(request, customerId, conversation.userId());
+        draft.confirm(order.id());
+        return new ConfirmResponse(draftDto(draft), order);
+    }
+
+    @Transactional
+    public DraftResponse cancelWebsiteDraft(Long id, Long userId) {
+        OrderDraft draft = lockOwned(id, lockWebsite(userId));
+        ensureEditable(draft);
+        draft.setStatus(Status.CANCELLED);
+        return draftDto(draft);
+    }
+
+    private OrderDraft lockOwned(Long id, Conversation conversation) {
+        return drafts.lockById(id)
+                .filter(draft -> owns(draft, conversation))
+                .orElseThrow(MessageOrderService::draftNotFound);
+    }
+
+    private boolean owns(OrderDraft draft, Conversation conversation) {
+        return draft.getChannel() == conversation.channel()
+                && (conversation.channel() == MessageChannel.WEBSITE
+                        ? Objects.equals(draft.getCustomerId(), conversation.customerId())
+                        : Objects.equals(draft.getExternalUserId(), conversation.externalId()));
+    }
+
+    private Optional<OrderDraft> activeDraft(Conversation conversation) {
+        return recentDrafts(conversation).stream()
+                .filter(this::editable)
+                .findFirst()
+                .flatMap(draft -> drafts.lockById(draft.getId()))
+                .filter(this::editable);
+    }
+
+    private List<OrderDraft> recentDrafts(Conversation conversation) {
+        return conversation.channel() == MessageChannel.WEBSITE
+                ? drafts.findTop20ByChannelAndCustomerIdOrderByCreatedAtDesc(
+                        conversation.channel(), conversation.customerId())
+                : drafts.findTop20ByChannelAndExternalUserIdOrderByCreatedAtDesc(
+                        conversation.channel(), conversation.externalId());
+    }
+
+    private boolean editable(OrderDraft draft) {
+        return draft.getExpiresAt().isAfter(now())
+                && (draft.getStatus() == Status.READY || draft.getStatus() == Status.NEEDS_INFO);
+    }
+
+    private void ensureEditable(OrderDraft draft) {
+        if (!editable(draft)) throw new ConflictException("Đơn nháp đã hết hạn hoặc đã đóng");
+    }
+
+    private List<String> missing(OrderDraft draft, Conversation conversation) {
+        List<String> missing = new ArrayList<>();
+        if (draft.getItems().isEmpty()) missing.add("sản phẩm và số lượng");
+        if (blank(draft.getRecipientName())) missing.add("tên người nhận");
+        if (blank(draft.getRecipientPhone()) || !PHONE.matcher(draft.getRecipientPhone()).matches())
+            missing.add("số điện thoại hợp lệ");
+        if (blank(draft.getDeliveryAddress())) missing.add("địa chỉ giao hàng");
+        if (!DeliveryWards.contains(draft.getDeliveryArea())) missing.add("phường/xã giao hàng");
+        var at = draft.getRequestedDeliveryAt();
+        if (at == null) missing.add("ngày và giờ giao");
+        else if (draft.getRequestedDeliveryUntil() == null
+                && at.withOffsetSameInstant(SHOP_OFFSET).toLocalTime().equals(LocalTime.MIDNIGHT)) {
+            missing.add("khung giờ giao (chỉ có ngày chưa đủ)");
+        }
+        if (conversation.channel() == MessageChannel.ZALO
+                && (conversation.verifiedPhone() == null
+                        || !conversation.verifiedPhone().equals(draft.getRecipientPhone()))) {
+            missing.add(
+                    "xác minh số điện thoại Zalo (nhắn “Xác minh <số điện thoại>” để yêu cầu mã)");
+        }
+        return missing;
+    }
+
+    private DraftResponse draftDto(OrderDraft draft) {
+        List<DraftItem> lines = new ArrayList<>();
+        for (var item : draft.getItems()) {
+            products.findById(item.getProductId())
+                    .ifPresent(
+                            product ->
+                                    lines.add(
+                                            new DraftItem(
+                                                    product.getId(),
+                                                    product.getName(),
+                                                    item.getQuantity(),
+                                                    product.getSalePrice(),
+                                                    product.getSalePrice()
+                                                            .multiply(
+                                                                    BigDecimal.valueOf(
+                                                                            item.getQuantity())))));
+        }
+        BigDecimal subtotal =
+                lines.stream().map(DraftItem::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Status status = draft.getStatus();
+        if ((status == Status.READY || status == Status.NEEDS_INFO)
+                && !draft.getExpiresAt().isAfter(now())) status = Status.EXPIRED;
+        List<String> questions =
+                draft.getProductQuestions() == null
+                        ? List.of()
+                        : draft.getProductQuestions().lines().toList();
+        Conversation conversation =
+                new Conversation(
+                        draft.getChannel(),
+                        draft.getCustomerId(),
+                        draft.getExternalUserId(),
+                        draft.isPhoneVerified() ? draft.getRecipientPhone() : null,
+                        null);
+        return new DraftResponse(
+                draft.getId(),
+                draft.getChannel().name(),
+                status.name(),
+                draft.getRecipientName(),
+                draft.getRecipientPhone(),
+                draft.getDeliveryAddress(),
+                draft.getDeliveryArea(),
+                draft.getRequestedDeliveryAt(),
+                draft.getRequestedDeliveryUntil(),
+                draft.getNote(),
+                draft.isPhoneVerified(),
+                draft.getConfirmedOrderId(),
+                draft.getExpiresAt(),
+                draft.getUpdatedAt(),
+                lines,
+                subtotal,
+                missing(draft, conversation),
+                questions);
+    }
+
+    private List<MessageResponse> history(Long customerId) {
+        return messages
+                .findTop100ByChannelAndCustomerIdOrderByIdDesc(MessageChannel.WEBSITE, customerId)
+                .reversed()
+                .stream()
+                .map(this::messageDto)
+                .toList();
+    }
+
+    private ChatMessage saveMessage(
+            Conversation conversation, ChatMessage.Direction direction, String text) {
+        return messages.save(
+                new ChatMessage(
+                        conversation.channel(),
+                        conversation.customerId(),
+                        conversation.externalId(),
+                        direction,
+                        text,
+                        null));
+    }
+
+    private MessageResponse messageDto(ChatMessage message) {
+        return new MessageResponse(
+                message.getId(),
+                message.getDirection().name(),
+                message.getContent(),
+                message.getCreatedAt());
+    }
+
+    private void sendAfterCommit(String externalId, String reply) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        zalo.sendText(externalId, reply);
+                    }
+                });
+    }
+
+    private Customer customer(Long userId) {
+        return customers
+                .findByUserIdAndActiveTrue(userId)
+                .orElseThrow(MessageOrderService::draftNotFound);
+    }
+
+    private Conversation lockWebsite(Long userId) {
+        Long customerId = customer(userId).getId();
+        return Conversation.website(
+                customers
+                        .lockActiveById(customerId)
+                        .orElseThrow(MessageOrderService::draftNotFound));
+    }
+
+    private static NotFoundException draftNotFound() {
+        return new NotFoundException("Draft not found");
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.now(SHOP_OFFSET);
+    }
+
+    private String localDateTime(OffsetDateTime value) {
+        return value.withOffsetSameInstant(SHOP_OFFSET)
+                .toLocalDateTime()
+                .toString()
+                .replace('T', ' ');
+    }
+
+    private static String trim(String value) {
+        return blank(value) ? null : value.trim();
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static String choose(String next, String previous) {
+        return blank(next) ? previous : next.trim();
+    }
+
+    private static String normalizePhone(String value) {
+        return value != null && value.startsWith("+84") ? "0" + value.substring(3) : trim(value);
+    }
+
+    private static String withoutAccents(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'D');
+    }
+
+    private static String normalize(String text) {
+        return withoutAccents(text).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+    }
+
+    private static String normalizeProduct(String text) {
+        return normalize(text)
+                .replaceAll("\\b(thung|chai|binh|hop|loc|nuoc)\\b", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    private static String canonicalWard(String input) {
+        if (blank(input)) return null;
+        String name = normalize(input);
+        return DeliveryWards.ALL.stream()
+                .filter(
+                        ward ->
+                                normalize(ward).equals(name)
+                                        || normalize(ward)
+                                                .replaceFirst("^(phuong|xa) ", "")
+                                                .equals(name))
+                .findFirst()
+                .orElse(input);
+    }
+
+    private static String validateText(String input) {
+        if (blank(input) || input.length() > 2000 || input.indexOf(0) >= 0)
+            throw new BadRequestException("Tin nhắn cần có từ 1 đến 2000 ký tự hợp lệ");
+        return input.trim();
+    }
+
+    private static boolean bounded(String value, int max) {
+        return value == null || (value.length() <= max && value.indexOf(0) < 0);
+    }
+
+    private static boolean validParserOutput(OrderMessageParser.ParsedMessage parsed) {
+        return parsed != null
+                && parsed.items() != null
+                && parsed.items().size() <= 20
+                && parsed.items().stream()
+                        .allMatch(
+                                item ->
+                                        item != null
+                                                && !blank(item.productText())
+                                                && bounded(item.productText(), 100)
+                                                && item.quantity() > 0
+                                                && item.quantity() <= 1000)
+                && bounded(parsed.recipientName(), 150)
+                && bounded(parsed.recipientPhone(), 20)
+                && bounded(parsed.deliveryAddress(), 1000)
+                && bounded(parsed.deliveryArea(), 150)
+                && bounded(parsed.note(), 500)
+                && DeliveryWindow.isValid(parsed.requestedAt(), parsed.requestedUntil());
+    }
+
+    private record Conversation(
+            MessageChannel channel,
+            Long customerId,
+            String externalId,
+            String verifiedPhone,
+            Long userId) {
+        static Conversation website(Customer customer) {
+            return new Conversation(
+                    MessageChannel.WEBSITE, customer.getId(), null, null, customer.getUserId());
+        }
+
+        static Conversation zalo(CustomerChannel channel) {
+            return new Conversation(
+                    MessageChannel.ZALO,
+                    channel.getCustomerId(),
+                    channel.getExternalUserId(),
+                    channel.getVerifiedPhone(),
+                    null);
+        }
+    }
+}

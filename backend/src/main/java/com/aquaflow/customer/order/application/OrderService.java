@@ -106,6 +106,16 @@ public class OrderService {
     }
 
     @Transactional
+    public OrderResponse createForConfirmedMessageDraft(OrderCreateRequest request, Long customerId, Long userId) {
+        if (request.channel() != OrderChannel.MESSAGE) {
+            throw new BadRequestException("Expected a message order");
+        }
+        OrderResponse created = createOrder(request, customerId, userId, OrderChannel.MESSAGE);
+        return transitionStatus(created.id(), OrderStatus.CONFIRMED)
+                .orElseThrow(() -> new NotFoundException("Order not found: " + created.id()));
+    }
+
+    @Transactional
     public OrderResponse createForGuest(GuestOrderCreateRequest request) {
         return autoConfirm(createOrder(
                 request.recipientName(),

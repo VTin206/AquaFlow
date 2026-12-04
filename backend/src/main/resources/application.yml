@@ -38,6 +38,18 @@ server:
     include-message: always
 
 app:
+  message-order:
+    zalo:
+      mode: ${ZALO_OA_MODE:mock}
+      access-token: ${ZALO_OA_ACCESS_TOKEN:}
+      phone-provider: ${ZALO_PHONE_PROVIDER:mock}
+      twilio-service-sid: ${ZALO_TWILIO_VERIFY_SERVICE_SID:}
+      twilio-account-sid: ${ZALO_TWILIO_ACCOUNT_SID:}
+      twilio-auth-token: ${ZALO_TWILIO_AUTH_TOKEN:}
+      # Blank disables public webhook until the OA callback secret is configured.
+      app-secret: ${ZALO_OA_APP_SECRET:}
+      # Set only in isolated demo/test environments; blank disables phone verification.
+      mock-verification-code: ${ZALO_PHONE_VERIFICATION_MOCK_CODE:}
   password-reset:
     enabled: ${PASSWORD_RESET_ENABLED:false}
     from: ${SMTP_FROM:}
