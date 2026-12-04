@@ -8,6 +8,7 @@ import com.aquaflow.customer.order.domain.OrderStatus;
 import com.aquaflow.customer.order.repository.OrderItemRepository;
 import com.aquaflow.customer.order.repository.OrderRepository;
 import com.aquaflow.delivery.api.DeliveryDtos.AddOrderRequest;
+import com.aquaflow.delivery.api.DeliveryDtos.CreateTripRequest;
 import com.aquaflow.delivery.api.DeliveryDtos.AssignmentResponse;
 import com.aquaflow.delivery.api.DeliveryDtos.DeliveryResultRequest;
 import com.aquaflow.delivery.api.DeliveryDtos.Outcome;
@@ -16,6 +17,7 @@ import com.aquaflow.delivery.repository.DeliveryRepository;
 import com.aquaflow.delivery.repository.DeliveryRepository.AssignmentRow;
 import com.aquaflow.delivery.repository.DeliveryRepository.OrderRow;
 import com.aquaflow.delivery.repository.DeliveryRepository.TripRow;
+import com.aquaflow.delivery.repository.VehicleRepository;
 import com.aquaflow.inventory.application.RedeliveryReservationService;
 import com.aquaflow.inventory.application.ReservationLine;
 import com.aquaflow.shared.api.BadRequestException;
@@ -60,13 +62,29 @@ class DeliveryServiceTest {
     @Mock private OrderRepository orderRepository;
     @Mock private OrderItemRepository orderItemRepository;
     @Mock private DeliveryBottleService bottleLedger;
+    @Mock private VehicleRepository vehicles;
 
     private DeliveryService service;
 
     @BeforeEach
     void setUp() {
         service = new DeliveryService(repository, assignmentDispatch, redeliveryReservations,
-                orderRepository, orderItemRepository, bottleLedger);
+                orderRepository, orderItemRepository, bottleLedger, vehicles, java.time.Clock.systemUTC());
+    }
+
+    @Test
+    void createsTripWithSalesOperatorWhenNoLegacyDriverIsProvided() {
+        TripRow created = trip("CREATED", ACTOR_ID);
+        TripResponse expected = tripResponse("CREATED");
+        when(repository.activeDriverName(ACTOR_ID)).thenReturn(Optional.of("Nhân viên bán hàng"));
+        when(vehicles.driverBusy(ACTOR_ID, null)).thenReturn(Optional.empty());
+        when(repository.createTrip(ACTOR_ID, ACTOR_ID, "Nhân viên bán hàng", null, null)).thenReturn(TRIP_ID);
+        when(repository.findTrip(TRIP_ID)).thenReturn(created);
+        when(repository.viewTrip(created)).thenReturn(expected);
+
+        assertThat(service.create(new CreateTripRequest(null, null), ACTOR_ID, true)).isSameAs(expected);
+        verify(repository).createTrip(ACTOR_ID, ACTOR_ID, "Nhân viên bán hàng", null, null);
+        verify(vehicles).lockDriver(ACTOR_ID);
     }
 
     @Test
@@ -274,7 +292,7 @@ class DeliveryServiceTest {
 
     private static Order cancelledFailedOrder() {
         Order order = new Order("AF-" + ORDER_ID, 7L, 8L, OrderChannel.WEB, FulfillmentType.DELIVERY,
-                "Nguyễn An", "0900000000", "Địa chỉ giao", "Quận 1", null,
+                "Nguyễn An", "0900000000", "Địa chỉ giao", "Phường Bến Thành", null,
                 BigDecimal.ZERO, null);
         ReflectionTestUtils.setField(order, "id", ORDER_ID);
         order.transitionTo(OrderStatus.CANCELLED);

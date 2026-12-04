@@ -1,25 +1,27 @@
 import { useState } from 'react'
 import { App, Avatar, Button, Popover } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
-import { LayoutDashboard, LogOut, UserRound } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { LayoutDashboard, LogOut, ReceiptText, UserRound } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router'
 import { devAccounts, type DevAccount } from '@/features/auth/devAccounts'
 import { useAuth } from '@/features/auth/useAuth'
 import { useStaff } from '@/features/auth/useStaff'
-import { backendFeatures } from '@/shared/features'
-import { accountDestination, isCustomer } from '@/features/auth/accountAccess'
+import { accountDestination, isCustomer, isSignedInOnlyPage, loginReturnState } from '@/features/auth/accountAccess'
 
 /**
  * Tài khoản trên đầu trang khách, có hai chỗ: chữ trên thanh trên cùng ("Đăng nhập" / "Chào, …") và icon trên header.
  * Chưa đăng nhập thì bấm sang trang tài khoản, đã đăng nhập thì mở thông tin tài khoản.
  */
 export function AccountMenu({ variant = 'icon' }: { variant?: 'icon' | 'text' }) {
-  const { isAuthenticated, user, logout, login, enterDemo, enterDemoGuest } = useAuth()
+  const { isAuthenticated, user, logout, login } = useAuth()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   // Tên vai trò lấy giống thanh trên của trang quản lý.
   const staff = useStaff()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Đăng nhập/đăng ký xong quay lại đúng trang đang xem.
+  const returnState = loginReturnState(location)
   const [open, setOpen] = useState(false)
   const go = (to: string) => {
     setOpen(false)
@@ -30,21 +32,30 @@ export function AccountMenu({ variant = 'icon' }: { variant?: 'icon' | 'text' })
   if (!isAuthenticated || !user) {
     return variant === 'text' ? (
       <>
-        <Button type="link" className="af-shop-topbar-link" onClick={() => navigate('/shop/account')}>
+        <Button type="link" className="af-shop-topbar-link" onClick={() => navigate('/shop/account', { state: returnState })}>
           Đăng nhập
         </Button>
-        {backendFeatures.customerAccounts && (
-          <Button type="link" className="af-shop-topbar-link af-shop-topbar-register" onClick={() => navigate('/shop/register')}>
-            Tạo tài khoản
-          </Button>
-        )}
+        <Button
+          type="link"
+          className="af-shop-topbar-link af-shop-topbar-register"
+          onClick={() => navigate('/shop/register', { state: returnState })}
+        >
+          Tạo tài khoản
+        </Button>
       </>
     ) : (
-      <Button type="text" shape="circle" icon={icon} aria-label="Đăng nhập" title="Đăng nhập" onClick={() => navigate('/shop/account')} />
+      <Button
+        type="text"
+        shape="circle"
+        icon={icon}
+        aria-label="Đăng nhập"
+        title="Đăng nhập"
+        onClick={() => navigate('/shop/account', { state: returnState })}
+      />
     )
   }
 
-  // Dev: đổi tài khoản mà vẫn ở trang đang xem, để so cửa hàng dữ liệu thật với bản dùng thử; xóa cache để không lẫn dữ liệu.
+  // Dev: đổi tài khoản mà vẫn ở trang đang xem; xóa cache để không lẫn dữ liệu.
   const switchTo = async (account: DevAccount) => {
     setOpen(false)
     try {
@@ -55,18 +66,8 @@ export function AccountMenu({ variant = 'icon' }: { variant?: 'icon' | 'text' })
       message.error(error instanceof Error ? error.message : 'Đăng nhập thất bại.')
     }
   }
-  const switchToDemo = () => {
-    setOpen(false)
-    enterDemo()
-    queryClient.clear()
-  }
-  const switchToDemoGuest = () => {
-    setOpen(false)
-    enterDemoGuest()
-    queryClient.clear()
-  }
   const otherAccounts = devAccounts.filter((account) => account.email.toLowerCase() !== user.email?.toLowerCase())
-  const showSwitch = import.meta.env.DEV
+  const showSwitch = import.meta.env.DEV && otherAccounts.length > 0
 
   const content = (
     <div className="af-shop-account">
@@ -77,23 +78,26 @@ export function AccountMenu({ variant = 'icon' }: { variant?: 'icon' | 'text' })
         <div>
           <strong>{user.name}</strong>
           {user.email && <small>{user.email}</small>}
-          <small>{staff ? `${staff.roleName}${staff.isDemo ? ' · dùng thử' : ''}` : user.role}</small>
+          <small>{staff?.roleName ?? user.role}</small>
         </div>
       </div>
-      <Button block type="primary" icon={<LayoutDashboard size={16} />} onClick={() => go(accountDestination(user))}>
+      <Button
+        block
+        type="primary"
+        icon={isCustomer(user) ? <ReceiptText size={16} /> : <LayoutDashboard size={16} />}
+        onClick={() => go(accountDestination(user, '/shop/orders'))}
+      >
         {isCustomer(user) ? 'Đơn hàng của tôi' : 'Trang quản lý'}
       </Button>
+      {/* Hồ sơ và sổ địa chỉ của khách nằm ở trang tài khoản. */}
+      {isCustomer(user) && (
+        <Button block icon={<UserRound size={16} />} onClick={() => go('/shop/account')}>
+          Tài khoản của tôi
+        </Button>
+      )}
       {showSwitch && (
         <div className="af-shop-account-switch">
           <small>Đổi tài khoản (dev)</small>
-          {!user.isDemo && (
-            <Button block size="small" onClick={switchToDemo}>
-              Bản dùng thử
-            </Button>
-          )}
-          <Button block size="small" title="Dữ liệu mẫu, chưa đăng nhập" onClick={switchToDemoGuest}>
-            Xem như khách (dữ liệu mẫu)
-          </Button>
           {otherAccounts.map((account) => (
             <Button key={account.email} block size="small" title={account.email} onClick={() => void switchTo(account)}>
               {account.label}
@@ -107,7 +111,9 @@ export function AccountMenu({ variant = 'icon' }: { variant?: 'icon' | 'text' })
         icon={<LogOut size={16} />}
         onClick={() => {
           logout()
-          go('/shop')
+          // Ở lại trang đang xem; trang chỉ dành cho người đã đăng nhập thì về trang chủ cửa hàng.
+          if (isSignedInOnlyPage(location.pathname)) go('/shop')
+          else setOpen(false)
         }}
       >
         Đăng xuất

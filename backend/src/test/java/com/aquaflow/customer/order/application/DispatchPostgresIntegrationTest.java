@@ -282,15 +282,17 @@ class DispatchPostgresIntegrationTest {
     }
 
     @Test
-    void deliveryDispatchRejectsATripWithoutAnActiveDriver() throws Exception {
-        batch("NO-DRIVER", 10, 5);
+    void deliveryDispatchUsesTripCreatorWhenDriverIsOmitted() throws Exception {
+        batch("CREATOR-AS-DRIVER", 10, 5);
         prepare();
         long tripId = delivery.create(new com.aquaflow.delivery.api.DeliveryDtos.CreateTripRequest(null, null), actorId, true).id();
         delivery.addOrder(tripId, new com.aquaflow.delivery.api.DeliveryDtos.AddOrderRequest(orderId), actorId, true);
 
-        assertThatThrownBy(() -> dispatches.create(orderId, actorId)).isInstanceOf(ConflictException.class);
+        assertThat(jdbc.queryForObject("SELECT driver_id FROM delivery_trips WHERE id = ?", Long.class, tripId))
+                .isEqualTo(actorId);
+        assertThat(dispatches.create(orderId, actorId).orderStatus()).isEqualTo(OrderStatus.OUT_FOR_DELIVERY);
         mvc.perform(post(url()).with(staff())).andExpect(status().isConflict());
-        assertUnchanged();
+        assertThat(dispatches.list(orderId)).hasSize(1);
     }
 
     @Test
@@ -334,8 +336,13 @@ class DispatchPostgresIntegrationTest {
     void cannotDispatchAnAssignmentThroughAnotherTrip() {
         batch("WRONG-TRIP", 10, 5);
         prepare();
+        // Chuyến đích dùng tài xế khác: một tài xế không được ở hai chuyến chưa xuất phát cùng lúc.
+        long otherDriverId = jdbc.queryForObject("""
+                INSERT INTO users (role_id, full_name, email, password_hash)
+                VALUES ((SELECT id FROM roles WHERE code = 'DELIVERY_STAFF'), 'Other driver', ?, 'unused') RETURNING id
+                """, Long.class, UUID.randomUUID() + "@other.dispatch.test");
         long targetTripId = delivery.create(
-                new com.aquaflow.delivery.api.DeliveryDtos.CreateTripRequest(driverId, null), actorId, true).id();
+                new com.aquaflow.delivery.api.DeliveryDtos.CreateTripRequest(otherDriverId, null), actorId, true).id();
         assignToTrip();
 
         assertThatThrownBy(() -> delivery.dispatchAssignment(targetTripId, orderId, actorId, true))

@@ -107,6 +107,43 @@ class DeliveryPostgresIntegrationTest {
         assertThat(bottleLedger.ledger(ids[0]).balance().depositHeld()).isZero();
     }
 
+    @Test void depositForUnreturnedBottlesGoesToCustomerLedgerAndSettlement() throws Exception {
+        var ids=bottleCustomer();
+        long trip=service.create(new CreateTripRequest(driverId,null),ownerId,true).id();
+        long assignment=service.addOrder(trip,new AddOrderRequest(orderId),ownerId,true).orders().getFirst().id();
+        dispatch(trip); service.start(trip,driverId,false);
+        jdbc.update("UPDATE bottle_types SET deposit_unit_amount=99000 WHERE id=?",ids[1]);
+        // Chưa giao thành công thì chưa có vỏ nào để thu cọc.
+        assertThatThrownBy(()->service.collect(trip,orderId,new CollectionRequest(UUID.randomUUID(),BigDecimal.ZERO,"CASH",0,new BigDecimal("50000")),driverId,false))
+            .isInstanceOf(ConflictException.class);
+        service.recordResult(trip,orderId,new DeliveryResultRequest(Outcome.SUCCESS,"Recipient",null,null),driverId,false);
+        deliveryBottles.receive(assignment,driverId,false,bottleReturn(ids[1],1));
+        // Giao 2, khách đổi 1: còn 1 vỏ × 50.000 (mức cọc chốt lúc khởi hành, không theo giá mới 99.000).
+        assertThat(deliveryBottles.depositShortfall(assignment)).isEqualByComparingTo("50000");
+        assertThatThrownBy(()->service.collect(trip,orderId,new CollectionRequest(UUID.randomUUID(),BigDecimal.ZERO,"CASH",0,new BigDecimal("50001")),driverId,false))
+            .isInstanceOf(ConflictException.class);
+        var request=new CollectionRequest(UUID.randomUUID(),BigDecimal.ZERO,"CASH",0,new BigDecimal("50000"));
+        service.collect(trip,orderId,request,driverId,false);
+        service.collect(trip,orderId,request,driverId,false); // gửi lại cùng requestId không ghi hai lần
+        assertThat(bottleLedger.ledger(ids[0]).balance().depositHeld()).isEqualByComparingTo("50000");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM deposit_transactions WHERE customer_id=? AND order_id=? AND direction='COLLECT'",Long.class,ids[0],orderId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM payments WHERE order_id=?",Long.class,orderId)).isZero();
+        assertThat(deliveryBottles.depositShortfall(assignment)).isZero();
+        assertThatThrownBy(()->service.collect(trip,orderId,new CollectionRequest(UUID.randomUUID(),BigDecimal.ZERO,"CASH",0,BigDecimal.ONE),driverId,false))
+            .isInstanceOf(ConflictException.class);
+        var collections=service.collections(trip,driverId,false);
+        assertThat(collections.depositExpected()).isEqualByComparingTo("50000");
+        assertThat(collections.cashExpected()).isZero();
+        assertThat(collections.receipts()).anyMatch(r->r.depositAmount().compareTo(new BigDecimal("50000"))==0);
+        assertThatThrownBy(()->service.settle(trip,new SettleTripRequest(BigDecimal.ZERO,BigDecimal.ZERO,1,1,null),ownerId,true))
+            .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(()->service.settle(trip,new SettleTripRequest(BigDecimal.ZERO,BigDecimal.ZERO,1,1,null,new BigDecimal("50000"),new BigDecimal("40000")),ownerId,true))
+            .isInstanceOf(com.aquaflow.shared.api.BadRequestException.class);
+        var settled=service.settle(trip,new SettleTripRequest(BigDecimal.ZERO,BigDecimal.ZERO,1,1,"Thiếu 10.000 cọc",new BigDecimal("50000"),new BigDecimal("40000")),ownerId,true);
+        assertThat(settled.settlement().depositReported()).isEqualByComparingTo("50000");
+        assertThat(settled.settlement().depositConfirmed()).isEqualByComparingTo("40000");
+    }
+
     @Test void bottleReturnRollbackAndConcurrencyProtectCustomerAndTripTotals() throws Exception {
         var ids=bottleCustomer();
         long trip=service.create(new CreateTripRequest(driverId,null),ownerId,true).id();
@@ -412,16 +449,17 @@ class DeliveryPostgresIntegrationTest {
     @Test
     void restResourcesEnforceRolesAndExposeOnlyOwnDriverTrips() throws Exception {
         String base = "/api/v1/delivery/trips";
+        long salesId = user("SALES_STAFF", UUID.randomUUID() + "-sales@delivery.test");
         mvc.perform(get(base)).andExpect(status().isUnauthorized());
         mvc.perform(post(base).with(actor(driverId, "DELIVERY_STAFF")).contentType("application/json").content("{}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(base).with(actor(ownerId, "SALES_STAFF")).contentType("application/json").content("{}"))
+        mvc.perform(post(base).with(actor(salesId, "SALES_STAFF")).contentType("application/json").content("{}"))
                 .andExpect(status().isCreated());
         mvc.perform(post(base).with(actor(ownerId, "ADMIN")).contentType("application/json").content("{}"))
                 .andExpect(status().isCreated()).andExpect(header().exists("Location"));
         long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
         mvc.perform(get(base + "/" + trip).with(actor(otherDriverId, "DELIVERY_STAFF"))).andExpect(status().isForbidden());
-        mvc.perform(get(base + "/" + trip).with(actor(ownerId, "SALES_STAFF"))).andExpect(status().isOk());
+        mvc.perform(get(base + "/" + trip).with(actor(salesId, "SALES_STAFF"))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/delivery/drivers").with(actor(driverId, "DELIVERY_STAFF"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/delivery/drivers").with(actor(ownerId, "ADMIN"))).andExpect(status().isOk());
         mvc.perform(get("/api/v1/delivery/available-orders").with(actor(ownerId, "ADMIN"))).andExpect(status().isOk());
@@ -448,6 +486,32 @@ class DeliveryPostgresIntegrationTest {
         mvc.perform(put(base + "/" + trip + "/settlement").with(actor(ownerId, "ADMIN"))
                 .contentType("application/json").content("{\"cashReported\":-1,\"cashConfirmed\":0,\"bottlesExpected\":0,\"bottlesConfirmed\":0}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ownerCanCompleteATripWithoutAssigningAStaffAccount() throws Exception {
+        String base = "/api/v1/delivery/trips";
+        var owner = actor(ownerId, "ADMIN");
+        var trip = mvc.perform(post(base).with(owner).contentType("application/json").content("{}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.driverId").value(ownerId))
+                .andReturn().getResponse().getHeader("Location");
+
+        mvc.perform(post(base).with(owner).contentType("application/json").content("{}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post(trip + "/orders").with(owner).contentType("application/json")
+                        .content("{\"orderId\":" + orderId + "}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post(trip + "/dispatch").with(owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orders[0].orderStatus").value("OUT_FOR_DELIVERY"));
+        mvc.perform(put(trip + "/departure").with(owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+        mvc.perform(post(trip + "/orders/" + orderId + "/attempts").with(owner).contentType("application/json")
+                        .content("{\"outcome\":\"SUCCESS\",\"recipientName\":\"Nguyen A\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(put(trip + "/settlement").with(owner).contentType("application/json")
+                        .content("{\"cashReported\":0,\"cashConfirmed\":0,\"bottlesExpected\":0,\"bottlesConfirmed\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.orders[0].orderStatus").value("DELIVERED"));
     }
 
     @Test

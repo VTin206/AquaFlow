@@ -1,70 +1,113 @@
-import { App, Form, Input, Modal, Select } from 'antd'
-import { currency } from '@/shared/utils/format'
-import { amountDue, jugCount, type Order } from '@/features/orders/types'
-import { drivers, type TripDraft } from '../types'
-import { useTripAction } from '../useTrips'
+import { useEffect } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Alert, App, Col, Form, Input, Modal, Row, Select } from 'antd'
 import { ModalTotalFooter } from '@/shared/components/ModalTotalFooter'
+import { currency } from '@/shared/utils/format'
 import { modalWidth } from '@/shared/utils/modal'
+import { useTripBackend, type CreateResult } from '../tripBackend'
+import type { WaitingOrder } from './WaitingOrdersCard'
+import { suggestVehicle, vehicleBlocker, vehicleLabel } from '../vehiclePlan'
 
-type CreateTripModalProps = { orders: Order[]; open: boolean; onClose: () => void; onCreated: (tripId: string) => void }
+type Values = { vehicle?: string; vehicleId?: number }
 
-export function CreateTripModal({ orders, open, onClose, onCreated }: CreateTripModalProps) {
+/** Tạo chuyến rồi thêm lần lượt từng đơn; đơn nào lỗi thì báo lại, các đơn khác vẫn ở trên chuyến. */
+export function CreateTripModal({
+  orders,
+  onClose,
+  onCreated,
+}: {
+  orders: WaitingOrder[]
+  onClose: () => void
+  onCreated: (tripId: number, failed: CreateResult['failed']) => void
+}) {
   const { message } = App.useApp()
-  const [form] = Form.useForm<Omit<TripDraft, 'orderIds'>>()
-  const action = useTripAction()
-  const jugs = orders.reduce((sum, order) => sum + jugCount(order), 0)
-  const due = orders.reduce((sum, order) => sum + amountDue(order), 0)
+  const client = useQueryClient()
+  const backend = useTripBackend()
+  const [form] = Form.useForm<Values>()
+  const vehicles = backend.useVehicles()
+  const units = orders.reduce((sum, order) => sum + order.units, 0)
+  const fleet = (vehicles.data ?? []).filter((vehicle) => vehicle.active)
+  const vehicleId: number | undefined = Form.useWatch('vehicleId', form)
+  const chosen = fleet.find((vehicle) => vehicle.id === vehicleId)
+  const blocker = chosen && vehicleBlocker(chosen, units)
+  // Chọn xe theo cỡ hàng: gợi ý sẵn xe nhỏ nhất còn rảnh mà chở đủ, trừ khi người dùng đã tự chọn.
+  const suggested = suggestVehicle(fleet, units)
+  const suggestedId = suggested?.id
+  useEffect(() => {
+    if (suggestedId && !form.isFieldTouched('vehicleId')) form.setFieldValue('vehicleId', suggestedId)
+  }, [suggestedId, form])
+  const due = orders.reduce((sum, order) => sum + (order.due ?? 0), 0)
+  const create = useMutation({
+    mutationFn: (values: Values) => backend.ops.create(values, orders),
+    onSuccess: ({ tripId, failed }) => onCreated(tripId, failed),
+    onError: (error: Error) => message.error(error.message),
+    onSettled: () => backend.ops.refresh(client),
+  })
 
   return (
     <Modal
-      open={open}
+      open
       title={`Tạo chuyến giao · ${orders.length} đơn`}
       okText="Tạo chuyến"
       cancelText="Hủy"
       width={modalWidth.small}
       footer={(_, { OkBtn, CancelBtn }) => (
-        <ModalTotalFooter label="Bình cần giao · tiền cần thu" value={`${jugs} bình · ${currency(due)}`}>
+        <ModalTotalFooter label="Hàng cần giao · tiền cần thu" value={`${units} kiện · ${currency(due)}`}>
           <CancelBtn />
           <OkBtn />
         </ModalTotalFooter>
       )}
-      confirmLoading={action.isPending}
+      confirmLoading={create.isPending}
+      okButtonProps={{ disabled: Boolean(blocker) }}
       onOk={() => form.submit()}
       onCancel={onClose}
-      destroyOnHidden
     >
-      <Form
-        form={form}
-        layout="vertical"
-        initialValues={{ driver: drivers[0] }}
-        onFinish={(values) =>
-          action.mutate(
-            { kind: 'create', draft: { ...values, orderIds: orders.map((order) => order.id) } },
-            {
-              onSuccess: (trip) => {
-                message.success(`Đã tạo chuyến ${trip?.id}.`)
-                onClose()
-                if (trip) onCreated(trip.id)
-              },
-              onError: (error) => message.error(error.message),
-            },
-          )
-        }
-      >
-        <Form.Item name="driver" label="Tài xế" rules={[{ required: true, message: 'Chọn tài xế.' }]}>
-          <Select options={drivers.map((driver) => ({ value: driver, label: driver }))} />
-        </Form.Item>
-        <Form.Item name="vehicle" label="Biển số xe" rules={[{ max: 20 }]}>
-          <Input placeholder="Không bắt buộc" />
-        </Form.Item>
+      <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)}>
+        {/* Chọn xe theo cỡ hàng trước, rồi tới tài xế; tài xế có thể chọn sau, khi xuất kho mới bắt buộc. */}
+        <Row gutter={12}>
+          <Col xs={24} sm={12}>
+            {fleet.length ? (
+              <Form.Item
+                name="vehicleId"
+                label="Xe"
+                validateStatus={blocker ? 'error' : undefined}
+                help={blocker ? `Xe ${chosen?.plate} ${blocker}` : undefined}
+              >
+                <Select
+                  allowClear
+                  placeholder="Không dùng xe trong danh sách"
+                  popupMatchSelectWidth={false}
+                  options={fleet.map((vehicle) => ({
+                    value: vehicle.id,
+                    label: vehicleLabel(vehicle, units),
+                    disabled: Boolean(vehicleBlocker(vehicle, units)),
+                  }))}
+                />
+              </Form.Item>
+            ) : (
+              <Form.Item name="vehicle" label="Biển số xe" rules={[{ max: 40 }]}>
+                <Input placeholder={vehicles.isPending ? 'Đang tải danh sách xe…' : 'Không bắt buộc'} />
+              </Form.Item>
+            )}
+          </Col>
+        </Row>
+        {fleet.length > 0 && !suggested && (
+          <Alert
+            type="warning"
+            showIcon
+            title={`Không còn xe rảnh chở đủ ${units} kiện. Bỏ bớt đơn hoặc chia thành nhiều chuyến.`}
+            style={{ marginBottom: 16 }}
+          />
+        )}
       </Form>
+      <h4 className="af-trip-stops-title">Đơn trên chuyến</h4>
       <ul className="af-trip-stops">
         {orders.map((order, index) => (
           <li key={order.id}>
             <span className="af-trip-stop-index">{index + 1}</span>
             <div className="af-cell-stack">
               <span>
-                {order.id} · {order.customer}
+                {order.code} · {order.customer}
               </span>
               <small>{order.address}</small>
             </div>

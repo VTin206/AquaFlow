@@ -54,13 +54,97 @@ class GuestOrderPostgresIntegrationTest {
         }
     }
 
+    @Autowired
+    private OrderTrackingService tracking;
+
+    private GuestOrderCreateRequest guestOrder(com.aquaflow.customer.order.domain.PaymentMethod paymentMethod) {
+        return new GuestOrderCreateRequest(
+                "Guest Customer", "0901234567", "123 Nguyen Trai", "Phường Chợ Quán", null,
+                List.of(new OrderItemRequest(productId, 1)), null, 0, null, null, paymentMethod);
+    }
+
+    @Test
+    void guestOrderWithoutPaymentChoiceIsStoredAsCashOnDeliveryForStaffAndTracking() {
+        OrderResponse response = orderService.createForGuest(guestOrder(null));
+        orderId = response.id();
+
+        assertThat(response.paymentMethod()).isEqualTo(com.aquaflow.customer.order.domain.PaymentMethod.COD);
+        assertThat(tracking.byToken(response.trackingToken()).paymentMethod())
+                .isEqualTo(com.aquaflow.customer.order.domain.PaymentMethod.COD);
+        assertThat(jdbc.queryForObject("SELECT payment_method FROM orders WHERE id = ?", String.class, orderId))
+                .isEqualTo("COD");
+        // Ràng buộc trong DB chỉ nhận COD/TRANSFER, kể cả khi ghi thẳng bằng SQL.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
+                        "UPDATE orders SET payment_method = 'CARD' WHERE id = ?", orderId))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void transferBeforeDeliveryNeedsThePublishedBankAccount() {
+        String saved = jdbc.queryForObject("SELECT settings::text FROM store_settings WHERE id = 1", String.class);
+        try {
+            jdbc.update("""
+                    UPDATE store_settings SET settings = settings - 'bankName' - 'bankAccount' - 'bankHolder' WHERE id = 1
+                    """);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> orderService.createForGuest(
+                            guestOrder(com.aquaflow.customer.order.domain.PaymentMethod.TRANSFER)))
+                    .isInstanceOf(com.aquaflow.shared.api.BadRequestException.class);
+
+            jdbc.update("""
+                    UPDATE store_settings SET settings = settings
+                        || '{"bankName":"Vietcombank","bankAccount":"0123456789","bankHolder":"AQUAFLOW"}'::jsonb
+                    WHERE id = 1
+                    """);
+            OrderResponse response = orderService.createForGuest(
+                    guestOrder(com.aquaflow.customer.order.domain.PaymentMethod.TRANSFER));
+            orderId = response.id();
+            assertThat(response.paymentMethod()).isEqualTo(com.aquaflow.customer.order.domain.PaymentMethod.TRANSFER);
+            assertThat(tracking.byToken(response.trackingToken()).paymentMethod())
+                    .isEqualTo(com.aquaflow.customer.order.domain.PaymentMethod.TRANSFER);
+        } finally {
+            jdbc.update("UPDATE store_settings SET settings = CAST(? AS jsonb) WHERE id = 1", saved);
+        }
+    }
+
+    @Test
+    void counterOrderIgnoresThePaymentChoice() {
+        OrderResponse response = orderService.createForStaff(new com.aquaflow.customer.order.api.dto.OrderCreateRequest(
+                null, com.aquaflow.customer.order.domain.OrderChannel.COUNTER,
+                com.aquaflow.customer.order.domain.FulfillmentType.COUNTER, null, null, null, null, null,
+                List.of(new OrderItemRequest(productId, 1)), null, 0, null, null,
+                com.aquaflow.customer.order.domain.PaymentMethod.TRANSFER), null);
+        orderId = response.id();
+
+        assertThat(response.paymentMethod()).isNull();
+    }
+
+    @Test
+    void guestOrderKeepsChosenDeliveryWindowForStaffAndTracking() {
+        java.time.OffsetDateTime from = java.time.OffsetDateTime.parse("2030-03-04T14:00:00+07:00");
+        java.time.OffsetDateTime until = java.time.OffsetDateTime.parse("2030-03-04T17:00:00+07:00");
+        GuestOrderCreateRequest request = new GuestOrderCreateRequest(
+                "Guest Customer", "0901234567", "123 Nguyen Trai", "Phường Chợ Quán", from,
+                List.of(new OrderItemRequest(productId, 1)), null, 0, null, until);
+
+        OrderResponse response = orderService.createForGuest(request);
+        orderId = response.id();
+
+        assertThat(response.requestedDeliveryAt()).isEqualTo(from);
+        assertThat(response.requestedDeliveryUntil()).isEqualTo(until);
+        assertThat(tracking.byToken(response.trackingToken()).requestedDeliveryUntil()).isEqualTo(until);
+        // Ràng buộc trong DB chặn khung kết thúc trước khi bắt đầu, kể cả khi ghi thẳng bằng SQL.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
+                        "UPDATE orders SET requested_delivery_until = requested_delivery_at - INTERVAL '1 hour' WHERE id = ?", orderId))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
     @Test
     void guestOrderPersistsPendingWithoutCustomerOrReservation() {
         GuestOrderCreateRequest request = new GuestOrderCreateRequest(
                 "Guest Customer",
                 "0901234567",
                 "123 Nguyen Trai",
-                "Quan 5",
+                "Phường Chợ Quán",
                 null,
                 List.of(new OrderItemRequest(productId, 2)),
                 "Guest PostgreSQL test");

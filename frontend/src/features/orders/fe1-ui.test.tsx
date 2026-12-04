@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { App as AntApp } from 'antd'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, type InitialEntry } from 'react-router'
 import type { ReactNode } from 'react'
 import { AuthContext, type AuthUser } from '@/features/auth/authContext'
 import { AuthProvider } from '@/features/auth/AuthProvider'
@@ -14,6 +14,10 @@ import { RequireAuth } from '@/app/RequireAuth'
 import { RequireCustomer } from '@/app/RequireCustomer'
 import { CustomerOrderPage, CustomerOrdersPage } from '@/features/shop/CustomerOrdersPage'
 import { customerOrderApi } from '@/features/shop/customerOrderApi'
+import { catalogApi } from '@/features/live/catalogApi'
+import { orderTrackingApi } from '@/features/live/orderTrackingApi'
+import { settingsApi } from '@/features/settings/settingsApi'
+import type { PublicOrder } from './types'
 import { OrderDeliveryHistory } from './OrderDeliveryHistory'
 import { orderDeliveryHistory } from './orderDeliveryApi'
 import { ApiError } from '@/shared/api/client'
@@ -21,9 +25,33 @@ import type { LiveOrder } from '@/features/live/orderApi'
 import { orderApi } from '@/features/live/orderApi'
 import { dispatchApi, type DispatchReceipt } from '@/features/live/dispatchApi'
 import { LiveOrderDetails } from '@/features/live/LiveOrderDetails'
-vi.mock('@/features/live/paymentApi', async original => {
+vi.mock('@/features/live/paymentApi', async (original) => {
   const actual = await original<typeof import('@/features/live/paymentApi')>()
-  actual.paymentApi.list = vi.fn().mockResolvedValue({ balance: { orderId: 12, orderCode: 'ORDER-12', customerId: 5, status: 'PREPARING', total: 10000, received: 0, refunded: 0, paid: 0, due: 10000, refundDue: 0 }, payments: [] })
+  actual.paymentApi.list = vi
+    .fn()
+    .mockResolvedValue({
+      balance: {
+        orderId: 12,
+        orderCode: 'ORDER-12',
+        customerId: 5,
+        status: 'PREPARING',
+        total: 10000,
+        received: 0,
+        refunded: 0,
+        paid: 0,
+        due: 10000,
+        refundDue: 0,
+      },
+      payments: [],
+    })
+  return actual
+})
+
+// Chi tiết đơn tải thêm hàng trả lại và nhật ký theo đơn; không có máy chủ thì trả rỗng thay vì gọi mạng.
+vi.mock('@/features/live/orderReturnApi', async (original) => {
+  const actual = await original<typeof import('@/features/live/orderReturnApi')>()
+  actual.orderReturnApi.summary = vi.fn().mockResolvedValue({ returns: [], items: [] })
+  actual.orderReturnApi.activity = vi.fn().mockResolvedValue([])
   return actual
 })
 
@@ -66,7 +94,7 @@ const order: LiveOrder = {
   items: [],
 }
 const clients: QueryClient[] = []
-function Providers({ children, user = customer, path = '/shop/orders' }: { children: ReactNode; user?: AuthUser | null; path?: string }) {
+function Providers({ children, user = customer, path = '/shop/orders' }: { children: ReactNode; user?: AuthUser | null; path?: InitialEntry }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   clients.push(client)
   return (
@@ -78,9 +106,6 @@ function Providers({ children, user = customer, path = '/shop/orders' }: { child
             isAuthenticated: !!user,
             login: vi.fn(),
             logout: vi.fn(),
-            enterDemo: vi.fn(),
-            demoGuest: false,
-            enterDemoGuest: vi.fn(),
             updateProfile: vi.fn(),
           }}
         >
@@ -98,40 +123,61 @@ beforeEach(() => {
   vi.mocked(orderApi.detail).mockReset()
   vi.mocked(dispatchApi.create).mockReset()
   vi.mocked(dispatchApi.list).mockResolvedValue([])
-  vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); unobserve = vi.fn(); disconnect = vi.fn() })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
   const getStyle = window.getComputedStyle.bind(window)
-  vi.spyOn(window, 'getComputedStyle').mockImplementation(element => getStyle(element))
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => getStyle(element))
   localStorage.clear()
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
-    value: vi
-      .fn()
-      .mockImplementation((query) => ({
-        matches: false,
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
+    value: vi.fn().mockImplementation((query) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
   })
 })
 
 describe('counter handover', () => {
   const staff = { name: 'Sales', email: 'sales@test.com', role: 'SALES_STAFF' }
   const counter: LiveOrder = { ...order, channel: 'COUNTER', fulfillmentType: 'COUNTER' }
-  const receipt: DispatchReceipt = { id: 1, orderId: 12, performedBy: 7, dispatchedAt: '2026-11-06T01:00:00Z', orderStatus: 'DELIVERED', items: [] }
+  const receipt: DispatchReceipt = {
+    id: 1,
+    orderId: 12,
+    performedBy: 7,
+    dispatchedAt: '2026-11-06T01:00:00Z',
+    orderStatus: 'DELIVERED',
+    items: [],
+  }
   const show = (value = counter, role = 'SALES_STAFF') => {
     vi.mocked(orderApi.detail).mockResolvedValue(value)
     vi.mocked(orderDeliveryHistory).mockResolvedValue([])
-    render(<Providers user={{ ...staff, role }}><LiveOrderDetails id={12} onClose={vi.fn()} /></Providers>)
+    render(
+      <Providers user={{ ...staff, role }}>
+        <LiveOrderDetails id={12} onClose={vi.fn()} />
+      </Providers>,
+    )
   }
 
   it('confirms once, locks cancellation during dispatch, and refreshes order and receipts without marking paid', async () => {
     let finish!: (value: DispatchReceipt) => void
-    vi.mocked(dispatchApi.create).mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    vi.mocked(dispatchApi.create).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
     show()
     fireEvent.click(await screen.findByRole('button', { name: /Bàn giao tại quầy/ }))
     expect(dispatchApi.create).not.toHaveBeenCalled()
@@ -173,7 +219,7 @@ describe('counter handover', () => {
     expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull()
   })
 
-  it.each(['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'] as const)('does not offer handover for %s', async status => {
+  it.each(['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'] as const)('does not offer handover for %s', async (status) => {
     show({ ...counter, status })
     await screen.findByText('Đơn ORDER-12')
     expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull()
@@ -181,11 +227,12 @@ describe('counter handover', () => {
 
   it('keeps delivery orders on the trip workflow', async () => {
     show(order)
-    expect((await screen.findByRole('link', { name: 'Xếp chuyến' })).getAttribute('href')).toBe('/delivery')
+    // Đơn giao tận nơi được chuyển sang màn hình quản lý chuyến, không bàn giao tại quầy.
+    expect(await screen.findByRole('button', { name: 'Xếp chuyến' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull()
   })
 
-  it.each(['CUSTOMER', 'DELIVERY_STAFF'])('does not offer handover to %s', role => {
+  it.each(['CUSTOMER', 'DELIVERY_STAFF'])('does not offer handover to %s', (role) => {
     show(counter, role)
     expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull()
     expect(orderApi.detail).not.toHaveBeenCalled()
@@ -207,11 +254,12 @@ describe('FE1 customer screens and role separation', () => {
           <Route element={<RequireAuth />}>
             <Route path="/orders" element={<div>Staff controls</div>} />
           </Route>
+          <Route path="/shop" element={<div>Shop home</div>} />
           <Route path="/shop/orders" element={<div>Own orders</div>} />
         </Routes>
       </Providers>,
     )
-    expect(await screen.findByText('Own orders')).toBeTruthy()
+    expect(await screen.findByText('Shop home')).toBeTruthy()
     expect(screen.queryByText('Staff controls')).toBeNull()
   })
   it('requires authentication for customer order pages', async () => {
@@ -221,7 +269,7 @@ describe('FE1 customer screens and role separation', () => {
           <Route element={<RequireCustomer />}>
             <Route path="/shop/orders" element={<CustomerOrdersPage />} />
           </Route>
-          <Route path="/login" element={<div>Sign in first</div>} />
+          <Route path="/shop/account" element={<div>Sign in first</div>} />
         </Routes>
       </Providers>,
     )
@@ -240,7 +288,8 @@ describe('FE1 customer screens and role separation', () => {
     await waitFor(() => expect(refresh.className).not.toContain('ant-btn-loading'))
     fireEvent.click(refresh)
     expect(await screen.findByText('ORDER-12')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Xem chi tiết' }).getAttribute('href')).toBe('/shop/orders/12')
+    expect(screen.getByRole('link', { name: /ORDER-12/ }).getAttribute('href')).toBe('/shop/orders/12')
+    expect(screen.getByText('Đang chuẩn bị')).toBeTruthy()
     expect(screen.queryByText('Xuất kho')).toBeNull()
     expect(orderDeliveryHistory).not.toHaveBeenCalled()
   })
@@ -377,5 +426,181 @@ describe('FE1 authentication', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Login customer' }))
     await waitFor(() => expect(screen.getByText('Signed in')).toBeTruthy())
     expect(screen.getByText('No staff role')).toBeTruthy()
+  })
+})
+
+describe('customer order detail', () => {
+  const renderOrder = (value: LiveOrder) => {
+    vi.mocked(customerOrderApi.detail).mockResolvedValue(value)
+    return render(
+      <Providers path="/shop/orders/12">
+        <Routes>
+          <Route path="/shop/orders/:id" element={<CustomerOrderPage />} />
+        </Routes>
+      </Providers>,
+    )
+  }
+  it('shows the ward with the address, hides the ground-floor note and sets the tab title', async () => {
+    renderOrder({ ...order, deliveryArea: 'Phường Bến Thành', note: 'Gọi trước khi giao\nSố tầng đi thang bộ: 0' })
+    expect(await screen.findByText('Address, Phường Bến Thành')).toBeTruthy()
+    expect(screen.getByText('Gọi trước khi giao')).toBeTruthy()
+    expect(screen.queryByText(/Số tầng đi thang bộ/)).toBeNull()
+    await waitFor(() => expect(document.title).toBe('Đơn ORDER-12 | AquaFlow'))
+  })
+  it('buy again puts the products still on sale back in the cart', async () => {
+    vi.mocked(catalogApi.products).mockResolvedValueOnce([{ id: 3, name: 'Nước 19L' }] as never)
+    renderOrder({
+      ...order,
+      status: 'DELIVERED',
+      items: [
+        { id: 1, productId: 3, quantity: 2, unitPrice: 5000, lineTotal: 10000 },
+        { id: 2, productId: 9, quantity: 1, unitPrice: 5000, lineTotal: 5000 },
+      ],
+    })
+    const again = await screen.findByRole('button', { name: /Mua lại/ })
+    await waitFor(() => expect((again as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(again)
+    expect(await screen.findByText('Đã thêm 1 sản phẩm vào giỏ; 1 sản phẩm không còn bán.')).toBeTruthy()
+    expect(JSON.parse(localStorage.getItem('aquaflow.shop.cart.live') ?? '[]')).toEqual([{ productId: '3', quantity: 2 }])
+  })
+})
+
+describe('customer order transfer', () => {
+  const tracked = { id: 'ORDER-12', paid: 4000, due: 6000, total: 10000 } as PublicOrder
+  const renderOrder = (value: LiveOrder) => {
+    vi.mocked(customerOrderApi.detail).mockResolvedValue(value)
+    vi.spyOn(orderTrackingApi, 'byToken').mockResolvedValue(tracked)
+    return render(
+      <Providers path="/shop/orders/12">
+        <Routes>
+          <Route path="/shop/orders/:id" element={<CustomerOrderPage />} />
+        </Routes>
+      </Providers>,
+    )
+  }
+  it('shows paid and due amounts and the transfer QR once the order is confirmed', async () => {
+    vi.spyOn(settingsApi, 'profile').mockResolvedValue({
+      storeName: 'AquaFlow',
+      address: '',
+      phone: '',
+      email: '',
+      openingHours: '',
+      bankName: 'Vietcombank',
+      bankAccount: '0123456789',
+      bankHolder: 'AQUAFLOW',
+    } as never)
+    renderOrder({ ...order, status: 'CONFIRMED', trackingToken: 'tok' })
+    // "Còn phải trả" nằm ở thanh ghim tổng tiền dưới trang, cạnh tổng cộng.
+    const due = await screen.findByText(/Còn phải trả/)
+    expect(due.textContent).toMatch(/6\.000/)
+    expect(screen.getByText('Đã thanh toán')).toBeTruthy()
+    expect(await screen.findByText('0123456789')).toBeTruthy()
+    expect(screen.getByText('Chuyển khoản')).toBeTruthy()
+  })
+  it('says transfer is not supported when the store has not published a bank account', async () => {
+    vi.spyOn(settingsApi, 'profile').mockResolvedValue({
+      storeName: 'AquaFlow',
+      address: '',
+      phone: '',
+      email: '',
+      openingHours: '',
+    } as never)
+    renderOrder({ ...order, status: 'CONFIRMED', trackingToken: 'tok' })
+    expect(await screen.findByText('Chưa hỗ trợ. Vui lòng thanh toán khi nhận hàng.')).toBeTruthy()
+  })
+  it('shows the chosen payment method and no transfer QR for a cash on delivery order', async () => {
+    vi.spyOn(settingsApi, 'profile').mockResolvedValue({
+      storeName: 'AquaFlow',
+      address: '',
+      phone: '',
+      email: '',
+      openingHours: '',
+      bankName: 'Vietcombank',
+      bankAccount: '0123456789',
+      bankHolder: 'AQUAFLOW',
+    } as never)
+    renderOrder({ ...order, status: 'CONFIRMED', trackingToken: 'tok', paymentMethod: 'COD' })
+    expect(await screen.findByText('Thanh toán khi nhận hàng')).toBeTruthy()
+    expect(screen.queryByText('0123456789')).toBeNull()
+    expect(screen.queryByText('Chuyển khoản')).toBeNull()
+  })
+  it('does not offer transfer before the store confirms the order', async () => {
+    vi.spyOn(settingsApi, 'profile').mockResolvedValue({
+      storeName: 'AquaFlow',
+      address: '',
+      phone: '',
+      email: '',
+      openingHours: '',
+    } as never)
+    renderOrder({ ...order, status: 'PENDING', trackingToken: 'tok' })
+    expect(await screen.findByText(/Còn phải trả/)).toBeTruthy()
+    expect(screen.queryByText('Chuyển khoản')).toBeNull()
+  })
+})
+
+describe('customer order placement status message', () => {
+  const renderPlacedOrder = (status: LiveOrder['status']) => {
+    vi.mocked(customerOrderApi.detail).mockResolvedValue({
+      ...order,
+      status,
+    })
+
+    return render(
+      <Providers
+        path={{
+          pathname: '/shop/orders/12',
+          state: { placed: true },
+        }}
+      >
+        <Routes>
+          <Route
+            path="/shop/orders/:id"
+            element={<CustomerOrderPage />}
+          />
+        </Routes>
+      </Providers>,
+    )
+  }
+
+  it('hiển thị thông báo chờ xác nhận khi đơn đang PENDING', async () => {
+    renderPlacedOrder('PENDING')
+
+    expect(
+      await screen.findByText(
+        'Cửa hàng sẽ gọi xác nhận trong giờ làm việc.',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('hiển thị thông báo đã xác nhận khi đơn đang CONFIRMED', async () => {
+    renderPlacedOrder('CONFIRMED')
+
+    expect(
+      await screen.findByText(
+        'Đơn hàng đã được xác nhận. Bạn có thể theo dõi tiến độ xử lý đơn hàng tại đây.',
+      ),
+    ).toBeTruthy()
+
+    expect(
+      screen.queryByText(
+        'Cửa hàng sẽ gọi xác nhận trong giờ làm việc.',
+      ),
+    ).toBeNull()
+  })
+
+  it('không yêu cầu chờ xác nhận khi đơn đang PREPARING', async () => {
+    renderPlacedOrder('PREPARING')
+
+    expect(
+      await screen.findByText(
+        'Bạn có thể theo dõi trạng thái đơn hàng tại đây.',
+      ),
+    ).toBeTruthy()
+
+    expect(
+      screen.queryByText(
+        'Cửa hàng sẽ gọi xác nhận trong giờ làm việc.',
+      ),
+    ).toBeNull()
   })
 })

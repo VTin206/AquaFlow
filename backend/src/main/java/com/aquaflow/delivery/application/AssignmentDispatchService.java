@@ -36,8 +36,8 @@ public class AssignmentDispatchService {
         requireStoreStaff(storeStaff);
         TripRow trip = repository.lockTrip(tripId);
         requireStatus(trip, "CREATED");
-        if (trip.driverId() == null) throw new ConflictException("Chưa phân công tài xế cho chuyến");
-        requireActiveDriver(trip.driverId());
+        long operatorId = trip.driverId() != null ? trip.driverId() : trip.createdBy();
+        requireActiveDriver(operatorId);
 
         repository.lockDispatchableAssignment(tripId, orderId);
         var order = repository.lockOrder(orderId);
@@ -52,7 +52,7 @@ public class AssignmentDispatchService {
 
     private String requireActiveDriver(long driverId) {
         return repository.activeDriverName(driverId).orElseThrow(() ->
-                new BadRequestException("Tài xế không tồn tại, không hoạt động hoặc không có role DELIVERY_STAFF"));
+                new BadRequestException("Nhân viên phụ trách không tồn tại, không hoạt động hoặc không có role cửa hàng (SALES_STAFF/DELIVERY_STAFF)"));
     }
 
     private static void requireStatus(TripRow trip, String expected) {

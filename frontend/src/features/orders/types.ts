@@ -1,4 +1,5 @@
 import { relativeDateTime } from '@/shared/utils/format'
+import { deliveryDeadline, formatDeliveryWindow, withWindowEnd } from '@/shared/utils/deliveryWindow'
 export type OrderStatus =
   'Chờ xác nhận' | 'Đã xác nhận' | 'Đang chuẩn bị' | 'Đang giao' | 'Đã giao' | 'Giao thất bại' | 'Đã hoàn tất' | 'Đã hủy'
 
@@ -14,8 +15,6 @@ export type Payment = {
   /** Nhân viên ghi phiếu. */
   by?: string
 }
-export type PaymentDraft = Pick<Payment, 'amount' | 'method' | 'reference'>
-export type RefundDraft = Pick<Payment, 'method' | 'reference'>
 export type OrderEvent = { at: string; message: string; by?: string }
 /** Hàng khách trả lại sau khi đã nhận. */
 export type OrderReturn = {
@@ -28,30 +27,13 @@ export type OrderReturn = {
   restocked: boolean
   refunded: number
 }
-export type ReturnDraft = {
-  lines: { productId: string; quantity: number }[]
-  reason: string
-  restock: boolean
-  refundMethod?: Payment['method']
-  refundReference?: string
-}
 /** Một dòng hàng theo lô; `lotCode` trống khi sản phẩm không quản lý theo lô. */
 export type LotLine = { productId: string; name: string; unit: string; lotCode?: string; expiryDate?: string; quantity: number }
 /** Một lần xuất kho đi giao (DISPATCH): xuất toàn bộ hàng của đơn, ghi theo lô FEFO. */
 export type StockDispatch = { at: string; by?: string; tripId?: string; lines: LotLine[] }
 /** Kiểm hàng mang về sau khi giao thất bại: chỉ phần bán lại được mới nhập lại kho (RETURN). */
 export type ReturnInspection = { at: string; by?: string; note?: string; lines: (LotLine & { sellable: number; damaged: number })[] }
-export type ReturnInspectionDraft = { sellable: number[]; note?: string }
 
-export type DeliveryResult = {
-  success: boolean
-  receiver?: string
-  reason?: string
-  /** Vỏ rỗng thu về khi giao bình. */
-  bottlesReturned?: number
-  /** Tiền cọc thu thêm cho vỏ khách giữ; tách khỏi phiếu thu tiền hàng. */
-  depositCollected?: number
-}
 /** Vỏ bình bàn giao kèm đơn. */
 export type OrderBottles = { delivered: number; returned: number; deposit: number }
 
@@ -82,6 +64,8 @@ export type Order = {
   /** Lầu giao bằng thang bộ (0: tầng trệt hoặc có thang máy), dùng tính phụ thu. */
   floor?: number
   appointment?: string
+  /** Cuối khung giờ giao khách chọn; không có khi hẹn một mốc giờ. */
+  appointmentUntil?: string
   note?: string
   payments: Payment[]
   history: OrderEvent[]
@@ -89,25 +73,13 @@ export type Order = {
   bottles?: OrderBottles
   /** Thời điểm khách nhận hàng (giao thành công hoặc nhận tại quầy). */
   deliveredAt?: string
+  /** Đơn chưa xong và lần giao gần nhất thất bại (BE: lastAttemptFailed); trạng thái vẫn là trạng thái cũ, ví dụ Đang giao. */
+  lastAttemptFailed?: boolean
   returns?: OrderReturn[]
   dispatches?: StockDispatch[]
   returnInspections?: ReturnInspection[]
   /** Mã bí mật trong liên kết tra cứu gửi cho khách. */
   trackingToken?: string
-}
-
-export type OrderDraft = {
-  customer?: string
-  phone?: string
-  address?: string
-  area?: string
-  method: Order['method']
-  channel: Order['channel']
-  lines: { productId: string; quantity: number }[]
-  deliveryFee: number
-  floor?: number
-  appointment?: string
-  note?: string
 }
 
 export const paidAmount = (order: Order) =>
@@ -148,10 +120,6 @@ export const orderedAtOf = (order: Pick<Order, 'history' | 'time'>) => {
   return at ? { label: relativeDateTime(at), full: new Date(at).toLocaleString('vi-VN') } : { label: order.time, full: order.time }
 }
 
-/** Hàng đang ở ngoài kho chờ kiểm: lần xuất gần nhất (hoặc cả đơn với dữ liệu cũ chưa ghi lần xuất). */
-export const returnLinesOf = (order: Order): LotLine[] =>
-  order.dispatches?.at(-1)?.lines ?? order.lines.map(({ productId, name, unit, quantity }) => ({ productId, name, unit, quantity }))
-
 /** Giao thất bại nhưng chưa kiểm hàng mang về thì chưa được hủy hay giao lại. */
 export const awaitingReturnInspection = (order: Order) => {
   if (order.status !== 'Giao thất bại') return false
@@ -160,16 +128,6 @@ export const awaitingReturnInspection = (order: Order) => {
 }
 
 export type DeliveryAttempt = { at: string; by?: string; success: boolean; reason?: string }
-/** Các lần giao suy ra từ lịch sử đơn (giao thành công / thất bại). */
-export const deliveryAttempts = (order: Pick<Order, 'history'>): DeliveryAttempt[] =>
-  order.history
-    .filter((event) => /^Giao (thành công|thất bại)/.test(event.message))
-    .map((event) => ({
-      at: event.at,
-      by: event.by,
-      success: event.message.startsWith('Giao thành công'),
-      reason: event.message.startsWith('Giao thất bại') ? event.message.replace(/^Giao thất bại:\s*/, '') : undefined,
-    }))
 
 /** Giá trị hàng đã nhận trả lại. */
 export const returnedValue = (order: Pick<Order, 'returns'>) =>
@@ -177,10 +135,10 @@ export const returnedValue = (order: Pick<Order, 'returns'>) =>
 
 const OPEN_DELIVERY: OrderStatus[] = ['Chờ xác nhận', 'Đã xác nhận', 'Đang chuẩn bị', 'Đang giao', 'Giao thất bại']
 
-/** Số phút trễ so với giờ hẹn: đơn chưa giao tính tới hiện tại, đơn đã giao tính tới lúc nhận. 0 nếu đúng hẹn. */
+/** Số phút trễ so với giờ hẹn (đơn hẹn theo khung thì so với cuối khung): đơn chưa giao tính tới hiện tại, đơn đã giao tính tới lúc nhận. 0 nếu đúng hẹn. */
 export function minutesLate(order: Order, now = Date.now()) {
   if (order.method !== 'Giao tận nơi' || !order.appointment || order.status === 'Đã hủy') return 0
-  const due = Date.parse(order.appointment)
+  const due = Date.parse(deliveryDeadline(order.appointment, order.appointmentUntil)!)
   const end = OPEN_DELIVERY.includes(order.status) ? now : order.deliveredAt ? Date.parse(order.deliveredAt) : due
   return Math.max(0, Math.floor((end - due) / 60_000))
 }
@@ -191,11 +149,11 @@ export const isOverdue = (order: Order, now = Date.now()) => OPEN_DELIVERY.inclu
 /** Giờ hẹn của đơn giao chưa xong; `tone` đỏ khi đã trễ, cam khi còn dưới 1 giờ. Không có hẹn hoặc đã giao xong thì null. */
 export function appointmentOf(order: Order, now = Date.now()) {
   if (order.method !== 'Giao tận nơi' || !order.appointment || !OPEN_DELIVERY.includes(order.status)) return null
-  const minutesLeft = (Date.parse(order.appointment) - now) / 60_000
+  const minutesLeft = (Date.parse(deliveryDeadline(order.appointment, order.appointmentUntil)!) - now) / 60_000
   const tone = isOverdue(order, now) ? 'danger' : minutesLeft <= 60 ? 'warning' : 'muted'
   return {
-    label: `Hẹn ${relativeDateTime(order.appointment, new Date(now))}`,
-    full: new Date(order.appointment).toLocaleString('vi-VN'),
+    label: `Hẹn ${withWindowEnd(relativeDateTime(order.appointment, new Date(now)), order.appointmentUntil)}`,
+    full: formatDeliveryWindow(order.appointment, order.appointmentUntil),
     tone,
   } as const
 }
@@ -215,7 +173,7 @@ export function deliveryTimingOf(order: Order, now = Date.now()) {
       ? { label: 'Tại quầy', tone: 'muted' }
       : appointment
         ? {
-            label: relativeDateTime(order.appointment!, new Date(now)),
+            label: withWindowEnd(relativeDateTime(order.appointment!, new Date(now)), order.appointmentUntil),
             tone: appointment.tone === 'muted' ? 'normal' : appointment.tone,
             title: `Hẹn giao ${appointment.full}`,
           }
@@ -234,6 +192,33 @@ export function deliveryTimingOf(order: Order, now = Date.now()) {
     title: `Đặt lúc ${orderedAtOf(order).full}`,
   }
   return { main, sub }
+}
+
+/**
+ * Mức ưu tiên xử lý, cùng thứ tự với danh sách phân trang ở BE (OrderQueryRepository):
+ * 0 giao thất bại, 1 quá giờ hẹn, 2 chờ xác nhận, 3 đang xử lý, 4 đã giao còn nợ, 5 xong/hủy.
+ */
+export function orderPriority(order: Order, now = Date.now()) {
+  if (order.status === 'Giao thất bại' || order.lastAttemptFailed) return 0
+  if (isOverdue(order, now)) return 1
+  if (order.status === 'Chờ xác nhận') return 2
+  if (OPEN_DELIVERY.includes(order.status)) return 3
+  if (order.status === 'Đã giao' && amountDue(order) > 0) return 4
+  return 5
+}
+
+/**
+ * Thứ tự mặc định của bảng Đơn hàng: mức ưu tiên trước; trong mức, việc cần làm sớm nhất trước, tính theo giờ hẹn
+ * hoặc lúc đặt nếu không hẹn (đơn "giao sớm nhất" cần làm ngay từ lúc đặt). Đơn đã xong/hủy mới nhất trước.
+ */
+export function compareOrderPriority(a: Order, b: Order, now = Date.now()) {
+  const rankA = orderPriority(a, now)
+  const rankB = orderPriority(b, now)
+  if (rankA !== rankB) return rankA - rankB
+  const createdA = createdAtOf(a) ?? a.time
+  const createdB = createdAtOf(b) ?? b.time
+  if (rankA === 5) return createdB.localeCompare(createdA)
+  return (a.appointment ?? createdA).localeCompare(b.appointment ?? createdB) || createdA.localeCompare(createdB)
 }
 
 /** Sắp xếp "Hẹn giao": đơn chưa xong lên trước theo giờ cần giao (hẹn, hoặc lúc đặt nếu không hẹn); đơn đã xong theo lúc đặt mới nhất. */
@@ -257,7 +242,18 @@ export const lateLabel = (minutes: number) => {
 /** Thông tin đơn khách xem được trên trang tra cứu. */
 export type PublicOrder = Pick<
   Order,
-  'id' | 'customer' | 'address' | 'status' | 'method' | 'lines' | 'deliveryFee' | 'total' | 'appointment' | 'deliveredAt' | 'trackingToken'
+  | 'id'
+  | 'customer'
+  | 'address'
+  | 'status'
+  | 'method'
+  | 'lines'
+  | 'deliveryFee'
+  | 'total'
+  | 'appointment'
+  | 'appointmentUntil'
+  | 'deliveredAt'
+  | 'trackingToken'
 > & {
   paid: number
   due: number

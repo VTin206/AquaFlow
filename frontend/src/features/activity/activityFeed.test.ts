@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 import { expect, test } from 'vitest'
-import { dayLabel, fromLive, groupByDay, initials, isImportantActivity, rangeBounds, relativeTime } from './activityFeed'
+import { dayLabel, entityPages, fromLive, groupByDay, initials, isImportantActivity, rangeBounds, relativeTime } from './activityFeed'
 
 const now = dayjs('2026-11-06T10:00:00')
 
@@ -18,6 +18,7 @@ test('đánh dấu đúng thao tác quan trọng, không nhầm việc thường
 test('chuyển dòng nhật ký thật thành dạng chung, kể cả tài khoản nhân viên', () => {
   const item = fromLive({ id: 7, at: '2026-11-06T02:00:00Z', actorId: 1, actorName: 'Admin', area: 'OTHER', action: 'UPDATE', entityType: 'STAFF_ACCOUNT', entityId: 3, target: 'STAFF_ACCOUNT #3', reason: null })
   expect(item).toMatchObject({ id: '7', area: 'Khác', target: 'Tài khoản nhân viên #3', description: 'Cập nhật', entity: { type: 'STAFF_ACCOUNT', id: '3' }, important: true })
+  expect(entityPages.STAFF_ACCOUNT).toBeUndefined()
 })
 
 test('khoảng thời gian nhanh tính theo ngày, lấy trọn ngày cuối', () => {

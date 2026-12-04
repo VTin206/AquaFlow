@@ -47,6 +47,11 @@ public class Order {
     @Column(name = "payment_status", nullable = false, length = 20)
     private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
 
+    /** Cách khách chọn trả tiền khi đặt đơn web; null với đơn tại quầy và đơn cũ. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 16)
+    private PaymentMethod paymentMethod;
+
     @Column(name = "delivery_failed", nullable = false)
     private boolean deliveryFailed;
 
@@ -64,6 +69,10 @@ public class Order {
 
     @Column(name = "requested_delivery_at")
     private OffsetDateTime requestedDeliveryAt;
+
+    /** Cuối khung giờ giao khách chọn; null khi hẹn một mốc giờ. */
+    @Column(name = "requested_delivery_until")
+    private OffsetDateTime requestedDeliveryUntil;
 
     @Column(name = "subtotal", nullable = false, precision = 14, scale = 2)
     private BigDecimal subtotal = BigDecimal.ZERO;
@@ -85,6 +94,10 @@ public class Order {
 
     @Column(columnDefinition = "TEXT")
     private String note;
+
+    /** Khóa bí mật của liên kết tra cứu đơn cho khách; cấp khi tạo đơn, đơn cũ được cấp khi tra cứu lần đầu. */
+    @Column(name = "tracking_token", length = 64, unique = true, updatable = false)
+    private String trackingToken;
 
     protected Order() {
     }
@@ -145,6 +158,32 @@ public class Order {
         this.subtotal = validatedSubtotal;
         this.discountAmount = validatedDiscount;
         this.deliveryFee = validatedDeliveryFee;
+    }
+
+    /**
+     * Sửa thông tin nhận hàng khi cửa hàng chưa chuẩn bị hàng (chờ xác nhận hoặc đã xác nhận); kênh, hình thức nhận
+     * và phí giao giữ nguyên.
+     */
+    public void updateDetails(String recipientName, String recipientPhone, String deliveryAddress, String deliveryArea,
+                              OffsetDateTime requestedDeliveryAt, OffsetDateTime requestedDeliveryUntil, String note) {
+        if (status != OrderStatus.PENDING && status != OrderStatus.CONFIRMED) {
+            throw new com.aquaflow.shared.api.ConflictException("Chỉ sửa được đơn chưa chuẩn bị hàng (chờ xác nhận hoặc đã xác nhận)");
+        }
+        this.recipientName = recipientName;
+        this.recipientPhone = recipientPhone;
+        this.deliveryAddress = deliveryAddress;
+        this.deliveryArea = deliveryArea;
+        this.requestedDeliveryAt = requestedDeliveryAt;
+        scheduleDeliveryUntil(requestedDeliveryUntil);
+        this.note = note;
+    }
+
+    /** Đặt cuối khung giờ giao (null: hẹn một mốc giờ); khung phải hợp lệ với giờ bắt đầu đang có. */
+    public void scheduleDeliveryUntil(OffsetDateTime requestedDeliveryUntil) {
+        if (!DeliveryWindow.isValid(requestedDeliveryAt, requestedDeliveryUntil)) {
+            throw new com.aquaflow.shared.api.BadRequestException("Khung giờ giao không hợp lệ");
+        }
+        this.requestedDeliveryUntil = requestedDeliveryUntil;
     }
 
     public BigDecimal getTotal() {
@@ -288,6 +327,19 @@ public class Order {
         return requestedDeliveryAt;
     }
 
+    public OffsetDateTime getRequestedDeliveryUntil() {
+        return requestedDeliveryUntil;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    /** Ghi cách khách chọn trả tiền lúc đặt đơn web; chỉ đặt một lần khi tạo đơn. */
+    public void choosePaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
     public BigDecimal getSubtotal() {
         return subtotal;
     }
@@ -314,5 +366,16 @@ public class Order {
 
     public String getNote() {
         return note;
+    }
+
+    public String getTrackingToken() {
+        return trackingToken;
+    }
+
+    /** Chỉ cấp một lần cho đơn mới; đơn đã lưu được cấp qua OrderTrackingRepository. */
+    public void assignTrackingToken(String token) {
+        if (trackingToken == null) {
+            trackingToken = Objects.requireNonNull(token, "Tracking token is required");
+        }
     }
 }

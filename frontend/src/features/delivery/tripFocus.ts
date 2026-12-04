@@ -1,10 +1,10 @@
 import type { OrderFocus } from '@/features/orders/orderFocus'
 import type { DeliveryTrip } from './deliveryApi'
-import type { Trip, TripStatus } from './types'
+import type { TripStatus } from './types'
 
 export type TripViewStatus = TripStatus | 'Đã hủy'
 /** Bước tiếp theo của chuyến, cũng là nút chính duy nhất ở chân ngăn kéo. */
-export type TripNext = 'addOrders' | 'assignDriver' | 'dispatch' | 'depart' | 'settle'
+export type TripNext = 'addOrders' | 'dispatch' | 'depart' | 'settle'
 
 /** Đưa trạng thái BE về cùng cách gọi với bản dùng thử; đã có kết quả đủ các điểm thì chờ đối soát. */
 export function liveTripStatus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): TripViewStatus {
@@ -15,15 +15,12 @@ export function liveTripStatus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): T
 }
 
 /** Theo thứ tự BE yêu cầu: có đơn → có tài xế → xuất kho → khởi hành → có kết quả đủ các điểm → đối soát. */
-export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'driverId' | 'orders'>): { focus: OrderFocus; next?: TripNext } {
+export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): { focus: OrderFocus; next?: TripNext } {
   const total = trip.orders.length
   if (trip.status === 'CANCELLED') return { focus: { tone: 'muted', title: 'Chuyến đã hủy' } }
   if (trip.status === 'COMPLETED') return { focus: { tone: 'done', title: 'Chuyến đã đối soát xong' } }
   if (trip.status === 'CREATED') {
     if (!total) return { next: 'addOrders', focus: { tone: 'action', title: 'Cần thêm đơn vào chuyến', description: 'Chuyến chưa có đơn nào.' } }
-    if (!trip.driverId) {
-      return { next: 'assignDriver', focus: { tone: 'action', title: 'Cần phân tài xế', description: 'Phải có tài xế mới xuất kho được.' } }
-    }
     const preparing = trip.orders.filter((order) => order.orderStatus === 'PREPARING').length
     if (preparing) {
       return {
@@ -36,6 +33,11 @@ export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'driverId' | '
     }
     return { next: 'depart', focus: { tone: 'action', title: 'Sẵn sàng khởi hành', description: 'Đã xuất kho đủ đơn. Xác nhận khi tài xế đã nhận hàng.' } }
   }
+  // Xuất kho từng đơn nên chuyến có thể đã chạy mà vẫn còn đơn chưa xuất.
+  const undispatched = trip.orders.filter((order) => order.orderStatus === 'PREPARING').length
+  if (undispatched) {
+    return { next: 'dispatch', focus: { tone: 'action', title: `Cần xuất kho ${undispatched} đơn`, description: 'Đơn đã xuất không bỏ khỏi chuyến được.' } }
+  }
   const results = trip.orders.filter((order) => order.latestAttempt).length
   const failed = trip.orders.filter((order) => order.latestAttempt?.outcome === 'FAILED').length
   const failedNote = failed ? `${failed} đơn giao thất bại.` : ''
@@ -44,7 +46,7 @@ export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'driverId' | '
       focus: {
         tone: 'waiting',
         title: `Đã có kết quả ${results}/${total} điểm giao`,
-        description: `${failedNote} Ghi đủ kết quả rồi mới đối soát được.`.trim(),
+        description: failedNote || undefined,
       },
     }
   }
@@ -52,14 +54,6 @@ export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'driverId' | '
     next: 'settle',
     focus: { tone: 'action', title: 'Cần đối soát với tài xế', description: `Đã có kết quả đủ ${total} điểm. ${failedNote}`.trim() },
   }
-}
-
-/** Bản dùng thử: xuất kho xong là đang giao, không có bước khởi hành riêng. */
-export function demoTripFocus(trip: Pick<Trip, 'status'>, undispatched: number, done: number, total: number): OrderFocus {
-  if (trip.status === 'Đã đối soát') return { tone: 'done', title: 'Chuyến đã đối soát xong' }
-  if (trip.status === 'Chờ đối soát') return { tone: 'action', title: 'Cần đối soát với tài xế', description: `Đã có kết quả đủ ${total} điểm.` }
-  if (undispatched) return { tone: 'action', title: `Cần xuất kho ${undispatched} đơn`, description: 'Đơn đã xuất không bỏ khỏi chuyến được.' }
-  return { tone: 'waiting', title: `Đã có kết quả ${done}/${total} điểm giao`, description: 'Ghi đủ kết quả rồi mới đối soát được.' }
 }
 
 type DriverFocusInput = {
@@ -71,7 +65,7 @@ type DriverFocusInput = {
   nextCustomer?: string
 }
 
-/** Việc tiếp theo của tài xế; dùng chung cho bản dùng thử và tài khoản thật. */
+/** Việc tiếp theo của tài xế. */
 export function driverTripFocus({ stage, total, pending, waitingDispatch, nextCustomer }: DriverFocusInput): OrderFocus {
   if (stage === 'cancelled') return { tone: 'muted', title: 'Chuyến đã hủy' }
   if (stage === 'settled') return { tone: 'done', title: 'Chuyến đã đối soát xong' }

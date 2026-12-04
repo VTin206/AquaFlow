@@ -7,7 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
-import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -19,10 +18,6 @@ public class StaffAccountController {
     public StaffAccountController(StaffAccountService service) { this.service = service; }
     @GetMapping public List<UserResponse> list() { return service.list(); }
     @GetMapping("/{id}") public UserResponse get(@PathVariable long id) { return service.get(id); }
-    @PostMapping public ResponseEntity<UserResponse> create(@Valid @RequestBody StaffRequests.Create request) {
-        var result = service.create(request);
-        return ResponseEntity.created(URI.create("/api/v1/admin/staff/" + result.id())).body(result);
-    }
     @PutMapping("/{id}") public UserResponse update(@PathVariable long id, @Valid @RequestBody StaffRequests.Update request) {
         return service.update(id, request);
     }

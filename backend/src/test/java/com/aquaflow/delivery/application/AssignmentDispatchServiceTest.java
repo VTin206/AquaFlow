@@ -79,14 +79,16 @@ class AssignmentDispatchServiceTest {
     }
 
     @Test
-    void rejectsTripWithoutAssignedDriver() {
+    void usesTripCreatorAsOperatorForLegacyTripWithoutDriver() {
         when(repository.lockTrip(TRIP_ID)).thenReturn(trip("CREATED", null));
+        when(repository.activeDriverName(ACTOR_ID)).thenReturn(Optional.of("Nhân viên bán hàng"));
+        when(repository.lockOrder(ORDER_ID)).thenReturn(new OrderRow(ORDER_ID, "PREPARING", "DELIVERY", false));
+        when(orderDispatch.createForTrip(ORDER_ID, ACTOR_ID, TRIP_ID)).thenReturn(response());
 
-        assertThatThrownBy(() -> service.dispatch(TRIP_ID, ORDER_ID, ACTOR_ID, true))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("tài xế");
+        assertThat(service.dispatch(TRIP_ID, ORDER_ID, ACTOR_ID, true)).isNotNull();
 
-        verifyNoInteractions(orderDispatch);
+        verify(repository).activeDriverName(ACTOR_ID);
+        verify(orderDispatch).createForTrip(ORDER_ID, ACTOR_ID, TRIP_ID);
     }
 
     @Test

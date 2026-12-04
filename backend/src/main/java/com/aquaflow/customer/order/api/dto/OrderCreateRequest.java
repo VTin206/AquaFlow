@@ -1,5 +1,6 @@
 package com.aquaflow.customer.order.api.dto;
 
+import com.aquaflow.shared.address.DeliveryWard;
 import com.aquaflow.customer.order.domain.FulfillmentType;
 import com.aquaflow.customer.order.domain.OrderChannel;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -37,6 +38,7 @@ public record OrderCreateRequest(
         String deliveryAddress,
 
         @Size(max = 150, message = "Delivery area must not exceed 150 characters")
+        @DeliveryWard
         String deliveryArea,
 
         OffsetDateTime requestedDeliveryAt,
@@ -46,14 +48,42 @@ public record OrderCreateRequest(
 
         String note,
         @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(30) int stairFloor,
-        @jakarta.validation.constraints.PositiveOrZero java.math.BigDecimal expectedTotal
+        @jakarta.validation.constraints.PositiveOrZero java.math.BigDecimal expectedTotal,
+
+        /** Cuối khung giờ giao; null khi hẹn một mốc giờ requestedDeliveryAt. */
+        OffsetDateTime requestedDeliveryUntil,
+
+        /** Cách khách chọn trả tiền (chỉ dùng cho đơn web; thiếu thì lưu COD). Đơn tại quầy bỏ qua trường này. */
+        com.aquaflow.customer.order.domain.PaymentMethod paymentMethod
 
 ) {
     public OrderCreateRequest(Long customerId, OrderChannel channel, FulfillmentType fulfillmentType,
             String recipientName, String recipientPhone, String deliveryAddress, String deliveryArea,
+            OffsetDateTime requestedDeliveryAt, List<OrderItemRequest> items, String note, int stairFloor,
+            java.math.BigDecimal expectedTotal, OffsetDateTime requestedDeliveryUntil) {
+        this(customerId, channel, fulfillmentType, recipientName, recipientPhone, deliveryAddress,
+                deliveryArea, requestedDeliveryAt, items, note, stairFloor, expectedTotal, requestedDeliveryUntil, null);
+    }
+
+    public OrderCreateRequest(Long customerId, OrderChannel channel, FulfillmentType fulfillmentType,
+            String recipientName, String recipientPhone, String deliveryAddress, String deliveryArea,
             OffsetDateTime requestedDeliveryAt, List<OrderItemRequest> items, String note) {
         this(customerId, channel, fulfillmentType, recipientName, recipientPhone, deliveryAddress,
-                deliveryArea, requestedDeliveryAt, items, note, 0, null);
+                deliveryArea, requestedDeliveryAt, items, note, 0, null, null);
+    }
+
+    public OrderCreateRequest(Long customerId, OrderChannel channel, FulfillmentType fulfillmentType,
+            String recipientName, String recipientPhone, String deliveryAddress, String deliveryArea,
+            OffsetDateTime requestedDeliveryAt, List<OrderItemRequest> items, String note, int stairFloor,
+            java.math.BigDecimal expectedTotal) {
+        this(customerId, channel, fulfillmentType, recipientName, recipientPhone, deliveryAddress,
+                deliveryArea, requestedDeliveryAt, items, note, stairFloor, expectedTotal, null);
+    }
+
+    @JsonIgnore
+    @AssertTrue(message = "Khung giờ giao không hợp lệ")
+    public boolean isDeliveryWindowValid() {
+        return com.aquaflow.customer.order.domain.DeliveryWindow.isValid(requestedDeliveryAt, requestedDeliveryUntil);
     }
 
 

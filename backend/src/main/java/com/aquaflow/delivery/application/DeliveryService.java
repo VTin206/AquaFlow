@@ -3,6 +3,7 @@ package com.aquaflow.delivery.application;
 import com.aquaflow.delivery.api.DeliveryDtos.*;
 import com.aquaflow.delivery.repository.DeliveryRepository;
 import com.aquaflow.delivery.repository.DeliveryRepository.TripRow;
+import com.aquaflow.delivery.repository.VehicleRepository;
 import com.aquaflow.customer.order.api.dto.DispatchResponse;
 import com.aquaflow.customer.order.repository.OrderItemRepository;
 import com.aquaflow.customer.order.repository.OrderRepository;
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /** Trip assignments, inventory dispatch and delivery outcomes share one trip workflow. */
@@ -27,20 +30,40 @@ public class DeliveryService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final DeliveryBottleService bottleLedger;
+    private final VehicleRepository vehicles;
+    private final Clock clock;
+
+    /** Giới hạn của bộ lọc "chuyến gần đây". */
+    public static final int MAX_RECENT_DAYS = 365;
 
     public DeliveryService(DeliveryRepository repository, AssignmentDispatchService assignmentDispatch,
                           RedeliveryReservationService redeliveryReservations,
-                          OrderRepository orderRepository, OrderItemRepository orderItemRepository, DeliveryBottleService bottleLedger) {
+                          OrderRepository orderRepository, OrderItemRepository orderItemRepository, DeliveryBottleService bottleLedger,
+                          VehicleRepository vehicles, Clock clock) {
         this.repository = repository;
         this.assignmentDispatch = assignmentDispatch;
         this.redeliveryReservations = redeliveryReservations;
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.bottleLedger = bottleLedger;
+        this.vehicles = vehicles;
+        this.clock = clock;
     }
 
     public List<TripResponse> list(long actorId, boolean admin) {
-        return repository.listTrips(actorId, admin).stream().map(repository::viewTrip).toList();
+        return list(actorId, admin, null, null);
+    }
+
+    /**
+     * @param orderId chỉ chuyến có đơn này
+     * @param days    chỉ chuyến chưa xong hoặc có hoạt động trong số ngày này (1–365); null: mọi chuyến
+     */
+    public List<TripResponse> list(long actorId, boolean admin, Long orderId, Integer days) {
+        if (orderId != null && orderId <= 0) throw new BadRequestException("Mã đơn không hợp lệ");
+        if (days != null && (days < 1 || days > MAX_RECENT_DAYS))
+            throw new BadRequestException("Số ngày phải từ 1 đến " + MAX_RECENT_DAYS);
+        OffsetDateTime since = days == null ? null : OffsetDateTime.now(clock).minusDays(days);
+        return repository.viewTrips(repository.listTrips(actorId, admin, orderId, since));
     }
 
     public TripResponse get(long id, long actorId, boolean admin) {
@@ -49,7 +72,13 @@ public class DeliveryService {
         return repository.viewTrip(trip);
     }
 
-    public List<DriverResponse> drivers(boolean admin) { requireStoreStaff(admin); return repository.drivers(); }
+    /** Tài xế đang hoạt động, kèm chuyến đang giữ họ (nếu có) để màn hình xếp chuyến biết ai đang bận. */
+    public List<DriverResponse> drivers(boolean admin) {
+        requireStoreStaff(admin);
+        var busy = vehicles.busyTripByDriver();
+        return repository.drivers().stream()
+                .map(driver -> new DriverResponse(driver.id(), driver.name(), busy.get(driver.id()))).toList();
+    }
 
     public List<AvailableOrderResponse> availableOrders(boolean admin) {
         requireStoreStaff(admin);
@@ -84,9 +113,21 @@ public class DeliveryService {
     @Transactional
     public TripResponse create(CreateTripRequest request, long actorId, boolean admin) {
         requireStoreStaff(admin);
-        String driverName = request.driverId() == null ? null : requireActiveDriver(request.driverId());
-        Long id = repository.createTrip(actorId, request.driverId(), driverName,
-                DeliveryRepository.clean(request.vehicle()));
+        // The operator is now the SALES_STAFF member creating the trip. Keep
+        // driverId in the contract for old clients and historical records.
+        long operatorId = request.driverId() != null ? request.driverId() : actorId;
+        String driverName = requireActiveDriver(operatorId);
+        requireDriverFree(operatorId, driverName, null);
+        String plate = DeliveryRepository.clean(request.vehicle());
+        if (request.vehicleId() != null) {
+            var vehicle = vehicles.lock(request.vehicleId());
+            if (!vehicle.active()) throw new ConflictException("Xe " + vehicle.plate() + " đã ngừng sử dụng");
+            vehicles.vehicleBusy(vehicle.id(), null).ifPresent(busy -> {
+                throw new ConflictException("Xe " + vehicle.plate() + " đang ở chuyến #" + busy.tripId() + " " + statusText(busy.status()));
+            });
+            plate = vehicle.plate();
+        }
+        Long id = repository.createTrip(actorId, operatorId, driverName, plate, request.vehicleId());
         return repository.viewTrip(repository.findTrip(id));
     }
 
@@ -96,6 +137,7 @@ public class DeliveryService {
         TripRow trip = repository.lockTrip(tripId);
         requireStatus(trip, "CREATED");
         String name = requireActiveDriver(request.driverId());
+        requireDriverFree(request.driverId(), name, tripId);
         repository.assignDriver(tripId, request.driverId(), name);
         return repository.viewTrip(repository.findTrip(tripId));
     }
@@ -128,6 +170,7 @@ public class DeliveryService {
                 || order.deliveryFailed() || repository.hasDispatch(order.id())) {
             throw new ConflictException("Chỉ được thêm đơn DELIVERY đang PREPARING vào chuyến");
         }
+        requireCapacity(trip, order.id());
         repository.addOrder(tripId, order.id());
         return repository.viewTrip(repository.findTrip(tripId));
     }
@@ -171,8 +214,8 @@ public class DeliveryService {
         requireVisible(trip, actorId, admin);
         if ("IN_PROGRESS".equals(trip.status())) return repository.viewTrip(trip);
         requireStatus(trip, "CREATED");
-        if (trip.driverId() == null) throw new ConflictException("Chưa phân công tài xế");
-        requireActiveDriver(trip.driverId());
+        long operatorId = trip.driverId() != null ? trip.driverId() : trip.createdBy();
+        requireActiveDriver(operatorId);
         List<Long> orderIds = repository.assignedOrders(tripId);
         if (orderIds.isEmpty()) throw new ConflictException("Chuyến chưa có đơn hàng");
         for (Long orderId : orderIds) {
@@ -222,28 +265,54 @@ public class DeliveryService {
         requireStoreStaff(admin);
         TripRow trip = repository.lockTrip(tripId);
         requireStatus(trip, "IN_PROGRESS");
-        if (trip.driverId() == null) throw new ConflictException("Chuyến chưa có tài xế");
+        long operatorId = trip.driverId() != null ? trip.driverId() : trip.createdBy();
+        requireActiveDriver(operatorId);
         if (!repository.allOrdersHaveResult(tripId)) {
             throw new ConflictException("Vẫn còn đơn chưa ghi nhận kết quả giao");
         }
         var collections = repository.collections(tripId);
         if (!collections.receipts().isEmpty() && (request.cashReported().compareTo(collections.cashExpected()) != 0
-                || request.bottlesExpected() != collections.bottlesExpected())) {
+                || request.bottlesExpected() != collections.bottlesExpected()
+                || request.depositReported().compareTo(collections.depositExpected()) != 0)) {
             throw new ConflictException("Collection totals changed; reload the trip before settlement");
         }
         if ((request.cashReported().compareTo(request.cashConfirmed()) != 0
-                || !request.bottlesExpected().equals(request.bottlesConfirmed()))
+                || !request.bottlesExpected().equals(request.bottlesConfirmed())
+                || request.depositReported().compareTo(request.depositConfirmed()) != 0)
                 && DeliveryRepository.clean(request.note()) == null) {
             throw new BadRequestException("Cần ghi lý do khi tiền hoặc vỏ bàn giao có chênh lệch");
         }
         // Only records the physical handover; it does NOT create a payment/refund or restock.
-        repository.settleTrip(tripId, actorId, trip.driverId(), request);
+        repository.settleTrip(tripId, actorId, operatorId, request);
         return repository.viewTrip(repository.findTrip(tripId));
+    }
+
+    /** Tài xế đang ở chuyến khác chưa xuất phát hoặc chưa giao xong thì không xếp thêm. */
+    private void requireDriverFree(long driverId, String name, Long tripId) {
+        vehicles.lockDriver(driverId);
+        vehicles.driverBusy(driverId, tripId).ifPresent(busy -> {
+            throw new ConflictException("Tài xế " + name + " đang ở chuyến #" + busy.tripId() + " " + statusText(busy.status()));
+        });
+    }
+
+    /** Chuyến có xe trong danh mục: tổng số kiện không được vượt sức chở. */
+    private void requireCapacity(TripRow trip, long orderId) {
+        if (trip.vehicleId() == null || trip.vehicleCapacity() == null) return;
+        int loaded = vehicles.tripUnits(trip.id());
+        var order = vehicles.orderLoad(orderId);
+        int over = loaded + order.units() - trip.vehicleCapacity();
+        if (over > 0)
+            throw new ConflictException("Xe " + trip.vehicle() + " chở tối đa " + trip.vehicleCapacity() + " kiện; chuyến đã có "
+                    + loaded + " kiện, đơn " + order.orderCode() + " thêm " + order.units() + " kiện, vượt " + over + " kiện");
+    }
+
+    private static String statusText(String status) {
+        return "CREATED".equals(status) ? "(chờ xuất phát)" : "(đang giao)";
     }
 
     private String requireActiveDriver(long driverId) {
         return repository.activeDriverName(driverId).orElseThrow(() ->
-                new BadRequestException("Tài xế không tồn tại, không hoạt động hoặc không có role DELIVERY_STAFF"));
+                new BadRequestException("Nhân viên phụ trách không tồn tại, không hoạt động hoặc không có role cửa hàng (SALES_STAFF/DELIVERY_STAFF)"));
     }
 
     private void rollbackPreparedRedelivery(long orderId) {
@@ -274,12 +343,20 @@ public class DeliveryService {
         requireStatus(trip, "IN_PROGRESS");
         var order = repository.lockOrder(orderId);
         if (!List.of("OUT_FOR_DELIVERY", "DELIVERED").contains(order.status())) throw new ConflictException("Order cannot receive collections");
-        if (request.amount().signum()==0 && request.bottlesReturned()==0) throw new BadRequestException("Enter an amount or returned bottles");
+        if (request.amount().signum()==0 && request.bottlesReturned()==0 && request.depositAmount().signum()==0)
+            throw new BadRequestException("Enter an amount or returned bottles");
         var balance = repository.balance(orderId);
         if (request.amount().compareTo(balance.due())>0) throw new ConflictException("Amount exceeds the outstanding balance");
         int returned = repository.collections(tripId).receipts().stream().filter(r -> r.orderId()==orderId).mapToInt(CollectionResponse::bottlesReturned).sum();
         if ((long)returned+request.bottlesReturned()>balance.bottlesToExchange()) throw new BadRequestException("Returned bottles exceed the order quantity");
-        repository.collect(assignment.id(), orderId, actorId, request);
+        java.util.UUID depositEntry = null;
+        if (request.depositAmount().signum()>0) {
+            // Cọc chỉ thu cho phần vỏ khách chưa đổi của đơn đã giao thành công, ghi vào sổ cọc của khách.
+            if (request.depositAmount().compareTo(bottleLedger.depositShortfall(assignment.id()))>0)
+                throw new ConflictException("Tiền cọc vượt số cọc còn phải thu cho số vỏ khách chưa đổi");
+            depositEntry = bottleLedger.collectDeposit(assignment.id(), orderId, actorId, request.requestId(), request.depositAmount());
+        }
+        repository.collect(assignment.id(), orderId, actorId, request, depositEntry);
         return repository.collections(tripId);
     }
 

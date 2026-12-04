@@ -46,19 +46,34 @@ class SupplierControllerIntegrationTest {
     @org.springframework.boot.test.mock.mockito.MockBean private com.aquaflow.bottle.BottleLedgerRepository bottleLedgerRepository;
     @org.springframework.boot.test.mock.mockito.MockBean private com.aquaflow.delivery.application.DeliveryBottleService deliveryBottleService;
     @org.springframework.boot.test.mock.mockito.MockBean private com.aquaflow.auth.repository.PasswordResetRepository passwordResetRepository;
+    @org.springframework.boot.test.mock.mockito.MockBean private com.aquaflow.auth.repository.RegistrationVerificationRepository registrationVerificationRepository;
+    @org.springframework.boot.test.mock.mockito.MockBean private com.aquaflow.delivery.repository.VehicleRepository vehicleRepository;
     @MockitoBean private com.aquaflow.auth.repository.RoleRepository roleRepository;
 
     @MockitoBean private com.aquaflow.inventory.repository.InventoryMovementReadRepository inventoryMovementReadRepository;
     @MockitoBean private com.aquaflow.inventory.repository.InventoryReturnRepository inventoryReturnRepository;
     @MockitoBean private com.aquaflow.activity.ActivityRepository activityRepository;
     @MockitoBean private com.aquaflow.report.ReportRepository reportRepository;
+    @MockitoBean private com.aquaflow.inventory.brand.BrandService brandService;
+    @MockitoBean private com.aquaflow.inventory.repository.BestSellerRepository bestSellerRepository;
     @MockitoBean private com.aquaflow.delivery.repository.DeliveryRepository deliveryRepository;
     @MockitoBean private com.aquaflow.customer.order.repository.DispatchRepository dispatchRepository;
+    @MockitoBean private com.aquaflow.customer.order.repository.OrderTrackingRepository orderTrackingRepository;
+    @MockitoBean private com.aquaflow.auth.repository.RefreshTokenRepository refreshTokenRepository;
+    @MockitoBean private com.aquaflow.customer.order.repository.OrderQueryRepository orderQueryRepository;
+    @MockitoBean private com.aquaflow.customer.order.repository.OrderReturnRepository orderReturnRepository;
+    @MockitoBean private com.aquaflow.customer.repository.CustomerQueryRepository customerQueryRepository;
     @MockitoBean private com.aquaflow.inventory.application.StockDispatchService stockDispatchService;
+    @MockitoBean private com.aquaflow.inventory.application.StockAdjustmentService stockAdjustmentService;
     @MockitoBean private com.aquaflow.workspace.repository.StoreSettingsRepository storeSettingsRepository;
     @MockitoBean private com.aquaflow.workspace.repository.NotificationRepository notificationRepository;
 
 
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.aquaflow.inventory.repository.ProductCategoryRepository productCategoryRepository;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.aquaflow.content.repository.ShopArticleRepository shopArticleRepository;
 
     @MockitoBean
     private ProductRepository productRepository;
