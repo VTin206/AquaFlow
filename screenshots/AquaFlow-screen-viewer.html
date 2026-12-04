@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaFlow · Xem màn hình</title>
+<style>
+:root{color-scheme:light;--ink:#14324a;--muted:#6c8090;--line:#d8e3ea;--brand:#087ca1;--navy:#073451;--surface:#fff;--bg:#f3f7fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:linear-gradient(135deg,#073451,#087ca1);color:#fff;padding:34px clamp(18px,5vw,72px) 30px;position:sticky;top:0;z-index:5;box-shadow:0 4px 18px #07345133}
+.header-row{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;max-width:1500px;margin:auto}
+h1{font-size:clamp(28px,4vw,48px);line-height:1.08;margin:0 0 8px;letter-spacing:-.03em}
+header p{margin:0;color:#d9edf4}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;max-width:1500px;margin:24px auto 0}
+input,select,button{font:inherit;border:1px solid #ffffff55;border-radius:10px;padding:10px 13px}
+input,select{background:#fff;color:var(--ink);min-height:42px}
+input{flex:1 1 280px}select{min-width:170px}button{cursor:pointer;background:#ffffff1c;color:#fff}
+main{max-width:1500px;margin:auto;padding:22px clamp(18px,5vw,72px) 56px}
+.summary{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0 0 18px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px}
+.card{display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 3px 12px #16384d0b;transition:transform .16s,box-shadow .16s}
+.card:hover,.card:focus{outline:3px solid #087ca155;transform:translateY(-2px);box-shadow:0 8px 24px #16384d20}
+.card img{display:block;width:100%;height:190px;object-fit:contain;object-position:center top;background:#e7f0f5;border-bottom:1px solid var(--line)}
+.card-body{padding:12px 14px}.card-title{display:block;font-weight:700;margin-bottom:3px}.card-meta{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.empty{padding:36px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:14px}
+dialog{border:0;border-radius:16px;padding:0;max-width:min(94vw,1400px);max-height:94vh;background:#0d2435;box-shadow:0 24px 80px #0008}
+dialog::backdrop{background:#061827cc;backdrop-filter:blur(4px)}
+.viewer{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
+.viewer img{display:block;max-width:90vw;max-height:82vh;object-fit:contain}
+.viewer-caption{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:center;color:#fff;padding:4px 4px 0}
+.viewer-caption small{color:#b9d0dc}
+.viewer-actions{display:flex;gap:8px}.viewer-actions button{background:#ffffff20;border-color:#ffffff55}
+@media(max-width:650px){header{padding:24px 16px}.header-row{display:block}main{padding:18px 16px 40px}.card img{height:170px}.summary{display:block}.summary span{display:block;margin-top:4px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-row">
+    <div><h1>AquaFlow</h1><p>Thư viện ảnh màn hình đã chụp · mở file này cùng thư mục ảnh</p></div>
+    <div id="count" aria-live="polite"></div>
+  </div>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Tìm màn hình, route hoặc nhóm…" aria-label="Tìm màn hình">
+    <select id="group" aria-label="Lọc theo nhóm"><option value="">Tất cả nhóm</option><option>Trang khách</option><option>Khu quản trị</option><option>Mobile</option></select>
+    <select id="sort" aria-label="Sắp xếp"><option value="capture">Theo thứ tự chụp</option><option value="title">Theo tên màn hình</option><option value="route">Theo route</option></select>
+    <button id="clear" type="button">Xóa bộ lọc</button>
+  </div>
+</header>
+<main>
+  <div class="summary"><span id="status"></span><span>Nhấp ảnh để phóng to · dùng Esc để đóng</span></div>
+  <div id="grid" class="grid"></div>
+</main>
+<dialog id="dialog">
+  <div class="viewer">
+    <img id="viewer-image" alt="">
+    <div class="viewer-caption"><div><strong id="viewer-title"></strong><br><small id="viewer-meta"></small></div><div class="viewer-actions"><button id="previous" type="button" aria-label="Ảnh trước">←</button><button id="next" type="button" aria-label="Ảnh sau">→</button><button id="close" type="button">Đóng</button></div></div>
+  </div>
+</dialog>
+<script>
+const screens = [{"title":"Hộp chọn khu vực giao","route":"/shop","file":"khach/01-khu-vuc-giao.png","group":"Trang khách"},{"title":"Cửa hàng","route":"/shop","file":"khach/02-cua-hang.png","group":"Trang khách"},{"title":"Danh mục nước uống","route":"/shop/drinks","file":"khach/03-danh-muc-nuoc-uong.png","group":"Trang khách"},{"title":"Chi tiết sản phẩm","route":"/shop/products/5","file":"khach/04-chi-tiet-san-pham.png","group":"Trang khách"},{"title":"Giỏ hàng","route":"/shop/products/5","file":"khach/05-gio-hang.png","group":"Trang khách"},{"title":"Thanh toán và địa chỉ giao","route":"/checkout","file":"khach/06-thanh-toan.png","group":"Trang khách"},{"title":"Tra cứu đơn","route":"/track","file":"khach/07-tra-cuu-don.png","group":"Trang khách"},{"title":"Theo dõi đơn theo liên kết","route":"/track/aquaflow-capture-AF-86C2","file":"khach/08-theo-doi-don.png","group":"Trang khách"},{"title":"Đăng nhập","route":"/shop/account","file":"khach/09-dang-nhap.png","group":"Trang khách"},{"title":"Đăng ký","route":"/shop/register","file":"khach/10-dang-ky.png","group":"Trang khách"},{"title":"Quên mật khẩu","route":"/forgot-password","file":"khach/11-quen-mat-khau.png","group":"Trang khách"},{"title":"Đặt lại mật khẩu","route":"/reset-password","file":"khach/12-dat-lai-mat-khau.png","group":"Trang khách"},{"title":"Chi tiết tin tức","route":"/shop/news/binh-up-hay-binh-voi","file":"khach/13-chi-tiet-tin-tuc.png","group":"Trang khách"},{"title":"Chi tiết chính sách","route":"/shop/policy/giao-hang","file":"khach/14-chinh-sach.png","group":"Trang khách"},{"title":"Tài khoản khách","route":"/shop/account","file":"khach/15-tai-khoan-khach.png","group":"Trang khách"},{"title":"Đơn hàng của khách","route":"/shop/orders","file":"khach/16-don-cua-khach.png","group":"Trang khách"},{"title":"Chi tiết đơn của khách","route":"/shop/orders/1","file":"khach/17-chi-tiet-don-cua-khach.png","group":"Trang khách"},{"title":"Tổng quan","route":"/","file":"quan-tri/18-tong-quan.png","group":"Khu quản trị"},{"title":"Đơn hàng","route":"/orders","file":"quan-tri/19-don-hang.png","group":"Khu quản trị"},{"title":"Kho hàng","route":"/inventory","file":"quan-tri/20-kho-hang.png","group":"Khu quản trị"},{"title":"Sản phẩm","route":"/products","file":"quan-tri/21-san-pham.png","group":"Khu quản trị"},{"title":"Khách hàng","route":"/customers","file":"quan-tri/22-khach-hang.png","group":"Khu quản trị"},{"title":"Nhà cung cấp","route":"/suppliers","file":"quan-tri/23-nha-cung-cap.png","group":"Khu quản trị"},{"title":"Giao hàng","route":"/delivery","file":"quan-tri/24-giao-hang.png","group":"Khu quản trị"},{"title":"Báo cáo","route":"/reports","file":"quan-tri/25-bao-cao.png","group":"Khu quản trị"},{"title":"Nhật ký hoạt động","route":"/activity","file":"quan-tri/26-nhat-ky.png","group":"Khu quản trị"},{"title":"Bài viết trang khách","route":"/articles","file":"quan-tri/27-bai-viet.png","group":"Khu quản trị"},{"title":"Cài đặt cửa hàng","route":"/settings","file":"quan-tri/28-cai-dat.png","group":"Khu quản trị"},{"title":"Giao hàng · Bảng theo dõi đơn","route":"/delivery","file":"quan-tri/29-bang-theo-doi-don.png","group":"Khu quản trị"},{"title":"Giao hàng · Danh mục xe","route":"/delivery","file":"quan-tri/30-danh-muc-xe.png","group":"Khu quản trị"},{"title":"Giao hàng · Thêm xe","route":"/delivery","file":"quan-tri/31-them-xe.png","group":"Khu quản trị"},{"title":"Giao hàng · Tạo chuyến giao","route":"/delivery","file":"quan-tri/32-tao-chuyen-giao.png","group":"Khu quản trị"},{"title":"Kho hàng · Lô hàng","route":"/inventory","file":"quan-tri/33-kho-lo-hang.png","group":"Khu quản trị"},{"title":"Kho hàng · Phiếu nhập","route":"/inventory","file":"quan-tri/34-kho-phieu-nhap.png","group":"Khu quản trị"},{"title":"Kho hàng · Hàng hoàn","route":"/inventory","file":"quan-tri/35-kho-hang-hoan.png","group":"Khu quản trị"},{"title":"Kho hàng · Xuất / nhập kho","route":"/inventory","file":"quan-tri/36-kho-xuat-nhap-kho.png","group":"Khu quản trị"},{"title":"Kho hàng · Tạo phiếu nhập","route":"/inventory","file":"quan-tri/37-tao-phieu-nhap.png","group":"Khu quản trị"},{"title":"Báo cáo · Sản phẩm bán","route":"/reports?tab=products","file":"quan-tri/38-bao-cao-products.png","group":"Khu quản trị"},{"title":"Báo cáo · Nhập – xuất – tồn","route":"/reports?tab=inventory","file":"quan-tri/39-bao-cao-inventory.png","group":"Khu quản trị"},{"title":"Báo cáo · Giao hàng","route":"/reports?tab=delivery","file":"quan-tri/40-bao-cao-delivery.png","group":"Khu quản trị"},{"title":"Báo cáo · Khách hàng","route":"/reports?tab=customers","file":"quan-tri/41-bao-cao-customers.png","group":"Khu quản trị"},{"title":"Đơn hàng · Tạo đơn","route":"/orders","file":"quan-tri/42-tao-don.png","group":"Khu quản trị"},{"title":"Sản phẩm · Thêm sản phẩm","route":"/products","file":"quan-tri/43-them-san-pham.png","group":"Khu quản trị"},{"title":"Sản phẩm · Thương hiệu","route":"/products","file":"quan-tri/44-thuong-hieu.png","group":"Khu quản trị"},{"title":"Sản phẩm · Loại sản phẩm","route":"/products","file":"quan-tri/45-loai-san-pham.png","group":"Khu quản trị"},{"title":"Sản phẩm · Loại vỏ bình","route":"/products","file":"quan-tri/46-loai-vo-binh.png","group":"Khu quản trị"},{"title":"Khách hàng · Thêm khách hàng","route":"/customers","file":"quan-tri/47-them-khach.png","group":"Khu quản trị"},{"title":"Nhà cung cấp · Thêm nhà cung cấp","route":"/suppliers","file":"quan-tri/48-them-nha-cung-cap.png","group":"Khu quản trị"},{"title":"Bài viết · Thêm bài viết","route":"/articles","file":"quan-tri/49-them-bai-viet.png","group":"Khu quản trị"},{"title":"Khách hàng · Hồ sơ khách","route":"/customers?customerId=2","file":"quan-tri/50-ho-so-khach.png","group":"Khu quản trị"},{"title":"Đơn hàng · Chi tiết đơn","route":"/orders","file":"quan-tri/51-chi-tiet-don.png","group":"Khu quản trị"},{"title":"Giao hàng · Chi tiết chuyến","route":"/delivery?tripId=1","file":"quan-tri/52-chi-tiet-chuyen.png","group":"Khu quản trị"},{"title":"Thông báo","route":"/","file":"quan-tri/53-thong-bao.png","group":"Khu quản trị"},{"title":"Tìm nhanh","route":"/","file":"quan-tri/54-tim-nhanh.png","group":"Khu quản trị"},{"title":"Khách hàng · Sổ vỏ và cọc","route":"/customers?customerId=2","file":"quan-tri/55-so-vo-va-coc.png","group":"Khu quản trị"},{"title":"Hộp chọn khu vực giao","route":"/shop","file":"mobile/01-khu-vuc-giao.png","group":"Mobile"},{"title":"Cửa hàng","route":"/shop","file":"mobile/02-cua-hang.png","group":"Mobile"},{"title":"Danh mục nước uống","route":"/shop/drinks","file":"mobile/03-danh-muc-nuoc-uong.png","group":"Mobile"},{"title":"Chi tiết sản phẩm","route":"/shop/products/5","file":"mobile/04-chi-tiet-san-pham.png","group":"Mobile"},{"title":"Giỏ hàng","route":"/shop/products/5","file":"mobile/05-gio-hang.png","group":"Mobile"},{"title":"Thanh toán và địa chỉ giao","route":"/checkout","file":"mobile/06-thanh-toan.png","group":"Mobile"},{"title":"Tra cứu đơn","route":"/track","file":"mobile/07-tra-cuu-don.png","group":"Mobile"},{"title":"Theo dõi đơn theo liên kết","route":"/track/aquaflow-capture-AF-86C2","file":"mobile/08-theo-doi-don.png","group":"Mobile"},{"title":"Tài khoản khách","route":"/shop/account","file":"mobile/09-tai-khoan-khach.png","group":"Mobile"},{"title":"Đơn hàng của khách","route":"/shop/orders","file":"mobile/10-don-cua-khach.png","group":"Mobile"},{"title":"Chi tiết đơn của khách","route":"/shop/orders/1","file":"mobile/11-chi-tiet-don-cua-khach.png","group":"Mobile"},{"title":"Bài viết trang khách","route":"/articles","file":"mobile/12-bai-viet.png","group":"Mobile"},{"title":"Cài đặt cửa hàng","route":"/settings","file":"mobile/13-cai-dat.png","group":"Mobile"},{"title":"Tổng quan","route":"/","file":"mobile/14-tong-quan.png","group":"Mobile"},{"title":"Đơn hàng","route":"/orders","file":"mobile/15-don-hang.png","group":"Mobile"},{"title":"Kho hàng","route":"/inventory","file":"mobile/16-kho-hang.png","group":"Mobile"},{"title":"Sản phẩm","route":"/products","file":"mobile/17-san-pham.png","group":"Mobile"},{"title":"Khách hàng","route":"/customers","file":"mobile/18-khach-hang.png","group":"Mobile"},{"title":"Nhà cung cấp","route":"/suppliers","file":"mobile/19-nha-cung-cap.png","group":"Mobile"},{"title":"Giao hàng","route":"/delivery","file":"mobile/20-giao-hang.png","group":"Mobile"},{"title":"Báo cáo","route":"/reports","file":"mobile/21-bao-cao.png","group":"Mobile"},{"title":"Nhật ký hoạt động","route":"/activity","file":"mobile/22-nhat-ky.png","group":"Mobile"}];
+const search = document.querySelector('#search');
+const group = document.querySelector('#group');
+const sort = document.querySelector('#sort');
+const grid = document.querySelector('#grid');
+const status = document.querySelector('#status');
+const count = document.querySelector('#count');
+const dialog = document.querySelector('#dialog');
+const viewerImage = document.querySelector('#viewer-image');
+const viewerTitle = document.querySelector('#viewer-title');
+const viewerMeta = document.querySelector('#viewer-meta');
+let visible = [];
+let current = 0;
+const normalize = value => value.toLocaleLowerCase('vi');
+function filtered() {
+  const query = normalize(search.value.trim());
+  const selectedGroup = group.value;
+  visible = screens.filter(item => {
+    const haystack = normalize([item.title,item.route,item.group,item.file].join(' '));
+    return (!query || haystack.includes(query)) && (!selectedGroup || item.group === selectedGroup);
+  }).sort((a,b) => sort.value === 'title' ? a.title.localeCompare(b.title,'vi') : sort.value === 'route' ? a.route.localeCompare(b.route,'vi') : screens.indexOf(a)-screens.indexOf(b));
+}
+function render() {
+  filtered();
+  count.textContent = screens.length + ' ảnh';
+  status.textContent = visible.length + ' kết quả';
+  grid.innerHTML = visible.length ? visible.map((item,index) => `
+    <a class="card" href="${item.file}" data-index="${index}" aria-label="Mở ${item.title}">
+      <img loading="lazy" src="${item.file}" alt="${item.title}">
+      <span class="card-body"><span class="card-title">${item.title}</span><span class="card-meta">${item.group} · ${item.route}</span></span>
+    </a>`).join('') : '<div class="empty">Không tìm thấy màn hình phù hợp.</div>';
+}
+function openViewer(index) {
+  current = index;
+  const item = visible[current];
+  if (!item) return;
+  viewerImage.src = item.file;
+  viewerImage.alt = item.title;
+  viewerTitle.textContent = item.title;
+  viewerMeta.textContent = item.group + ' · ' + item.route;
+  dialog.showModal();
+}
+grid.addEventListener('click', event => {
+  const card = event.target.closest('.card');
+  if (!card) return;
+  event.preventDefault();
+  openViewer(Number(card.dataset.index));
+});
+document.querySelector('#previous').onclick = () => openViewer((current - 1 + visible.length) % visible.length);
+document.querySelector('#next').onclick = () => openViewer((current + 1) % visible.length);
+document.querySelector('#close').onclick = () => dialog.close();
+dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+document.addEventListener('keydown', event => {
+  if (!dialog.open) return;
+  if (event.key === 'Escape') dialog.close();
+  if (event.key === 'ArrowLeft') document.querySelector('#previous').click();
+  if (event.key === 'ArrowRight') document.querySelector('#next').click();
+});
+[search,group,sort].forEach(control => control.addEventListener('input', render));
+document.querySelector('#clear').onclick = () => { search.value = ''; group.value = ''; sort.value = 'capture'; render(); };
+render();
+</script>
+</body>
+</html>
