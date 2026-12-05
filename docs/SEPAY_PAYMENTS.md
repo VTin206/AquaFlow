@@ -57,4 +57,16 @@ Trên SePay (my.sepay.vn):
 
 `SepayPostgresIntegrationTest` chạy trên database riêng: khớp đúng một lần và webhook gửi lại, sai mã, thiếu tiền, thừa tiền, sai tài khoản, tiền ra, đơn đã hủy, số tiền theo phần còn lại sau khi thu tiền mặt, hai webhook trùng đến cùng lúc, và chứng thực API key. `SepayServiceTest` kiểm tra cách tìm mã trong nội dung chuyển khoản.
 
+### Kết quả SePay Test Mode (2026-12-05)
+
+Backend chạy trên database test riêng, SePay gọi qua cloudflared quick tunnel, tài khoản MB sao chép từ LIVE, cấu trúc mã `DH[A-Za-z0-9]{8}`. Đơn thử 10.000 ₫ có mã `DHTEST2345`.
+
+| Giao dịch SePay | Nội dung | Số tiền | Kết quả | Đơn sau giao dịch |
+| --- | --- | --- | --- | --- |
+| 57939 | `DHTEST2345` | 10.000 | `MATCHED`, phiếu thu `SEPAY-57939` | `PAID` |
+| 57941 | `chuyen tien` | 10.000 | `UNMATCHED` | không đổi |
+| 57942 | `DHTEST2345` (đơn đã trả đủ) | 5.000 | `OVERPAID` | vẫn `PAID`, chỉ 1 phiếu thu 10.000 |
+
+SePay ghi nhận cả ba webhook thành công (HTTP 200).
+
 Chưa làm: trang tra đơn cho khách vãng lai, giao diện hiện QR/trạng thái (Task 2), màn đối soát giao dịch cho nhân viên, chạy thử với SePay Test Mode.
