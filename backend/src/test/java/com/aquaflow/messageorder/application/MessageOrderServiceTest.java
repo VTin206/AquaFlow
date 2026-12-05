@@ -196,6 +196,21 @@ class MessageOrderServiceTest {
     }
 
     @Test
+    void offTopicMessageWithoutDraftGetsGuidanceAndCreatesNoDraft() {
+        when(parser.parse(anyString())).thenReturn(new OrderMessageParser.ParsedMessage(
+                List.of(), null, null, null, null, null, null, null));
+        when(drafts.findTop20ByChannelAndCustomerIdOrderByCreatedAtDesc(any(), any()))
+                .thenReturn(List.of());
+
+        service.sendWebsite(7L, "shop ơi mấy giờ đóng cửa vậy");
+
+        verify(drafts, never()).save(any());
+        var saved = ArgumentCaptor.forClass(ChatMessage.class);
+        verify(messages, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues().getLast().getContent()).contains("chỉ hỗ trợ đặt nước");
+    }
+
+    @Test
     void ignoresDuplicateZaloWebhookMessage() {
         when(messages.insertZaloIfNew("zalo-user", "hello", "msg-1")).thenReturn(0);
         assertThat(service.receiveZalo("zalo-user", "hello", "msg-1")).isEmpty();

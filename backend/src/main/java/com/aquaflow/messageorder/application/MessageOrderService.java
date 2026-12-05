@@ -46,6 +46,9 @@ public class MessageOrderService {
             Pattern.compile("^xac minh\\s+(\\+?\\d{10,13})(?:\\s+(\\d{4,10}))?$");
     private static final String PARSER_ERROR =
             "Mình chưa xử lý được tin nhắn này. Bạn vui lòng gửi lại thông tin đặt hàng.";
+    private static final String OFF_TOPIC =
+            "Mình chỉ hỗ trợ đặt nước qua tin nhắn. Bạn nhắn sản phẩm và số lượng, ví dụ:"
+                    + " “2 Aquafina 500ml”.";
 
     private final ChatMessageRepository messages;
     private final OrderDraftRepository drafts;
@@ -211,6 +214,7 @@ public class MessageOrderService {
         }
 
         OrderDraft draft = activeDraft(conversation).orElse(null);
+        if (draft == null && isEmpty(parsed)) return OFF_TOPIC;
         if (draft == null) {
             draft =
                     drafts.save(
@@ -723,6 +727,18 @@ public class MessageOrderService {
 
     private static boolean bounded(String value, int max) {
         return value == null || (value.length() <= max && value.indexOf(0) < 0);
+    }
+
+    /** Tin không có thông tin đặt hàng nào (ví dụ hỏi giờ mở cửa). */
+    private static boolean isEmpty(OrderMessageParser.ParsedMessage parsed) {
+        return parsed.items().isEmpty()
+                && blank(parsed.recipientName())
+                && blank(parsed.recipientPhone())
+                && blank(parsed.deliveryAddress())
+                && blank(parsed.deliveryArea())
+                && blank(parsed.note())
+                && parsed.requestedAt() == null
+                && parsed.startTime() == null;
     }
 
     private static boolean validParserOutput(OrderMessageParser.ParsedMessage parsed) {
