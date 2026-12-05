@@ -66,8 +66,9 @@ Backend chạy trên database test riêng, SePay gọi qua cloudflared quick tun
 | 57939 | `DHTEST2345` | 10.000 | `MATCHED`, phiếu thu `SEPAY-57939` | `PAID` |
 | 57941 | `chuyen tien` | 10.000 | `UNMATCHED` | không đổi |
 | 57942 | `DHTEST2345` (đơn đã trả đủ) | 5.000 | `OVERPAID` | vẫn `PAID`, chỉ 1 phiếu thu 10.000 |
+| 105005043 (LIVE, MoMo → MB) | `160286539304-DHJV94NFX2-CHUYEN TIEN-…MOMO` | 17.000 | `MATCHED` | `PAID`, đơn đặt trên web |
 
-SePay ghi nhận cả ba webhook thành công (HTTP 200).
+SePay ghi nhận cả bốn webhook thành công (HTTP 200). Dòng cuối là tiền thật: khách quét QR trên trang đơn bằng MoMo; MoMo tự thêm chữ trước và sau nội dung nhưng backend vẫn nhận đúng mã `DH…`.
 
 Trang đơn của khách (`CustomerOrdersPage`) đã dùng `payment-request`: QR ghi mã `DH…`, hỏi lại 5 giây một lần và ẩn khung chuyển khoản khi đơn đã trả đủ.
 
