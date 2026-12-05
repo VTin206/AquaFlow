@@ -26,6 +26,7 @@ const ShopPage = lazy(() => import('@/features/shop/ShopPage').then((m) => ({ de
 const DrinksPage = lazy(() => import('@/features/shop/DrinksPage').then((m) => ({ default: m.DrinksPage })))
 const CustomerOrdersPage = lazy(() => import('@/features/shop/CustomerOrdersPage').then((m) => ({ default: m.CustomerOrdersPage })))
 const CustomerOrderPage = lazy(() => import('@/features/shop/CustomerOrdersPage').then((m) => ({ default: m.CustomerOrderPage })))
+const MessageOrderChatPage = lazy(() => import('@/features/shop/MessageOrderChatPage').then((m) => ({ default: m.MessageOrderChatPage })))
 const ProductDetailPage = lazy(() => import('@/features/shop/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })))
 const CheckoutPage = lazy(() => import('@/features/shop/CheckoutPage').then((m) => ({ default: m.CheckoutPage })))
 const TrackPage = lazy(() => import('@/features/shop/TrackPage').then((m) => ({ default: m.TrackPage })))
@@ -48,6 +49,7 @@ export function App() {
           <Route element={<RequireCustomer />}>
             <Route path="shop/orders" element={<CustomerOrdersPage />} />
             <Route path="shop/orders/:id" element={<CustomerOrderPage />} />
+            <Route path="shop/chat" element={<MessageOrderChatPage />} />
           </Route>
           <Route path="shop/products/:id" element={<ProductDetailPage />} />
           <Route path="shop/news/:slug" element={<ArticlePage />} />

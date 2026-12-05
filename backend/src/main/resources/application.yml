@@ -38,6 +38,26 @@ server:
     include-message: always
 
 app:
+  message-order:
+    # Tổng thời gian chờ bộ phân tích tin nhắn (Gemini cần vài giây).
+    parser-timeout-ms: ${MESSAGE_ORDER_PARSER_TIMEOUT_MS:10000}
+    parser:
+      # gemini (mặc định) hoặc mock. Thiếu GEMINI_API_KEY: prod dừng khi khởi động, môi trường khác dùng mock.
+      provider: ${MESSAGE_ORDER_PARSER:gemini}
+      gemini:
+        api-key: ${GEMINI_API_KEY:}
+        model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    zalo:
+      mode: ${ZALO_OA_MODE:mock}
+      access-token: ${ZALO_OA_ACCESS_TOKEN:}
+      phone-provider: ${ZALO_PHONE_PROVIDER:mock}
+      twilio-service-sid: ${ZALO_TWILIO_VERIFY_SERVICE_SID:}
+      twilio-account-sid: ${ZALO_TWILIO_ACCOUNT_SID:}
+      twilio-auth-token: ${ZALO_TWILIO_AUTH_TOKEN:}
+      # Blank disables public webhook until the OA callback secret is configured.
+      app-secret: ${ZALO_OA_APP_SECRET:}
+      # Set only in isolated demo/test environments; blank disables phone verification.
+      mock-verification-code: ${ZALO_PHONE_VERIFICATION_MOCK_CODE:}
   sepay:
     # Blank disables the SePay webhook (503) until the key is set in SePay and here.
     webhook-api-key: ${SEPAY_WEBHOOK_API_KEY:}
