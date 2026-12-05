@@ -105,7 +105,7 @@ public class SecurityConfig {
                         // SePay tự chứng thực bằng API key trong controller.
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/sepay/webhook").permitAll()
                         // Khách tra cứu đơn không cần đăng nhập; controller tự giới hạn số lần theo IP.
-                        .requestMatchers(HttpMethod.POST, "/api/v1/order-tracking/lookups").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/order-tracking/lookups", "/api/v1/order-tracking/phone-lookups").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/order-tracking/*", "/api/v1/order-tracking/*/payment-request").permitAll()
 
                         // Delivery option lists expose store-wide data and are restricted to store staff.

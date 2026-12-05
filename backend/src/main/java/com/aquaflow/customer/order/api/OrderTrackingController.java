@@ -1,5 +1,6 @@
 package com.aquaflow.customer.order.api;
 
+import com.aquaflow.customer.order.api.dto.PhoneLookupRequest;
 import com.aquaflow.customer.order.api.dto.TrackingLookupRequest;
 import com.aquaflow.customer.order.application.OrderTrackingService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,7 +27,7 @@ import java.util.Map;
 @Tag(name = "Order Tracking", description = "Public order lookup for customers")
 public class OrderTrackingController {
 
-    /** Tra theo mã + số điện thoại: giới hạn chặt để không dò được số điện thoại. */
+    /** Tra theo số điện thoại (có hoặc không kèm mã): giới hạn chặt để không dò được số điện thoại. */
     static final int LOOKUP_LIMIT = 10;
     /** Trang theo dõi tự làm mới mỗi 20 giây, nên giới hạn rộng hơn. */
     static final int TOKEN_LIMIT = 240;
@@ -44,6 +45,14 @@ public class OrderTrackingController {
     public ResponseEntity<?> lookup(@Valid @RequestBody TrackingLookupRequest body, HttpServletRequest request) {
         if (!allow("lookup:" + request.getRemoteAddr(), LOOKUP_LIMIT)) return limited();
         return ResponseEntity.ok(service.lookup(body.orderCode(), body.phone()));
+    }
+
+    /** Dùng chung hạn mức với tra theo mã: mỗi địa chỉ chỉ thử được ít số điện thoại. */
+    @PostMapping("/phone-lookups")
+    @Operation(summary = "List the latest orders placed with a phone number")
+    public ResponseEntity<?> lookupByPhone(@Valid @RequestBody PhoneLookupRequest body, HttpServletRequest request) {
+        if (!allow("lookup:" + request.getRemoteAddr(), LOOKUP_LIMIT)) return limited();
+        return ResponseEntity.ok(service.lookupByPhone(body.phone()));
     }
 
     @GetMapping("/{token:[A-Za-z0-9_-]{16,64}}")

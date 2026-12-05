@@ -109,6 +109,18 @@ public class OrderTrackingRepository {
         return jdbc.query(SELECT + " WHERE o.order_code = ?", ROW, orderCode).stream().findFirst();
     }
 
+    /**
+     * Đơn đặt bằng một số điện thoại, mới nhất trước. Số lưu trong đơn có thể có dấu cách, dấu chấm hoặc +84,
+     * nên so trên phần chữ số với cả dạng 0xxx và 84xxx.
+     */
+    public List<Row> findByPhone(String localPhone, String internationalPhone, int limit) {
+        return jdbc.query(SELECT + """
+                 WHERE regexp_replace(o.recipient_phone, '\\D', '', 'g') IN (?, ?)
+                 ORDER BY o.created_at DESC, o.id DESC
+                 LIMIT ?
+                """, ROW, localPhone, internationalPhone, limit);
+    }
+
     public Optional<Row> findByTrackingToken(String token) {
         return jdbc.query(SELECT + " WHERE o.tracking_token = ?", ROW, token).stream().findFirst();
     }

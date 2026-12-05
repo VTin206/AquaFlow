@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Card, Form, Input, Result, Skeleton, Steps, Typography } from 'antd'
-import { Hash, LayoutDashboard, LogIn, Phone, ReceiptText, RefreshCw, Search, ShoppingBag } from 'lucide-react'
+import { ChevronRight, LayoutDashboard, LogIn, Phone, ReceiptText, RefreshCw, Search, ShoppingBag } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Money } from '@/shared/components/Money'
-import { focusNextOnEnter } from '@/shared/utils/forms'
 import { TransferQr } from '@/shared/payment/TransferQr'
 import { dueTone } from '@/shared/utils/money'
 import { currency } from '@/shared/utils/format'
 import { accountDestination, isCustomer } from '@/features/auth/accountAccess'
 import { useAuth } from '@/features/auth/useAuth'
+import type { TrackedOrderSummary } from '@/features/live/orderTrackingApi'
+import { OrderStatusTag } from '@/features/orders/components/OrderStatusTag'
 import type { PublicOrder } from '@/features/orders/types'
 import { useSettings } from '@/features/settings/settingsService'
 import { CopyOrderCode } from './components/CopyOrderCode'
-import { useLookupOrder, useShopContact, useTrackedOrder, useTrackedPaymentRequest, useTransferAccount } from './shopService'
+import { useLookupOrdersByPhone, useShopContact, useTrackedOrder, useTrackedPaymentRequest, useTransferAccount } from './shopService'
 import { formatDeliveryWindowShort } from '@/shared/utils/deliveryWindow'
 
 const stepOf: Record<PublicOrder['status'], number> = {
@@ -26,31 +27,37 @@ const stepOf: Record<PublicOrder['status'], number> = {
   'Đã hủy': 0,
 }
 
-/** Tra cứu đơn không cần tài khoản (bố cục như trang tài khoản): mã đơn + số điện thoại đặt hàng. */
+const placedAt = (value: string) =>
+  new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+
+/** Tra cứu đơn không cần tài khoản (bố cục như trang tài khoản): chỉ cần số điện thoại đặt hàng. */
 function LookupForm() {
   const navigate = useNavigate()
-  const lookupOrder = useLookupOrder()
+  const lookupOrders = useLookupOrdersByPhone()
   const { user } = useAuth()
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
+  const [orders, setOrders] = useState<TrackedOrderSummary[]>()
   return (
     <div className="af-shop-page af-shop-account-page">
       <header>
         <h1>Tra cứu đơn không cần tài khoản</h1>
-        <p>Nhập mã đơn và số điện thoại bạn đã dùng khi đặt hàng để xem trạng thái đơn.</p>
+        <p>Nhập số điện thoại bạn đã dùng khi đặt hàng để xem các đơn gần nhất.</p>
       </header>
       <div className="af-shop-account-grid">
         <section aria-label="Tra cứu đơn">
           <Form
             layout="vertical"
             requiredMark={false}
-            onKeyDown={focusNextOnEnter}
-            onFinish={async ({ id, phone }: { id: string; phone: string }) => {
+            onFinish={async ({ phone }: { phone: string }) => {
               setLoading(true)
               setError(undefined)
+              setOrders(undefined)
               try {
-                const order = await lookupOrder(id, phone)
-                navigate(`/track/${order.trackingToken}`)
+                const found = await lookupOrders(phone)
+                // Chỉ một đơn thì mở luôn; nhiều đơn thì để khách chọn.
+                if (found.length === 1) navigate(`/track/${found[0].trackingToken}`)
+                else setOrders(found)
               } catch (caught) {
                 setError(caught instanceof Error ? caught.message : 'Không tra cứu được đơn.')
               } finally {
@@ -59,17 +66,19 @@ function LookupForm() {
             }}
           >
             <Form.Item
-              name="id"
-              label="Mã đơn"
-              extra="Mã đơn có trong màn hình đặt hàng thành công, ví dụ AF-7KQ2MX."
-              rules={[{ required: true, whitespace: true, message: 'Nhập mã đơn, ví dụ AF-7KQ2MX.' }]}
-            >
-              <Input size="large" prefix={<Hash size={17} aria-hidden />} placeholder="AF-7KQ2MX" autoCapitalize="characters" />
-            </Form.Item>
-            <Form.Item
               name="phone"
               label="Số điện thoại đặt hàng"
-              rules={[{ required: true, message: 'Nhập số điện thoại đã dùng khi đặt.' }]}
+              rules={[
+                { required: true, whitespace: true, message: 'Nhập số điện thoại đã dùng khi đặt.' },
+                {
+                  validator: (_, value?: string) => {
+                    const digits = (value ?? '').replace(/\D/g, '')
+                    return !value?.trim() || (digits.length >= 9 && digits.length <= 12)
+                      ? Promise.resolve()
+                      : Promise.reject(new Error('Số điện thoại chưa đúng, ví dụ 0901 234 567.'))
+                  },
+                },
+              ]}
             >
               <Input size="large" prefix={<Phone size={17} aria-hidden />} inputMode="tel" placeholder="0901 234 567" />
             </Form.Item>
@@ -85,6 +94,29 @@ function LookupForm() {
               Tra cứu
             </Button>
           </Form>
+          {orders && (
+            <div className="af-shop-track-results">
+              <h2>{orders.length} đơn gần nhất</h2>
+              <ul className="af-shop-orders">
+                {orders.map((order) => (
+                  <li key={order.id}>
+                    <Link to={`/track/${order.trackingToken}`} className="af-shop-order-row">
+                      <span className="af-shop-order-main">
+                        <strong>{order.id}</strong>
+                        <small>
+                          {placedAt(order.createdAt)}
+                          {order.status !== 'Đã hủy' && order.due > 0 ? ` · Còn phải trả ${currency(order.due)}` : ''}
+                        </small>
+                      </span>
+                      <Money value={order.total} />
+                      <OrderStatusTag status={order.status} method={order.method} />
+                      <ChevronRight size={18} aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
         <section className="af-shop-account-side" aria-label="Lựa chọn khác">
           {user ? (
@@ -145,7 +177,7 @@ function TrackedOrder({ token }: { token: string }) {
       <Result
         status="404"
         title="Không tìm thấy đơn"
-        subTitle="Liên kết không đúng hoặc đã hết hiệu lực. Tra cứu lại bằng mã đơn và số điện thoại."
+        subTitle="Liên kết không đúng hoặc đã hết hiệu lực. Tra cứu lại bằng số điện thoại đặt hàng."
         extra={
           <Button type="primary" onClick={() => navigate('/track')}>
             Tra cứu đơn

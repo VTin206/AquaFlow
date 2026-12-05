@@ -5,7 +5,7 @@ import { customerOrderApi } from './customerOrderApi'
 import { catalogApi, type CatalogProduct } from '@/features/live/catalogApi'
 import { guestOrderApi, type GuestOrderInput } from '@/features/live/guestOrderApi'
 import type { PaymentMethod } from '@/features/live/orderApi'
-import { orderTrackingApi } from '@/features/live/orderTrackingApi'
+import { orderTrackingApi, type TrackedOrderSummary } from '@/features/live/orderTrackingApi'
 import { catalogFromApi } from '@/features/inventory/catalogGroups'
 import type { Product } from '@/features/inventory/types'
 import { resolveProductImage } from '@/features/inventory/productImages'
@@ -153,7 +153,7 @@ export function useTrackedPaymentRequest(token: string, enabled: boolean) {
   })
 }
 
-/** Tra cứu bằng mã đơn + số điện thoại đặt hàng. */
-export function useLookupOrder() {
-  return (id: string, phone: string): Promise<PublicOrder> => orderTrackingApi.lookup(id, phone)
+/** Tra cứu chỉ bằng số điện thoại đặt hàng: trả các đơn gần nhất. */
+export function useLookupOrdersByPhone() {
+  return (phone: string): Promise<TrackedOrderSummary[]> => orderTrackingApi.lookupByPhone(phone)
 }

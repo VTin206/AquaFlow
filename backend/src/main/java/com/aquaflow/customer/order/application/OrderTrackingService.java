@@ -1,20 +1,25 @@
 package com.aquaflow.customer.order.application;
 
 import com.aquaflow.customer.order.api.dto.PublicOrderResponse;
+import com.aquaflow.customer.order.api.dto.TrackedOrderSummary;
 import com.aquaflow.customer.order.repository.OrderTrackingRepository;
 import com.aquaflow.shared.api.NotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Locale;
 
-/** Khách tự tra cứu đơn bằng mã đơn + số điện thoại, hoặc bằng liên kết riêng. */
+/** Khách tự tra cứu đơn bằng số điện thoại, mã đơn + số điện thoại, hoặc bằng liên kết riêng. */
 @Service
 public class OrderTrackingService {
 
     /** Cùng một thông báo cho mã sai và số điện thoại sai, để không dò được mã đơn nào tồn tại. */
     public static final String NOT_FOUND = "Không tìm thấy đơn. Kiểm tra lại mã đơn và số điện thoại.";
     public static final String LINK_NOT_FOUND = "Liên kết tra cứu không đúng hoặc đã hết hiệu lực.";
+    public static final String PHONE_NOT_FOUND = "Không tìm thấy đơn nào đặt bằng số điện thoại này.";
+    /** Chỉ trả các đơn gần nhất, đủ để khách theo dõi đơn đang giao mà không lộ cả lịch sử mua hàng. */
+    public static final int PHONE_LOOKUP_LIMIT = 10;
 
     private final OrderTrackingRepository repository;
 
@@ -32,6 +37,23 @@ public class OrderTrackingService {
                 ? row.trackingToken()
                 : repository.issueTrackingToken(row.id(), TrackingTokens.generate());
         return toResponse(row, token);
+    }
+
+    /** Tra theo số điện thoại đặt hàng: trả các đơn gần nhất (tối đa PHONE_LOOKUP_LIMIT), mới nhất trước. */
+    @Transactional
+    public List<TrackedOrderSummary> lookupByPhone(String phone) {
+        String wanted = normalizePhone(phone);
+        if (wanted.length() < 9 || wanted.length() > 11) throw new NotFoundException(PHONE_NOT_FOUND);
+        String international = wanted.startsWith("0") ? "84" + wanted.substring(1) : wanted;
+        var rows = repository.findByPhone(wanted, international, PHONE_LOOKUP_LIMIT);
+        if (rows.isEmpty()) throw new NotFoundException(PHONE_NOT_FOUND);
+        return rows.stream().map(row -> new TrackedOrderSummary(
+                row.orderCode(), row.status(), row.fulfillmentType(), row.paymentStatus(), row.deliveryFailed(),
+                row.total(), row.paid(), row.due(), row.createdAt(), row.deliveredAt(), row.cancelledAt(),
+                row.trackingToken() != null
+                        ? row.trackingToken()
+                        : repository.issueTrackingToken(row.id(), TrackingTokens.generate())))
+                .toList();
     }
 
     @Transactional(readOnly = true)

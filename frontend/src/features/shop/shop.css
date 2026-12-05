@@ -2599,6 +2599,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.af-shop-track-results {
+  margin-top: 24px;
+}
+.af-shop-track-results h2 {
+  margin: 0 0 4px;
+  font-size: var(--af-fs-md);
+  font-weight: 600;
+  color: var(--af-text-secondary);
+}
 .af-shop-orders-pages {
   justify-content: flex-end;
   margin-top: 16px;

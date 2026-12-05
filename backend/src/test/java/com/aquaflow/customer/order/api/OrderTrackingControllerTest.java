@@ -2,6 +2,7 @@ package com.aquaflow.customer.order.api;
 
 import com.aquaflow.auth.application.JwtService;
 import com.aquaflow.customer.order.api.dto.PublicOrderResponse;
+import com.aquaflow.customer.order.api.dto.TrackedOrderSummary;
 import com.aquaflow.customer.order.application.OrderTrackingService;
 import com.aquaflow.customer.order.domain.FulfillmentType;
 import com.aquaflow.customer.order.domain.OrderStatus;
@@ -125,6 +126,50 @@ class OrderTrackingControllerTest {
                         .content("{\"orderCode\": \"AF-000099\", \"phone\": \"0901234567\"}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string("Retry-After", "900"));
+    }
+
+    @Test
+    void phoneLookupIsPublicAndListsOrders() throws Exception {
+        when(service.lookupByPhone("0901 234 567")).thenReturn(List.of(new TrackedOrderSummary(
+                "AF-001070", OrderStatus.OUT_FOR_DELIVERY, FulfillmentType.DELIVERY, PaymentStatus.UNPAID, false,
+                new BigDecimal("70000"), BigDecimal.ZERO, new BigDecimal("70000"),
+                OffsetDateTime.parse("2026-11-10T08:00:00+07:00"), null, null, TOKEN)));
+
+        mockMvc.perform(post("/api/v1/order-tracking/phone-lookups")
+                        .with(request -> { request.setRemoteAddr("10.0.0.5"); return request; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone": "0901 234 567"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].orderCode").value("AF-001070"))
+                .andExpect(jsonPath("$[0].trackingToken").value(TOKEN))
+                .andExpect(jsonPath("$[0].recipientName").doesNotExist())
+                .andExpect(jsonPath("$[0].deliveryAddress").doesNotExist());
+    }
+
+    @Test
+    void phoneLookupRequiresPhoneAndSharesTheLookupLimit() throws Exception {
+        mockMvc.perform(post("/api/v1/order-tracking/phone-lookups")
+                        .with(request -> { request.setRemoteAddr("10.0.0.6"); return request; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\": \" \"}"))
+                .andExpect(status().isBadRequest());
+        verify(service, never()).lookupByPhone(anyString());
+
+        when(service.lookupByPhone(anyString())).thenThrow(new NotFoundException(OrderTrackingService.PHONE_NOT_FOUND));
+        for (int i = 0; i < OrderTrackingController.LOOKUP_LIMIT; i++) {
+            mockMvc.perform(post("/api/v1/order-tracking/phone-lookups")
+                            .with(request -> { request.setRemoteAddr("10.0.0.6"); return request; })
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"phone\": \"090123456" + i + "\"}"))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(post("/api/v1/order-tracking/lookups")
+                        .with(request -> { request.setRemoteAddr("10.0.0.6"); return request; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"orderCode\": \"AF-000099\", \"phone\": \"0901234567\"}"))
+                .andExpect(status().isTooManyRequests());
     }
 
     @Test

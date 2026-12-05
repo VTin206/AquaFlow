@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { toPublicOrder, type LiveTrackedOrder } from './orderTrackingApi'
+import { toPublicOrder, toTrackedOrderSummary, type LiveTrackedOrder } from './orderTrackingApi'
 
 const base: LiveTrackedOrder = {
   orderCode: 'AF-001070',
@@ -48,4 +48,32 @@ test('chuyển đơn tra cứu từ BE sang dạng trang theo dõi đang dùng',
 test('đơn đang giao bị báo giao thất bại thì hiện "Giao thất bại"', () => {
   expect(toPublicOrder({ ...base, deliveryFailed: true }).status).toBe('Giao thất bại')
   expect(toPublicOrder({ ...base, status: 'DELIVERED', deliveryFailed: true }).status).toBe('Đã giao')
+})
+
+test('chuyển dòng tra theo số điện thoại sang danh sách đơn, giữ cờ giao thất bại', () => {
+  const { orderCode, status, fulfillmentType, paymentStatus, total, paid, due, createdAt, deliveredAt, cancelledAt, trackingToken } = base
+  const summary = {
+    orderCode,
+    status,
+    fulfillmentType,
+    paymentStatus,
+    total,
+    paid,
+    due,
+    createdAt,
+    deliveredAt,
+    cancelledAt,
+    trackingToken,
+  }
+  expect(toTrackedOrderSummary({ ...summary, deliveryFailed: false })).toEqual({
+    id: 'AF-001070',
+    status: 'Đang giao',
+    method: 'Giao tận nơi',
+    total: 70000,
+    paid: 20000,
+    due: 50000,
+    createdAt: '2026-11-10T08:00:00+07:00',
+    trackingToken: 'token-1234567890abcdef',
+  })
+  expect(toTrackedOrderSummary({ ...summary, deliveryFailed: true }).status).toBe('Giao thất bại')
 })
