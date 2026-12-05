@@ -19,6 +19,8 @@ export type LoginResponse = {
 
 export type CurrentUser = LoginResponse['user']
 
+export type GoogleSettings = { enabled: boolean; clientId?: string }
+
 /** Backend trả thông điệp tiếng Anh; đổi sang câu dễ hiểu cho người dùng. */
 const loginError = (error: unknown) => {
   if (!(error instanceof ApiError)) return error
@@ -90,6 +92,19 @@ export const authService = {
       return await api.post<LoginResponse>('/auth/login', { ...credentials, email: credentials.email.trim() })
     } catch (error) {
       throw loginError(error)
+    }
+  },
+  /** Cửa hàng đã bật Đăng nhập bằng Google chưa, và Client ID cho nút của Google. */
+  googleSettings: () => api.get<GoogleSettings>('/auth/google'),
+  /** Đổi ID token mà nút Google trả về lấy phiên đăng nhập (giống đăng nhập mật khẩu). */
+  loginWithGoogle: async (credential: string) => {
+    try {
+      return await api.post<LoginResponse>('/auth/google', { credential })
+    } catch (error) {
+      // 401/403/409/503 đã có câu tiếng Việt từ máy chủ (tài khoản nhân viên, bị khóa, email đã liên kết...).
+      if (error instanceof ApiError && (error.status === 0 || error.status >= 500) && error.status !== 503)
+        throw new Error(SERVER_DOWN, { cause: error })
+      throw error
     }
   },
   me: () => api.get<CurrentUser>('/auth/me'),

@@ -45,6 +45,12 @@ public class AuthService {
         return new Session(toLoginResponse(user), refreshTokens.issue(user));
     }
 
+    /** Mở phiên cho người dùng đã được xác thực bằng cách khác (Google). */
+    @Transactional
+    public Session startSession(User user) {
+        return new Session(toLoginResponse(user), refreshTokens.issue(user));
+    }
+
     /** Đổi refresh token lấy access token mới (và refresh token mới). */
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public Session refresh(String refreshToken) {

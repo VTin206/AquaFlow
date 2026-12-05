@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { App } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
-import { authService, type LoginCredentials } from './authService'
+import { authService, type LoginCredentials, type LoginResponse } from './authService'
 import {
   getStoredAuthToken,
   refreshAccessToken,
@@ -194,9 +194,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Chỉ kiểm tra khi token thay đổi.
   }, [token])
 
-  const login = useCallback(
-    async (credentials: LoginCredentials) => {
-      const response = await authService.login(credentials)
+  const begin = useCallback(
+    (response: LoginResponse) => {
       if (![...STAFF_ROLES, 'CUSTOMER'].includes(response.user.role)) {
         throw new Error(`Tài khoản ${roleLabel(response.user.role).toLowerCase()} không dùng được trang quản lý cửa hàng.`)
       }
@@ -213,8 +212,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   )
 
+  const login = useCallback(async (credentials: LoginCredentials) => begin(await authService.login(credentials)), [begin])
+
+  const loginWithGoogle = useCallback(async (credential: string) => begin(await authService.loginWithGoogle(credential)), [begin])
+
   const updateProfile = useCallback((profile: { fullName: string; email: string; phone: string | null }) => {
-    setUser(current => {
+    setUser((current) => {
       if (!current || current.email !== profile.email) return current
       const next = { ...current, name: profile.fullName, phone: profile.phone }
       saveUser(next)
@@ -228,10 +231,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(user && token),
       restoring,
       login,
+      loginWithGoogle,
       logout,
       updateProfile,
     }),
-    [token, user, restoring, logout, login, updateProfile],
+    [token, user, restoring, logout, login, loginWithGoogle, updateProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

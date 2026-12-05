@@ -65,6 +65,8 @@ public class SecurityConfig {
                         // Làm mới/đăng xuất xác thực bằng cookie refresh HttpOnly (SameSite=Strict), không bằng access token đã hết hạn.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset-requests", "/api/v1/auth/password-resets").permitAll()
+                        // Đăng nhập bằng Google: lấy Client ID để hiện nút, rồi đổi ID token của Google lấy phiên.
+                        .requestMatchers("/api/v1/auth/google").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/store-profile").permitAll()
                         // Tin tức, chính sách đã đăng; quản lý (cả bản nháp) ở /api/v1/admin/shop-articles chỉ ADMIN.
                         .requestMatchers(HttpMethod.GET, "/api/v1/shop-articles", "/api/v1/shop-articles/*").permitAll()

@@ -9,6 +9,8 @@ export type AuthContextValue = {
   /** Mở lại app khi access token đã hết hạn: đang xin token mới bằng cookie refresh, chưa biết còn phiên hay không. */
   restoring?: boolean
   login: (credentials: LoginCredentials) => Promise<void>
+  /** Đăng nhập bằng ID token mà nút Google trả về. */
+  loginWithGoogle: (credential: string) => Promise<void>
   logout: () => void
   updateProfile: (profile: { fullName: string; email: string; phone: string | null }) => void
 }
