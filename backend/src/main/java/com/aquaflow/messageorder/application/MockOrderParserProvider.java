@@ -1,16 +1,13 @@
 package com.aquaflow.messageorder.application;
 
-import org.springframework.stereotype.Component;
-
 import java.time.*;
 import java.util.*;
 import java.util.regex.*;
 
 /**
- * Deterministic parser provider. Replace this bean with a remote AI implementation without changing
- * workflow rules.
+ * Deterministic regex parser. Selected by {@link OrderParserConfig} when the provider is mock or,
+ * outside prod, when GEMINI_API_KEY is empty.
  */
-@Component("messageOrderParserProvider")
 public class MockOrderParserProvider implements OrderMessageParser {
     private static final Pattern ITEM =
             Pattern.compile(

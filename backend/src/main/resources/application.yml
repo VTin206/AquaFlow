@@ -39,6 +39,14 @@ server:
 
 app:
   message-order:
+    # Tổng thời gian chờ bộ phân tích tin nhắn (Gemini cần vài giây).
+    parser-timeout-ms: ${MESSAGE_ORDER_PARSER_TIMEOUT_MS:10000}
+    parser:
+      # gemini (mặc định) hoặc mock. Thiếu GEMINI_API_KEY: prod dừng khi khởi động, môi trường khác dùng mock.
+      provider: ${MESSAGE_ORDER_PARSER:gemini}
+      gemini:
+        api-key: ${GEMINI_API_KEY:}
+        model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
     zalo:
       mode: ${ZALO_OA_MODE:mock}
       access-token: ${ZALO_OA_ACCESS_TOKEN:}
