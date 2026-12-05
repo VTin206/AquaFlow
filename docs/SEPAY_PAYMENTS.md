@@ -69,4 +69,6 @@ Backend chạy trên database test riêng, SePay gọi qua cloudflared quick tun
 
 SePay ghi nhận cả ba webhook thành công (HTTP 200).
 
-Chưa làm: trang tra đơn cho khách vãng lai, giao diện hiện QR/trạng thái (Task 2), màn đối soát giao dịch cho nhân viên, chạy thử với SePay Test Mode.
+Trang đơn của khách (`CustomerOrdersPage`) đã dùng `payment-request`: QR ghi mã `DH…`, hỏi lại 5 giây một lần và ẩn khung chuyển khoản khi đơn đã trả đủ.
+
+Chưa làm: trang tra đơn cho khách vãng lai, màn đối soát giao dịch cho nhân viên, webhook ở chế độ LIVE của SePay.

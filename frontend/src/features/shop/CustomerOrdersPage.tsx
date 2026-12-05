@@ -177,6 +177,23 @@ export function CustomerOrderPage() {
     refetchInterval: 20_000,
   }).data
   const balance = ownBalance ?? tracked
+  // Mã thanh toán SePay: QR ghi mã này để tiền vào tự khớp đơn; hỏi lại vài giây một lần để thấy đã thanh toán.
+  const awaitingTransfer =
+    !!query.data &&
+    !!balance &&
+    balance.due > 0 &&
+    query.data.paymentMethod !== 'COD' &&
+    !['PENDING', 'CANCELLED'].includes(query.data.status)
+  const paymentRequest = useQuery({
+    queryKey: ['live', 'customer-order', user?.email, id, 'payment-request'],
+    queryFn: () => customerOrderApi.paymentRequest(id),
+    enabled: awaitingTransfer,
+    retry: false,
+    refetchInterval: 5000,
+  }).data
+  useEffect(() => {
+    if (paymentRequest?.status === 'PAID') void query.refetch()
+  }, [paymentRequest?.status]) // eslint-disable-line react-hooks/exhaustive-deps
   // Trang nằm trong ShopLayout nên có nút mở giỏ; khi dựng riêng (test) thì không có.
   const openCart = useOutletContext<{ openCart?: () => void } | null>()?.openCart
   const placed = (useLocation().state as { placed?: boolean } | null)?.placed
@@ -401,11 +418,17 @@ export function CustomerOrderPage() {
             </div>
             {/* QR đặt sau tổng tiền (QR đã chứa số tiền). Chuyển khoản trước chỉ mở sau khi cửa hàng xác nhận (giá đã chốt). */}
             {/* Khách chọn trả khi nhận hàng thì không hiện QR; đơn chưa có trường này (backend cũ) vẫn hiện như trước. */}
-            {balance && balance.due > 0 && order.paymentMethod !== 'COD' && !['PENDING', 'CANCELLED'].includes(order.status) && (
+            {awaitingTransfer && balance && (
               <Card className="af-shop-track-card" title="Chuyển khoản">
                 {account ? (
                   <>
-                    <TransferQr settings={account} amount={balance.due} note={order.orderCode} />
+                    <TransferQr
+                      settings={account}
+                      amount={balance.due}
+                      note={
+                        paymentRequest?.status === 'PENDING' && paymentRequest.paymentCode ? paymentRequest.paymentCode : order.orderCode
+                      }
+                    />
                     <p className="af-form-hint">Giữ nguyên nội dung chuyển khoản để cửa hàng đối chiếu.</p>
                   </>
                 ) : (
