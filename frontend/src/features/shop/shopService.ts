@@ -142,6 +142,17 @@ export function useTrackedOrder(token: string) {
   })
 }
 
+/** Mã thanh toán SePay của đơn tra bằng liên kết; hỏi lại vài giây một lần để thấy đã thanh toán. */
+export function useTrackedPaymentRequest(token: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...shopKeys.track(token), 'payment-request'],
+    queryFn: () => orderTrackingApi.paymentRequest(token),
+    enabled,
+    retry: false,
+    refetchInterval: 5000,
+  })
+}
+
 /** Tra cứu bằng mã đơn + số điện thoại đặt hàng. */
 export function useLookupOrder() {
   return (id: string, phone: string): Promise<PublicOrder> => orderTrackingApi.lookup(id, phone)

@@ -84,13 +84,13 @@ public class ActivityRepository {
                      a.entity_type, a.entity_id, a.id AS seq
               FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE a.order_id=:id
               UNION ALL
-              SELECT 'PAYMENT', COALESCE(p.confirmed_at,p.created_at), p.recorded_by, u.full_name,
+              SELECT 'PAYMENT', COALESCE(p.confirmed_at,p.created_at), p.recorded_by, COALESCE(u.full_name, CASE WHEN p.qr_request_id IS NOT NULL THEN 'SePay (tự động)' END),
                      CASE WHEN p.direction='IN' THEN 'paymentIn' ELSE 'paymentOut' END,
                      concat_ws(' · ', CASE WHEN p.direction='IN' THEN 'Thu tiền' ELSE 'Hoàn tiền' END,
                        to_char(sale.amount,'FM999G999G999G990') || ' ₫',
                        CASE WHEN p.method='CASH' THEN 'Tiền mặt' ELSE 'Chuyển khoản' END, p.external_reference, p.note),
                      'PAYMENT', p.id, p.id
-              FROM payments p JOIN users u ON u.id=p.recorded_by
+              FROM payments p LEFT JOIN users u ON u.id=p.recorded_by
               JOIN LATERAL (SELECT SUM(x.amount) AS amount FROM payment_allocations x WHERE x.payment_id=p.id AND x.allocation_type='SALE') sale ON sale.amount>0
               WHERE p.order_id=:id AND p.status='CONFIRMED'
             ) e ORDER BY e.at DESC, e.kind, e.seq DESC LIMIT 500

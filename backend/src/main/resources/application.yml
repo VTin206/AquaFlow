@@ -38,6 +38,9 @@ server:
     include-message: always
 
 app:
+  sepay:
+    # Blank disables the SePay webhook (503) until the key is set in SePay and here.
+    webhook-api-key: ${SEPAY_WEBHOOK_API_KEY:}
   password-reset:
     enabled: ${PASSWORD_RESET_ENABLED:false}
     from: ${SMTP_FROM:}

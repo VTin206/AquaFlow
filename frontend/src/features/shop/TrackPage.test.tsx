@@ -22,6 +22,7 @@ vi.mock('@/features/auth/useAuth', () => ({
 vi.mock('./shopService', () => ({
   useLookupOrder: () => vi.fn(),
   useTrackedOrder: vi.fn(),
+  useTrackedPaymentRequest: () => ({ data: undefined }),
   useShopContact: () => ({ phone: '0283 456 7890' }),
   useTransferAccount: () => undefined,
 }))
@@ -92,9 +93,9 @@ beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      observe() { }
-      unobserve() { }
-      disconnect() { }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
     },
   )
 })
@@ -108,21 +109,13 @@ afterEach(() => {
 test('hiện form tra cứu dùng được và lối đăng nhập', () => {
   renderPage()
 
-  expect(
-    (screen.getByLabelText('Mã đơn') as HTMLInputElement).disabled,
-  ).toBe(false)
+  expect((screen.getByLabelText('Mã đơn') as HTMLInputElement).disabled).toBe(false)
 
-  expect(
-    screen.getByRole('button', { name: /Tra cứu/ }),
-  ).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Tra cứu/ })).toBeTruthy()
 
-  expect(
-    screen.getByRole('button', { name: /Đăng nhập/ }),
-  ).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Đăng nhập/ })).toBeTruthy()
 
-  expect(document.body.textContent).not.toMatch(
-    /chưa hỗ trợ|backend|API/i,
-  )
+  expect(document.body.textContent).not.toMatch(/chưa hỗ trợ|backend|API/i)
 })
 
 test('đã đăng nhập thì dẫn tới đơn của tôi thay vì nút đăng nhập', () => {
@@ -130,53 +123,29 @@ test('đã đăng nhập thì dẫn tới đơn của tôi thay vì nút đăng 
 
   renderPage()
 
-  expect(
-    screen
-      .getByRole('link', { name: /Đơn hàng của tôi/ })
-      .getAttribute('href'),
-  ).toBe('/shop/orders')
+  expect(screen.getByRole('link', { name: /Đơn hàng của tôi/ }).getAttribute('href')).toBe('/shop/orders')
 
-  expect(
-    screen.queryByRole('button', { name: /Đăng nhập/ }),
-  ).toBeNull()
+  expect(screen.queryByRole('button', { name: /Đăng nhập/ })).toBeNull()
 })
 
 test('đơn chờ xác nhận vẫn thông báo chờ cửa hàng xác nhận', () => {
   renderPlacedOrder('Chờ xác nhận')
 
-  expect(
-    screen.getByText(
-      /Cửa hàng sẽ gọi xác nhận trong giờ làm việc/,
-    ),
-  ).toBeTruthy()
+  expect(screen.getByText(/Cửa hàng sẽ gọi xác nhận trong giờ làm việc/)).toBeTruthy()
 })
 
 test('đơn tự động xác nhận hiển thị thông báo đã xác nhận', () => {
   renderPlacedOrder('Đã xác nhận')
 
-  expect(
-    screen.getByText(/Đơn hàng đã được xác nhận/),
-  ).toBeTruthy()
+  expect(screen.getByText(/Đơn hàng đã được xác nhận/)).toBeTruthy()
 
-  expect(
-    screen.queryByText(
-      /Cửa hàng sẽ gọi xác nhận trong giờ làm việc/,
-    ),
-  ).toBeNull()
+  expect(screen.queryByText(/Cửa hàng sẽ gọi xác nhận trong giờ làm việc/)).toBeNull()
 })
 
 test('đơn đang chuẩn bị không yêu cầu khách chờ xác nhận', () => {
   renderPlacedOrder('Đang chuẩn bị')
 
-  expect(
-    screen.getByText(
-      'Lưu lại trang này hoặc mã đơn để theo dõi trạng thái đơn hàng.',
-    ),
-  ).toBeTruthy()
+  expect(screen.getByText('Lưu lại trang này hoặc mã đơn để theo dõi trạng thái đơn hàng.')).toBeTruthy()
 
-  expect(
-    screen.queryByText(
-      /Cửa hàng sẽ gọi xác nhận trong giờ làm việc/,
-    ),
-  ).toBeNull()
+  expect(screen.queryByText(/Cửa hàng sẽ gọi xác nhận trong giờ làm việc/)).toBeNull()
 })

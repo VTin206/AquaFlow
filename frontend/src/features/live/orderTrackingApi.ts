@@ -1,6 +1,7 @@
 import { api } from '@/shared/api/client'
 import type { OrderStatus, PublicOrder } from '@/features/orders/types'
 import { orderStatusLabels, type LiveOrder } from './orderApi'
+import type { PaymentRequest } from './paymentApi'
 
 /** Theo PublicOrderResponse của OrderTrackingController: không có id nội bộ, số điện thoại đã che. */
 export type LiveTrackedOrder = {
@@ -64,4 +65,6 @@ export const orderTrackingApi = {
   lookup: async (orderCode: string, phone: string) =>
     toPublicOrder(await api.post<LiveTrackedOrder>('/order-tracking/lookups', { orderCode: orderCode.trim(), phone: phone.trim() })),
   byToken: async (token: string) => toPublicOrder(await api.get<LiveTrackedOrder>(`/order-tracking/${encodeURIComponent(token)}`)),
+  /** Mã thanh toán SePay của đơn cho khách vãng lai (cùng dạng với trang đơn của khách đăng nhập). */
+  paymentRequest: (token: string) => api.get<PaymentRequest>(`/order-tracking/${encodeURIComponent(token)}/payment-request`),
 }
