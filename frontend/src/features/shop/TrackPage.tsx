@@ -12,7 +12,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import type { PublicOrder } from '@/features/orders/types'
 import { useSettings } from '@/features/settings/settingsService'
 import { CopyOrderCode } from './components/CopyOrderCode'
-import { useLookupOrder, useShopContact, useTrackedOrder, useTransferAccount } from './shopService'
+import { useLookupOrder, useShopContact, useTrackedOrder, useTrackedPaymentRequest, useTransferAccount } from './shopService'
 import { formatDeliveryWindowShort } from '@/shared/utils/deliveryWindow'
 
 const stepOf: Record<PublicOrder['status'], number> = {
@@ -128,6 +128,12 @@ function TrackedOrder({ token }: { token: string }) {
   const orderQuery = useTrackedOrder(token)
   const order = orderQuery.data
   const placed = (location.state as { placed?: boolean } | null)?.placed
+  const canTransfer = !!order && order.status !== 'Đã hủy' && order.due > 0 && order.status !== 'Chờ xác nhận'
+  // Mã thanh toán SePay để tiền vào tự khớp đơn; hỏi lại vài giây một lần để thấy đã thanh toán.
+  const paymentRequest = useTrackedPaymentRequest(token, canTransfer).data
+  useEffect(() => {
+    if (paymentRequest?.status === 'PAID') void orderQuery.refetch()
+  }, [paymentRequest?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     document.title = order ? `Đơn ${order.id} | Theo dõi đơn` : 'Theo dõi đơn'
@@ -150,7 +156,6 @@ function TrackedOrder({ token }: { token: string }) {
 
   const cancelled = order.status === 'Đã hủy'
   const failed = order.status === 'Giao thất bại'
-  const canTransfer = !cancelled && order.due > 0 && order.status !== 'Chờ xác nhận'
 
   return (
     <div className="af-shop-track">
@@ -289,7 +294,11 @@ function TrackedOrder({ token }: { token: string }) {
         <Card className="af-shop-track-card" title="Chuyển khoản">
           {account ? (
             <>
-              <TransferQr settings={account} amount={order.due} note={order.id} />
+              <TransferQr
+                settings={account}
+                amount={order.due}
+                note={paymentRequest?.status === 'PENDING' && paymentRequest.paymentCode ? paymentRequest.paymentCode : order.id}
+              />
               <p className="af-form-hint">Giữ nguyên nội dung chuyển khoản để cửa hàng đối chiếu.</p>
             </>
           ) : (

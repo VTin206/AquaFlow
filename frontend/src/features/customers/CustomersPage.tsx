@@ -18,6 +18,7 @@ import { currency } from '@/shared/utils/format'
 import { serverTablePagination, tablePagination, type ServerPagination } from '@/shared/utils/table'
 import { LiveReceivables } from './LiveReceivables'
 import { LiveBottleOverview } from './LiveBottleOverview'
+import { LiveSepayTransactions } from './LiveSepayTransactions'
 import { OrderIntakeModal } from '@/features/orders/components/OrderIntakeModal'
 import { CustomerDrawer } from './components/CustomerDrawer'
 import { CustomerFormModal } from './components/CustomerFormModal'
@@ -409,6 +410,7 @@ export function CustomersPage() {
       />
       {orderFor && <OrderIntakeModal key={orderFor.id} defaultCustomer={orderFor} onClose={() => setOrderFor(null)} />}
       <LiveReceivables />
+      <LiveSepayTransactions />
       <LiveBottleOverview />
     </Page>
   )

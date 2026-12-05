@@ -62,6 +62,14 @@ public class SepayService {
                 bank.bankName(), bank.bankAccount(), bank.bankHolder());
     }
 
+    /** Như {@link #paymentRequest(long)} cho khách vãng lai, tìm đơn bằng mã theo dõi. */
+    @Transactional
+    public PaymentRequest paymentRequestByTrackingToken(String token) {
+        long orderId = repository.orderIdByTrackingToken(token)
+                .orElseThrow(() -> new com.aquaflow.shared.api.NotFoundException("Không tìm thấy đơn hàng"));
+        return paymentRequest(orderId);
+    }
+
     /** Xử lý webhook SePay; trả kết quả đối soát (DUPLICATE khi SePay gửi lại giao dịch đã nhận). */
     @Transactional
     public String receive(Webhook webhook) {

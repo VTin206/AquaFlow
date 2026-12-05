@@ -1,14 +1,7 @@
 import { api, ApiError } from '@/shared/api/client'
 import type { LiveOrder } from '@/features/live/orderApi'
 import type { GuestOrderInput } from '@/features/live/guestOrderApi'
-
-/** PENDING: đang chờ tiền; PAID: đã thu đủ; UNAVAILABLE: đơn chưa xác nhận/đã hủy hoặc cửa hàng chưa có tài khoản. */
-export type PaymentRequest = {
-  orderId: number
-  status: 'PENDING' | 'PAID' | 'UNAVAILABLE'
-  paymentCode: string | null
-  amount: number | null
-}
+import type { PaymentRequest } from '@/features/live/paymentApi'
 
 export const customerOrderApi = {
   list: async () => {

@@ -138,6 +138,19 @@ class SepayPostgresIntegrationTest {
     }
 
     @Test
+    void guestGetsThePaymentCodeWithTheTrackingToken() throws Exception {
+        String token = "trk-" + UUID.randomUUID();
+        jdbc.update("UPDATE orders SET tracking_token=? WHERE id=?", token, order);
+        String code = service.paymentRequest(order).paymentCode();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/order-tracking/" + token + "/payment-request"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.paymentCode").value(code));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/order-tracking/khong-co/payment-request"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void webhookRequiresTheApiKey() throws Exception {
         String body = "{\"id\":" + SEPAY_IDS.incrementAndGet() + ",\"accountNumber\":\"" + ACCOUNT
                 + "\",\"content\":\"x\",\"transferType\":\"in\",\"transferAmount\":1000}";

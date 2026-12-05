@@ -384,8 +384,9 @@ export function CustomerOrderPage() {
                 )}
               </div>
               <div className="af-shop-track-actions">
-                {/* Khách tự hủy khi cửa hàng chưa chuẩn bị hàng; đang chuẩn bị trở đi thì phải gọi cửa hàng. */}
-                {(order.status === 'PENDING' || order.status === 'CONFIRMED') && (
+                {/* Khách tự hủy khi cửa hàng chưa chuẩn bị hàng; đang chuẩn bị trở đi thì phải gọi cửa hàng.
+                    Đã trả tiền thì cũng gọi cửa hàng, vì hủy xong cửa hàng phải hoàn tiền. */}
+                {(order.status === 'PENDING' || order.status === 'CONFIRMED') && !(balance && balance.paid > 0) && (
                   <Popconfirm
                     title="Hủy đơn này?"
                     okText="Hủy đơn"

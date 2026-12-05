@@ -28,6 +28,11 @@ public class SepayRepository {
                 r.getBigDecimal("requested_amount"), r.getString("status"));
     }
 
+    /** Đơn theo mã theo dõi (liên kết khách nhận khi đặt hàng, không cần đăng nhập). */
+    public Optional<Long> orderIdByTrackingToken(String token) {
+        return jdbc.queryForList("SELECT id FROM orders WHERE tracking_token=?", Long.class, token).stream().findFirst();
+    }
+
     public Optional<QrRequest> pendingFor(long orderId) {
         return jdbc.query("SELECT * FROM qr_payment_requests WHERE order_id=? AND status='PENDING'", SepayRepository::qr, orderId)
                 .stream().findFirst();

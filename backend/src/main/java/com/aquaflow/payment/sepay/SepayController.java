@@ -53,6 +53,12 @@ public class SepayController {
         return service.paymentRequest(id);
     }
 
+    /** Mã thanh toán cho khách vãng lai, dùng mã theo dõi đơn như trang tra đơn. */
+    @GetMapping("/api/v1/order-tracking/{token}/payment-request")
+    public PaymentRequest trackedPaymentRequest(@PathVariable String token) {
+        return service.paymentRequestByTrackingToken(token);
+    }
+
     /** Giao dịch SePay đã nhận; lọc result=UNMATCHED/UNDERPAID/... để đối soát thủ công. */
     @GetMapping("/api/v1/sales/sepay-transactions")
     public List<Transaction> transactions(@RequestParam(required = false) String result) {
