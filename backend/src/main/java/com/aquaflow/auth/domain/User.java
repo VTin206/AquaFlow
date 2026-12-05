@@ -45,6 +45,10 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Mã định danh tài khoản Google đã liên kết (claim "sub"); null nếu chưa đăng nhập bằng Google. */
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
+
     @Column(name = "credentials_version", nullable = false)
     private int credentialsVersion;
 
@@ -60,6 +64,15 @@ public class User {
     public void changePassword(String encodedPassword) {
         this.passwordHash = encodedPassword;
         credentialsVersion++;
+    }
+
+    public String getGoogleSubject() {
+        return googleSubject;
+    }
+
+    /** Liên kết tài khoản Google (claim "sub"); lần sau đăng nhập Google tra theo mã này thay vì email. */
+    public void linkGoogle(String subject) {
+        this.googleSubject = subject;
     }
 
     public void updateCustomerProfile(String fullName, String phone) {

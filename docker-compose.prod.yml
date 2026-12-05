@@ -45,6 +45,7 @@ services:
       ZALO_TWILIO_ACCOUNT_SID: ${ZALO_TWILIO_ACCOUNT_SID:-}
       ZALO_TWILIO_AUTH_TOKEN: ${ZALO_TWILIO_AUTH_TOKEN:-}
       SEPAY_WEBHOOK_API_KEY: ${SEPAY_WEBHOOK_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     depends_on:
       postgres:
         condition: service_healthy

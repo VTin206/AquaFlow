@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { focusNextOnEnter } from '@/shared/utils/forms'
 import type { LoginCredentials } from '@/features/auth/authService'
 import { devAccounts } from '@/features/auth/devAccounts'
+import { GoogleSignInButton } from '@/features/auth/GoogleSignInButton'
 import { RegisterForm } from '@/features/auth/RegisterForm'
 import { useAuth } from '@/features/auth/useAuth'
 import { useStaff } from '@/features/auth/useStaff'
@@ -19,7 +20,7 @@ type LoginFormValues = LoginCredentials & { rememberMe?: boolean }
  * Khách vào đơn của mình, nhân viên vào không gian quản lý; bị chặn ở trang nào thì đăng nhập xong quay lại trang đó.
  */
 export function ShopAccountPage() {
-  const { login, isAuthenticated, user } = useAuth()
+  const { login, loginWithGoogle, isAuthenticated, user } = useAuth()
   const staff = useStaff()
   const { message } = App.useApp()
   const navigate = useNavigate()
@@ -54,6 +55,21 @@ export function ShopAccountPage() {
       setRedirectAfterLogin(true)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Đăng nhập thất bại.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const signInWithGoogle = async (credential: string) => {
+    if (submitting) return
+    setSubmitting(true)
+    setError(undefined)
+    try {
+      await loginWithGoogle(credential)
+      message.success('Đăng nhập thành công.')
+      setRedirectAfterLogin(true)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Đăng nhập bằng Google thất bại.')
     } finally {
       setSubmitting(false)
     }
@@ -153,16 +169,8 @@ export function ShopAccountPage() {
             </Button>
           </Form>
           <Divider plain>hoặc</Divider>
-          {/* Backend chưa có OAuth Google: nút vẫn hiện, bấm thì báo chưa hỗ trợ. */}
-          <Button
-            size="large"
-            block
-            className="af-shop-account-google"
-            icon={<GoogleMark />}
-            onClick={() => message.info('Đăng nhập bằng Google chưa hỗ trợ.')}
-          >
-            Đăng nhập bằng Google
-          </Button>
+          {/* Khách đăng nhập lần đầu bằng Google thì tài khoản khách được tạo hoặc liên kết theo email Google. */}
+          <GoogleSignInButton onCredential={(credential) => void signInWithGoogle(credential)} busy={submitting} />
           {devAccounts.length > 0 && (
             <>
               <Divider plain>
@@ -252,29 +260,5 @@ export function ShopRegisterPage() {
         </section>
       </div>
     </div>
-  )
-}
-
-/** Chữ G nhiều màu theo hướng dẫn nút "Sign in with Google". */
-function GoogleMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
-      <path
-        fill="#EA4335"
-        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-      />
-      <path
-        fill="#4285F4"
-        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-      />
-      <path
-        fill="#34A853"
-        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-      />
-    </svg>
   )
 }

@@ -69,6 +69,9 @@ app:
     # true: khách tự đăng ký phải nhập mã 6 số gửi qua email (cần SMTP_HOST, SMTP_FROM). false: đăng ký không cần mã.
     verify-email: ${REGISTRATION_VERIFY_EMAIL:false}
     from: ${SMTP_FROM:}
+  google:
+    # OAuth Client ID (loại Web application) trên Google Cloud Console. Để trống thì tắt Đăng nhập bằng Google.
+    client-id: ${GOOGLE_CLIENT_ID:}
   jwt:
     secret: ${APP_JWT_SECRET:}
     # Access token ngắn hạn; trình duyệt tự xin token mới bằng refresh token (cookie HttpOnly).

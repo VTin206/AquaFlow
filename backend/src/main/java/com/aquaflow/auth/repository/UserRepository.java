@@ -15,5 +15,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmailIgnoreCase(String email);
 
     @EntityGraph(attributePaths = "role")
+    Optional<User> findByGoogleSubject(String googleSubject);
+
+    @EntityGraph(attributePaths = "role")
     Optional<User> findByIdAndStatus(Long id, UserStatus status);
 }

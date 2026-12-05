@@ -1,6 +1,10 @@
 package com.aquaflow.auth.api;
 
+import com.aquaflow.auth.api.dto.GoogleLoginRequest;
 import com.aquaflow.auth.api.dto.LoginRequest;
+import com.aquaflow.auth.application.GoogleLoginService;
+import com.aquaflow.auth.application.GoogleTokenVerifier;
+import java.util.Map;
 import com.aquaflow.auth.api.dto.LoginResponse;
 import com.aquaflow.auth.api.dto.UserResponse;
 import com.aquaflow.auth.application.AuthService;
@@ -55,13 +59,18 @@ public class AuthController {
     private final RefreshTokenService refreshTokens;
     private final RefreshTokenProperties refreshProperties;
     private final RateLimiter loginFailures;
+    private final GoogleTokenVerifier google;
+    private final GoogleLoginService googleLogin;
 
     public AuthController(AuthService authService, com.aquaflow.auth.application.CustomerRegistrationService registration,
-            RefreshTokenService refreshTokens, RefreshTokenProperties refreshProperties, Clock clock) {
+            RefreshTokenService refreshTokens, RefreshTokenProperties refreshProperties, Clock clock,
+            GoogleTokenVerifier google, GoogleLoginService googleLogin) {
         this.authService = authService;
         this.registration = registration;
         this.refreshTokens = refreshTokens;
         this.refreshProperties = refreshProperties;
+        this.google = google;
+        this.googleLogin = googleLogin;
         this.loginFailures = new RateLimiter(clock, Duration.ofMinutes(15), 10_000);
     }
 
@@ -98,6 +107,50 @@ public class AuthController {
             throw exception;
         }
         return withRefreshCookie(session);
+    }
+
+    @GetMapping("/google")
+    @Operation(summary = "Google sign-in settings", description = "Whether Google sign-in is enabled and the OAuth Client ID the button uses")
+    public Map<String, Object> googleSettings() {
+        return google.enabled() ? Map.of("enabled", true, "clientId", google.clientId()) : Map.of("enabled", false);
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Sign in with Google",
+            description = "Verifies a Google ID token and opens a customer session like /login. Links the Google account to the "
+                    + "customer with the same verified email, or creates a new customer account.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Login successful", content = @Content(schema = @Schema(implementation = LoginResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Invalid or expired Google token, unverified email or locked account",
+                    content = @Content(schema = @Schema(ref = "#/components/schemas/ApiError"))),
+            @ApiResponse(responseCode = "403", description = "Staff accounts must use email and password",
+                    content = @Content(schema = @Schema(ref = "#/components/schemas/ApiError"))),
+            @ApiResponse(responseCode = "503", description = "Google sign-in is not configured",
+                    content = @Content(schema = @Schema(ref = "#/components/schemas/ApiError")))
+    })
+    public ResponseEntity<?> googleLogin(@Valid @RequestBody GoogleLoginRequest request, HttpServletRequest http) {
+        if (!google.enabled()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(new ApiError(Instant.now(), HttpStatus.SERVICE_UNAVAILABLE.value(),
+                            HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+                            "Cửa hàng chưa bật đăng nhập bằng Google.", http.getRequestURI()));
+        }
+        // Dùng chung giới hạn với đăng nhập mật khẩu: token giả/hết hạn cũng tính là một lần sai.
+        String key = "login:" + http.getRemoteAddr();
+        if (loginFailures.isLimited(key, LOGIN_FAILURE_LIMIT)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header("Retry-After", String.valueOf(loginFailures.windowSeconds()))
+                    .body(new ApiError(Instant.now(), HttpStatus.TOO_MANY_REQUESTS.value(),
+                            HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
+                            "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.",
+                            http.getRequestURI()));
+        }
+        try {
+            return withRefreshCookie(googleLogin.login(request.credential()));
+        } catch (InvalidCredentialsException exception) {
+            loginFailures.record(key);
+            throw exception;
+        }
     }
 
     @PostMapping("/refresh")

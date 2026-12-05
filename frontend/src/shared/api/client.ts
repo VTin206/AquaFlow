@@ -46,8 +46,8 @@ const writeStorage = (key: string, value: string | null) => {
   }
 }
 
-/** Các API tự xác thực bằng mật khẩu hoặc cookie refresh: không gắn access token, không tự làm mới khi bị 401. */
-const SESSION_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout']
+/** Các API tự xác thực bằng mật khẩu, token Google hoặc cookie refresh: không gắn access token, không tự làm mới khi bị 401. */
+const SESSION_PATHS = ['/auth/login', '/auth/google', '/auth/refresh', '/auth/logout']
 const isSessionCall = (url?: string) => SESSION_PATHS.some((path) => url?.startsWith(path))
 
 httpClient.interceptors.request.use((config) => {

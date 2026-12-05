@@ -1153,6 +1153,16 @@
   color: var(--af-text-tertiary);
   font-size: var(--af-fs-xs);
 }
+/* Nút chính thức của Google (iframe): căn giữa trong cột đăng nhập, giữ chỗ để trang không nhảy khi nút tải xong. */
+.af-google-signin {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+.af-google-signin.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
 .af-shop-account-dev {
   display: flex;
   flex-wrap: wrap;

@@ -111,6 +111,7 @@ function Providers({
             user,
             isAuthenticated: !!user,
             login: vi.fn(),
+            loginWithGoogle: vi.fn(),
             logout: vi.fn(),
             updateProfile: vi.fn(),
           }}
