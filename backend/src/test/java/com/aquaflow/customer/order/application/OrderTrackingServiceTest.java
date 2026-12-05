@@ -91,6 +91,47 @@ class OrderTrackingServiceTest {
         assertThat(TrackingTokens.generate()).isNotEqualTo(first);
     }
 
+    @Test
+    void phoneLookupSearchesBothPhoneFormatsAndListsOrdersWithoutPersonalDetails() {
+        when(repository.findByPhone("0901234567", "84901234567", OrderTrackingService.PHONE_LOOKUP_LIMIT))
+                .thenReturn(List.of(row("0901234567", "token-1234567890abcd")));
+
+        var orders = service.lookupByPhone("+84 901-234-567");
+
+        assertThat(orders).singleElement().satisfies(order -> {
+            assertThat(order.orderCode()).isEqualTo("AF-001070");
+            assertThat(order.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(order.due()).isEqualByComparingTo("70000");
+            assertThat(order.trackingToken()).isEqualTo("token-1234567890abcd");
+        });
+        verify(repository, never()).issueTrackingToken(anyLong(), anyString());
+    }
+
+    @Test
+    void phoneLookupIssuesATokenForOlderOrders() {
+        when(repository.findByPhone("0901234567", "84901234567", OrderTrackingService.PHONE_LOOKUP_LIMIT))
+                .thenReturn(List.of(row("0901234567", null)));
+        when(repository.issueTrackingToken(eq(42L), anyString())).thenReturn("issued-token-123456789");
+
+        assertThat(service.lookupByPhone("0901234567")).singleElement()
+                .satisfies(order -> assertThat(order.trackingToken()).isEqualTo("issued-token-123456789"));
+    }
+
+    @Test
+    void phoneWithoutOrdersOrMalformedPhoneReturns404() {
+        when(repository.findByPhone(anyString(), anyString(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.lookupByPhone("0909999999"))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage(OrderTrackingService.PHONE_NOT_FOUND);
+        for (String malformed : List.of("---", "12345", "090123456789012")) {
+            assertThatThrownBy(() -> service.lookupByPhone(malformed))
+                    .isInstanceOf(NotFoundException.class)
+                    .hasMessage(OrderTrackingService.PHONE_NOT_FOUND);
+        }
+        verify(repository).findByPhone(anyString(), anyString(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
     private OrderTrackingRepository.Row row(String phone, String token) {
         OffsetDateTime now = OffsetDateTime.parse("2026-11-10T08:00:00+07:00");
         return new OrderTrackingRepository.Row(

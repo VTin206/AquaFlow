@@ -35,6 +35,7 @@ class OrderTrackingPostgresIntegrationTest {
 
     private Long productId;
     private Long orderId;
+    private final List<Long> extraOrders = new java.util.ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -46,9 +47,10 @@ class OrderTrackingPostgresIntegrationTest {
 
     @AfterEach
     void tearDown() {
-        if (orderId != null) {
-            jdbc.update("DELETE FROM order_items WHERE order_id = ?", orderId);
-            jdbc.update("DELETE FROM orders WHERE id = ?", orderId);
+        if (orderId != null) extraOrders.add(orderId);
+        for (Long id : extraOrders) {
+            jdbc.update("DELETE FROM order_items WHERE order_id = ?", id);
+            jdbc.update("DELETE FROM orders WHERE id = ?", id);
         }
         jdbc.update("DELETE FROM products WHERE id = ?", productId);
     }
@@ -78,6 +80,38 @@ class OrderTrackingPostgresIntegrationTest {
 
         assertThatThrownBy(() -> trackingService.lookup(created.orderCode(), "0909999999"))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void guestCanListOrdersByPhoneOnlyWhateverFormatThePhoneWasSavedIn() {
+        String phone = "09" + String.format("%08d", Math.floorMod(UUID.randomUUID().getMostSignificantBits(), 100_000_000L));
+        OrderResponse older = orderService.createForGuest(new GuestOrderCreateRequest(
+                "Khách tra số", phone, "1 Lê Lợi", "Phường Chợ Quán", null,
+                List.of(new OrderItemRequest(productId, 1)), null));
+        OrderResponse newer = orderService.createForGuest(new GuestOrderCreateRequest(
+                "Khách tra số", phone, "1 Lê Lợi", "Phường Chợ Quán", null,
+                List.of(new OrderItemRequest(productId, 3)), null));
+        OrderResponse other = orderService.createForGuest(new GuestOrderCreateRequest(
+                "Khách khác", "0811111111", "2 Lê Lợi", "Phường Chợ Quán", null,
+                List.of(new OrderItemRequest(productId, 1)), null));
+        extraOrders.addAll(List.of(older.id(), newer.id(), other.id()));
+        jdbc.update("UPDATE orders SET recipient_phone = ?, tracking_token = NULL WHERE id = ?",
+                "+84 " + phone.substring(1, 4) + "." + phone.substring(4, 7) + "." + phone.substring(7), older.id());
+        jdbc.update("UPDATE orders SET created_at = created_at - interval '1 day' WHERE id = ?", older.id());
+
+        var orders = trackingService.lookupByPhone(phone.substring(0, 4) + " " + phone.substring(4));
+
+        assertThat(orders).extracting(order -> order.orderCode())
+                .containsExactly(newer.orderCode(), older.orderCode());
+        assertThat(orders.get(0).trackingToken()).isEqualTo(newer.trackingToken());
+        assertThat(orders.get(0).total()).isEqualByComparingTo(newer.total());
+        assertThat(orders.get(1).trackingToken()).isNotBlank()
+                .isEqualTo(jdbc.queryForObject("SELECT tracking_token FROM orders WHERE id = ?", String.class, older.id()));
+        assertThat(trackingService.byToken(orders.get(1).trackingToken()).orderCode()).isEqualTo(older.orderCode());
+
+        assertThatThrownBy(() -> trackingService.lookupByPhone("0700000001"))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage(OrderTrackingService.PHONE_NOT_FOUND);
     }
 
     @Test

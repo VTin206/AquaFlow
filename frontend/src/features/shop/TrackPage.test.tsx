@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { App } from 'antd'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useParams } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PublicOrder } from '@/features/orders/types'
 import { TrackPage } from './TrackPage'
@@ -19,8 +19,10 @@ vi.mock('@/features/auth/useAuth', () => ({
   useAuth: () => auth,
 }))
 
+const lookup = vi.hoisted(() => ({ byPhone: vi.fn() }))
+
 vi.mock('./shopService', () => ({
-  useLookupOrder: () => vi.fn(),
+  useLookupOrdersByPhone: () => lookup.byPhone,
   useTrackedOrder: vi.fn(),
   useTrackedPaymentRequest: () => ({ data: undefined }),
   useShopContact: () => ({ phone: '0283 456 7890' }),
@@ -104,12 +106,15 @@ afterEach(() => {
   cleanup()
   auth.user = null
   vi.mocked(useTrackedOrder).mockReset()
+  lookup.byPhone.mockReset()
 })
 
 test('hiện form tra cứu dùng được và lối đăng nhập', () => {
   renderPage()
 
-  expect((screen.getByLabelText('Mã đơn') as HTMLInputElement).disabled).toBe(false)
+  expect((screen.getByLabelText('Số điện thoại đặt hàng') as HTMLInputElement).disabled).toBe(false)
+
+  expect(screen.queryByLabelText('Mã đơn')).toBeNull()
 
   expect(screen.getByRole('button', { name: /Tra cứu/ })).toBeTruthy()
 
@@ -148,4 +153,70 @@ test('đơn đang chuẩn bị không yêu cầu khách chờ xác nhận', () =
   expect(screen.getByText('Lưu lại trang này hoặc mã đơn để theo dõi trạng thái đơn hàng.')).toBeTruthy()
 
   expect(screen.queryByText(/Cửa hàng sẽ gọi xác nhận trong giờ làm việc/)).toBeNull()
+})
+
+const summary = (id: string, token: string, status: PublicOrder['status'] = 'Đang giao') => ({
+  id,
+  status,
+  method: 'Giao tận nơi' as const,
+  total: 70000,
+  paid: 0,
+  due: 70000,
+  createdAt: '2026-11-20T10:00:00Z',
+  trackingToken: token,
+})
+
+function OpenedOrder() {
+  return <p>Đã mở đơn {useParams().token}</p>
+}
+
+const renderLookup = () =>
+  render(
+    <App>
+      <MemoryRouter initialEntries={['/track']}>
+        <Routes>
+          <Route path="/track" element={<TrackPage />} />
+          <Route path="/track/:token" element={<OpenedOrder />} />
+        </Routes>
+      </MemoryRouter>
+    </App>,
+  )
+
+const searchPhone = (phone: string) => {
+  fireEvent.change(screen.getByLabelText('Số điện thoại đặt hàng'), { target: { value: phone } })
+  fireEvent.click(screen.getByRole('button', { name: /Tra cứu/ }))
+}
+
+test('chỉ có một đơn thì mở luôn trang theo dõi đơn đó', async () => {
+  lookup.byPhone.mockResolvedValueOnce([summary('AF-000001', 'token-one')])
+  renderLookup()
+
+  searchPhone('0901 234 567')
+
+  expect(await screen.findByText('Đã mở đơn token-one')).toBeTruthy()
+  expect(lookup.byPhone).toHaveBeenCalledWith('0901 234 567')
+})
+
+test('nhiều đơn thì liệt kê để khách chọn đơn cần xem', async () => {
+  lookup.byPhone.mockResolvedValueOnce([summary('AF-000002', 'token-two'), summary('AF-000001', 'token-one', 'Đã giao')])
+  renderLookup()
+
+  searchPhone('0901234567')
+
+  expect(await screen.findByText('2 đơn gần nhất')).toBeTruthy()
+  expect(screen.getByRole('link', { name: /AF-000002/ }).getAttribute('href')).toBe('/track/token-two')
+  expect(screen.getByRole('link', { name: /AF-000001/ }).getAttribute('href')).toBe('/track/token-one')
+})
+
+test('báo lỗi khi số điện thoại chưa có đơn hoặc nhập sai', async () => {
+  lookup.byPhone.mockRejectedValueOnce(new Error('Không tìm thấy đơn nào đặt bằng số điện thoại này.'))
+  renderLookup()
+
+  searchPhone('12')
+  expect(await screen.findByText('Số điện thoại chưa đúng, ví dụ 0901 234 567.')).toBeTruthy()
+  expect(lookup.byPhone).not.toHaveBeenCalled()
+
+  searchPhone('0909 999 999')
+  expect(await screen.findByText('Không tìm thấy đơn nào đặt bằng số điện thoại này.')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: /đơn gần nhất/ })).toBeNull()
 })
