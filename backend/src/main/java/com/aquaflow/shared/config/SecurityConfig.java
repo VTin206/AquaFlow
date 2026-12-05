@@ -100,9 +100,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/customer/orders/guest").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/message-orders/zalo/webhook").permitAll()
                         .requestMatchers("/api/v1/message-orders/**").hasRole("CUSTOMER")
+                        // SePay tự chứng thực bằng API key trong controller.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/sepay/webhook").permitAll()
                         // Khách tra cứu đơn không cần đăng nhập; controller tự giới hạn số lần theo IP.
                         .requestMatchers(HttpMethod.POST, "/api/v1/order-tracking/lookups").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/order-tracking/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/order-tracking/*", "/api/v1/order-tracking/*/payment-request").permitAll()
 
                         // Delivery option lists expose store-wide data and are restricted to store staff.
                         .requestMatchers(HttpMethod.GET,

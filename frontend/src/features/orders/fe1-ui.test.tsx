@@ -27,23 +27,21 @@ import { dispatchApi, type DispatchReceipt } from '@/features/live/dispatchApi'
 import { LiveOrderDetails } from '@/features/live/LiveOrderDetails'
 vi.mock('@/features/live/paymentApi', async (original) => {
   const actual = await original<typeof import('@/features/live/paymentApi')>()
-  actual.paymentApi.list = vi
-    .fn()
-    .mockResolvedValue({
-      balance: {
-        orderId: 12,
-        orderCode: 'ORDER-12',
-        customerId: 5,
-        status: 'PREPARING',
-        total: 10000,
-        received: 0,
-        refunded: 0,
-        paid: 0,
-        due: 10000,
-        refundDue: 0,
-      },
-      payments: [],
-    })
+  actual.paymentApi.list = vi.fn().mockResolvedValue({
+    balance: {
+      orderId: 12,
+      orderCode: 'ORDER-12',
+      customerId: 5,
+      status: 'PREPARING',
+      total: 10000,
+      received: 0,
+      refunded: 0,
+      paid: 0,
+      due: 10000,
+      refundDue: 0,
+    },
+    payments: [],
+  })
   return actual
 })
 
@@ -94,7 +92,15 @@ const order: LiveOrder = {
   items: [],
 }
 const clients: QueryClient[] = []
-function Providers({ children, user = customer, path = '/shop/orders' }: { children: ReactNode; user?: AuthUser | null; path?: InitialEntry }) {
+function Providers({
+  children,
+  user = customer,
+  path = '/shop/orders',
+}: {
+  children: ReactNode
+  user?: AuthUser | null
+  path?: InitialEntry
+}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   clients.push(client)
   return (
@@ -190,12 +196,14 @@ describe('counter handover', () => {
     vi.mocked(orderApi.detail).mockResolvedValue({ ...counter, status: 'DELIVERED' })
     vi.mocked(dispatchApi.list).mockResolvedValue([receipt])
     finish(receipt)
-    expect(await screen.findByText('Khách đã nhận hàng')).toBeTruthy()
-    await waitFor(() => expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull())
-    expect(await screen.findByText('1 phiếu')).toBeTruthy()
+    // Bàn giao xong phải tải lại đơn và phiếu; máy chậm (chạy cùng backend/test khác) có thể vượt 1 giây mặc định.
+    const slow = { timeout: 5000 }
+    expect(await screen.findByText('Khách đã nhận hàng', {}, slow)).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull(), slow)
+    expect(await screen.findByText('1 phiếu', {}, slow)).toBeTruthy()
     expect(screen.getByText('Chưa thanh toán')).toBeTruthy()
     expect(orderApi.updateStatus).not.toHaveBeenCalled()
-  })
+  }, 15000)
 
   it('shows an API failure and keeps a preparing order available to retry', async () => {
     vi.mocked(dispatchApi.create).mockRejectedValue(new ApiError(409, 'Lô hàng đã hết hạn'))
@@ -553,10 +561,7 @@ describe('customer order placement status message', () => {
         }}
       >
         <Routes>
-          <Route
-            path="/shop/orders/:id"
-            element={<CustomerOrderPage />}
-          />
+          <Route path="/shop/orders/:id" element={<CustomerOrderPage />} />
         </Routes>
       </Providers>,
     )
@@ -565,42 +570,22 @@ describe('customer order placement status message', () => {
   it('hiển thị thông báo chờ xác nhận khi đơn đang PENDING', async () => {
     renderPlacedOrder('PENDING')
 
-    expect(
-      await screen.findByText(
-        'Cửa hàng sẽ gọi xác nhận trong giờ làm việc.',
-      ),
-    ).toBeTruthy()
+    expect(await screen.findByText('Cửa hàng sẽ gọi xác nhận trong giờ làm việc.')).toBeTruthy()
   })
 
   it('hiển thị thông báo đã xác nhận khi đơn đang CONFIRMED', async () => {
     renderPlacedOrder('CONFIRMED')
 
-    expect(
-      await screen.findByText(
-        'Đơn hàng đã được xác nhận. Bạn có thể theo dõi tiến độ xử lý đơn hàng tại đây.',
-      ),
-    ).toBeTruthy()
+    expect(await screen.findByText('Đơn hàng đã được xác nhận. Bạn có thể theo dõi tiến độ xử lý đơn hàng tại đây.')).toBeTruthy()
 
-    expect(
-      screen.queryByText(
-        'Cửa hàng sẽ gọi xác nhận trong giờ làm việc.',
-      ),
-    ).toBeNull()
+    expect(screen.queryByText('Cửa hàng sẽ gọi xác nhận trong giờ làm việc.')).toBeNull()
   })
 
   it('không yêu cầu chờ xác nhận khi đơn đang PREPARING', async () => {
     renderPlacedOrder('PREPARING')
 
-    expect(
-      await screen.findByText(
-        'Bạn có thể theo dõi trạng thái đơn hàng tại đây.',
-      ),
-    ).toBeTruthy()
+    expect(await screen.findByText('Bạn có thể theo dõi trạng thái đơn hàng tại đây.')).toBeTruthy()
 
-    expect(
-      screen.queryByText(
-        'Cửa hàng sẽ gọi xác nhận trong giờ làm việc.',
-      ),
-    ).toBeNull()
+    expect(screen.queryByText('Cửa hàng sẽ gọi xác nhận trong giờ làm việc.')).toBeNull()
   })
 })

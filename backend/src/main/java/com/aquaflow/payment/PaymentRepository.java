@@ -17,9 +17,9 @@ public class PaymentRepository {
             r.getObject("customer_id",Long.class),r.getString("status"),r.getBigDecimal("total"),r.getBigDecimal("received"),
             r.getBigDecimal("refunded"),r.getBigDecimal("paid"),r.getBigDecimal("due"),r.getBigDecimal("refund_due"));
     private static final String RECEIPTS = """
-        SELECT p.*, sale.amount AS sale_amount, u.full_name AS actor_name,
+        SELECT p.*, sale.amount AS sale_amount, COALESCE(u.full_name, CASE WHEN p.qr_request_id IS NOT NULL THEN 'SePay (tự động)' END) AS actor_name,
           CASE WHEN EXISTS(SELECT 1 FROM delivery_collections d WHERE d.payment_id=p.id) THEN 'DELIVERY' ELSE 'SALES' END AS source
-        FROM payments p JOIN users u ON u.id=p.recorded_by
+        FROM payments p LEFT JOIN users u ON u.id=p.recorded_by
         JOIN LATERAL (SELECT SUM(a.amount) AS amount FROM payment_allocations a WHERE a.payment_id=p.id AND a.allocation_type='SALE') sale ON sale.amount>0
         """;
     private static final RowMapper<Receipt> RECEIPT = (r,n) -> new Receipt(r.getLong("id"),r.getLong("order_id"),r.getBigDecimal("sale_amount"),
