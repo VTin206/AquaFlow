@@ -49,6 +49,17 @@ export function ShopIntro({ phone, products, onShop }: Props) {
     { icon: <UserRoundCheck size={20} />, title: 'Không cần tài khoản', text: 'Chỉ cần tên, số điện thoại và địa chỉ.' },
     { icon: <Phone size={20} />, title: 'Cửa hàng gọi xác nhận', text: 'Nhân viên liên hệ để chốt giờ giao.' },
   ]
+  const reasons = [
+    { icon: <BadgeCheck size={24} />, title: 'Rõ lô, rõ hạn', text: 'Hàng nhập theo lô, lô hạn gần được xuất trước.' },
+    { icon: <Droplets size={24} />, title: 'Chính hãng', text: 'Nhập trực tiếp từ nhà cung cấp, có phiếu nhập.' },
+    { icon: <MapPin size={24} />, title: 'Giao theo khu vực', text: 'Đơn được xếp chuyến theo tuyến để giao nhanh.' },
+    { icon: <Recycle size={24} />, title: 'Đổi vỏ tiện lợi', text: 'Giao bình mới, thu vỏ cũ trong cùng lần giao.' },
+  ]
+  const steps = [
+    { icon: <ShoppingCart size={22} />, title: 'Chọn sản phẩm', text: 'Thêm bình, thùng vào giỏ.' },
+    { icon: <ClipboardList size={22} />, title: 'Nhập địa chỉ', text: 'Tên, số điện thoại, nơi giao.' },
+    { icon: <Truck size={22} />, title: 'Nhận hàng', text: 'Cửa hàng xác nhận và giao tới.' },
+  ]
 
   return (
     <div className="af-shop-intro">
@@ -147,7 +158,9 @@ export function ShopIntro({ phone, products, onShop }: Props) {
       <section className="af-shop-promos" aria-label="Ưu đãi">
         {promos.map((promo) => (
           <div key={promo.title} className="af-shop-promo">
-            <span className="af-shop-promo-icon">{promo.icon}</span>
+            <span className="af-shop-promo-icon" aria-hidden>
+              {promo.icon}
+            </span>
             <div>
               <strong>{promo.title}</strong>
               <small>{promo.text}</small>
@@ -157,58 +170,47 @@ export function ShopIntro({ phone, products, onShop }: Props) {
       </section>
 
       <section className="af-shop-why" aria-labelledby="af-shop-why-title">
-        <h2 id="af-shop-why-title">Vì sao chọn chúng tôi</h2>
+        <header className="af-shop-section-head">
+          <span className="af-shop-kicker">Cam kết của cửa hàng</span>
+          <h2 id="af-shop-why-title">Vì sao chọn chúng tôi</h2>
+        </header>
         <div className="af-shop-why-grid">
-          <div>
-            <BadgeCheck size={22} aria-hidden />
-            <strong>Rõ lô, rõ hạn</strong>
-            <span>Hàng nhập theo lô, lô hạn gần được xuất trước.</span>
-          </div>
-          <div>
-            <Droplets size={22} aria-hidden />
-            <strong>Chính hãng</strong>
-            <span>Nhập trực tiếp từ nhà cung cấp, có phiếu nhập.</span>
-          </div>
-          <div>
-            <MapPin size={22} aria-hidden />
-            <strong>Giao theo khu vực</strong>
-            <span>Đơn được xếp chuyến theo tuyến để giao nhanh.</span>
-          </div>
-          <div>
-            <Recycle size={22} aria-hidden />
-            <strong>Đổi vỏ tiện lợi</strong>
-            <span>Giao bình mới, thu vỏ cũ trong cùng lần giao.</span>
-          </div>
+          {reasons.map((reason, index) => (
+            <div key={reason.title} className="af-shop-why-card">
+              <span className="af-shop-why-index" aria-hidden>
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span className="af-shop-why-icon" aria-hidden>
+                {reason.icon}
+              </span>
+              <strong>{reason.title}</strong>
+              <span>{reason.text}</span>
+            </div>
+          ))}
         </div>
       </section>
 
       <section className="af-shop-steps" aria-labelledby="af-shop-steps-title">
-        <h2 id="af-shop-steps-title">Đặt hàng trong 3 bước</h2>
+        <header className="af-shop-section-head">
+          <span className="af-shop-kicker">Nhanh và đơn giản</span>
+          <h2 id="af-shop-steps-title">Đặt hàng trong 3 bước</h2>
+        </header>
         <ol>
-          <li>
-            <ShoppingCart size={20} aria-hidden />
-            <div>
-              <strong>Chọn sản phẩm</strong>
-              <span>Thêm bình, thùng vào giỏ.</span>
-            </div>
-          </li>
-          <li>
-            <ClipboardList size={20} aria-hidden />
-            <div>
-              <strong>Nhập địa chỉ</strong>
-              <span>Tên, số điện thoại, nơi giao.</span>
-            </div>
-          </li>
-          <li>
-            <Truck size={20} aria-hidden />
-            <div>
-              <strong>Nhận hàng</strong>
-              <span>Cửa hàng xác nhận và giao tới.</span>
-            </div>
-          </li>
+          {steps.map((step, index) => (
+            <li key={step.title}>
+              <span className="af-shop-step-badge" aria-hidden>
+                {step.icon}
+                <em>{index + 1}</em>
+              </span>
+              <div>
+                <strong>{step.title}</strong>
+                <span>{step.text}</span>
+              </div>
+            </li>
+          ))}
         </ol>
-        <Button type="link" onClick={onShop}>
-          Xem sản phẩm <ArrowRight size={14} />
+        <Button type="primary" size="large" shape="round" className="af-shop-steps-cta" onClick={onShop}>
+          Xem sản phẩm <ArrowRight size={16} aria-hidden />
         </Button>
       </section>
     </div>
