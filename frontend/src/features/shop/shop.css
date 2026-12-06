@@ -3407,3 +3407,36 @@
 .af-shop-news-list strong {
   font-size: var(--af-fs-md);
 }
+/* Banner tràn ngang: nền chuyển sắc trải hết bề rộng màn hình (từ sát thanh menu xuống), không đóng khung bo góc;
+   chữ, ảnh bình và cột tin vẫn nằm trong khung nội dung. */
+.af-shop {
+  overflow-x: clip;
+}
+.af-shop-intro .af-shop-top {
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 28px;
+}
+.af-shop-intro .af-shop-top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -20px;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  margin-left: -50vw;
+  background:
+    radial-gradient(circle at 72% 40%, rgba(54, 179, 220, 0.2), transparent 42%),
+    linear-gradient(180deg, #e6f5fc 0%, #f3fafd 60%, var(--shop-surface-muted) 100%);
+  border-bottom: 1px solid #dbeef7;
+}
+.af-shop-intro .af-shop-banner-slider,
+.af-shop-intro .af-shop-banner {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.af-shop-intro .af-shop-banner {
+  padding-left: 0;
+}
