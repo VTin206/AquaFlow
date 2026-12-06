@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Badge, Button, Dropdown } from 'antd'
 import { ArrowLeft, ChevronDown, Clock3, MapPin, Phone, Search, ShoppingCart } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -31,6 +31,15 @@ export function ShopLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const goHome = useHomeLink('/shop', shopKeys.products)
+  // Thanh menu hòa vào nền (không bóng) cho tới khi cuộn tới mức nó dính lên mép trên màn hình.
+  const header = useRef<HTMLElement>(null)
+  const [atTop, setAtTop] = useState(true)
+  useEffect(() => {
+    const update = () => setAtTop((header.current?.getBoundingClientRect().top ?? 0) > 0)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
   // Bấm logo: dựng lại trang từ đầu để bộ lọc và trang về mặc định.
   const fresh = (location.state as FreshState | null)?.fresh
   // Có trang trước trong app thì quay lại; mở thẳng bằng link hoặc vừa đặt đơn xong thì về trang chủ cửa hàng.
@@ -87,7 +96,7 @@ export function ShopLayout() {
           </Dropdown>
         </div>
       </div>
-      <header className="af-shop-header">
+      <header ref={header} className={`af-shop-header${atTop ? ' is-at-top' : ''}`}>
         <div className="af-shop-header-inner">
           <Link to="/shop" className="af-shop-brand" onClick={goHome} aria-label="AquaFlow - Trang chủ cửa hàng">
             <img className="af-brand-logo" src="/images/aquaflow-logo.png" alt="AquaFlow" />

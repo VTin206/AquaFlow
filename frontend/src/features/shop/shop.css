@@ -153,7 +153,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: 20px;
+  margin-left: 4px;
 }
 .af-shop-nav-link {
   display: inline-flex;
@@ -284,6 +284,12 @@
   max-height: 48px;
   object-fit: contain;
   width: 172px;
+}
+/* Khung ảnh ôm sát hình (cao 48px); ảnh còn ~8% trong suốt bên trái nên kéo sang để thẳng mép khung nội dung bên dưới. */
+.af-shop-header .af-shop-brand .af-brand-logo {
+  width: auto;
+  height: 48px;
+  margin-left: -10px;
 }
 .af-shop-brand .af-brand-mark {
   flex: none;
@@ -916,7 +922,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 32px;
-  align-items: start;
+  /* Cột thông tin nằm giữa theo chiều dọc so với ảnh. */
+  align-items: center;
 }
 .af-shop-detail-media {
   display: flex;
@@ -1387,20 +1394,25 @@
 }
 .af-shop-buy-qty .ant-btn,
 .af-shop-buy-qty .ant-input-number {
-  height: 40px;
+  height: 44px;
 }
 .af-shop-buy-qty .ant-btn {
-  width: 40px;
+  width: 44px;
 }
 .af-shop-buy-qty .ant-input-number {
   width: 56px;
 }
 .af-shop-buy-qty .ant-input-number-input {
-  height: 38px;
+  height: 42px;
   text-align: center;
 }
 .af-shop-buy > .ant-btn {
-  flex: 1 1 150px;
+  /* Rộng vừa chữ, không giãn hết hàng; cao bằng ô số lượng bên cạnh. */
+  flex: 0 0 auto;
+  height: 44px;
+  padding: 0 22px;
+  font-size: 15px;
+  border-radius: 10px;
 }
 .af-shop-filters {
   margin-bottom: 18px;
@@ -1447,6 +1459,16 @@
   background: color-mix(in srgb, var(--shop-surface) 92%, transparent);
   backdrop-filter: blur(16px);
   box-shadow: 0 8px 24px rgba(30, 41, 59, 0.08);
+  transition:
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+/* Đầu trang: hòa vào nền trang, không bóng, không viền; cuộn xuống mới tách ra. */
+.af-shop-header.is-at-top {
+  background: var(--shop-surface-muted);
+  box-shadow: none;
+  border-bottom-color: transparent;
 }
 .af-shop-header-inner {
   padding-block: 14px;
@@ -1640,12 +1662,77 @@
   color: var(--shop-primary-strong);
   box-shadow: 0 6px 14px rgba(30, 41, 59, 0.08);
 }
-.af-shop-add-button.ant-btn-primary:hover,
-.af-shop-add-button.ant-btn-primary:focus-visible {
+/* Rê chuột: nền giữ trắng, chỉ viền chuyển xanh. */
+.af-shop-add-button.ant-btn-primary:not(:disabled):hover,
+.af-shop-add-button.ant-btn-primary:not(:disabled):active {
   border-color: var(--shop-primary);
-  background: #eaf5fb;
+  background: #fff;
   color: var(--shop-primary-strong);
-  box-shadow: 0 8px 18px rgba(8, 127, 173, 0.14);
+  box-shadow: 0 6px 14px rgba(30, 41, 59, 0.08);
+}
+/* Rê chuột: biểu tượng giỏ lắc nhẹ một lần. */
+.af-shop-add-button.ant-btn-primary:not(:disabled):hover .ant-btn-icon {
+  animation: af-cart-wiggle 0.5s ease-in-out;
+}
+@keyframes af-cart-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+  75% {
+    transform: rotate(-6deg);
+  }
+}
+/* Mua ngay: nút chính màu cam (cùng màu giá) để nổi hơn nút Thêm vào giỏ. */
+.af-shop-buy-now.ant-btn-primary {
+  border-color: var(--shop-cta-strong);
+  background: var(--shop-cta-strong);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(234, 88, 12, 0.28);
+}
+.af-shop-buy-now.ant-btn-primary:not(:disabled):hover,
+.af-shop-buy-now.ant-btn-primary:not(:disabled):active {
+  border-color: #c2410c;
+  background: #c2410c;
+  color: #fff;
+}
+/* Mua ngay: rê chuột thì tia sét phóng to và sáng lên một nhịp. */
+.af-shop-buy-now.ant-btn-primary:not(:disabled):hover .ant-btn-icon {
+  animation: af-bolt-flash 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes af-bolt-flash {
+  0% {
+    transform: scale(1) rotate(0);
+    filter: drop-shadow(0 0 0 rgba(255, 236, 153, 0));
+  }
+  30% {
+    transform: scale(1.28) rotate(-10deg);
+    filter: drop-shadow(0 0 6px rgba(255, 236, 153, 0.95)) brightness(1.35);
+  }
+  55% {
+    transform: scale(0.94) rotate(5deg);
+    filter: drop-shadow(0 0 4px rgba(255, 236, 153, 0.6)) brightness(1.15);
+  }
+  78% {
+    transform: scale(1.06) rotate(-2deg);
+    filter: drop-shadow(0 0 2px rgba(255, 236, 153, 0.3));
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    filter: drop-shadow(0 0 0 rgba(255, 236, 153, 0));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-add-button.ant-btn-primary:not(:disabled):hover .ant-btn-icon,
+  .af-shop-buy-now.ant-btn-primary:not(:disabled):hover .ant-btn-icon {
+    animation: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .af-shop-nav-link,
