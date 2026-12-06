@@ -1,3 +1,4 @@
+import { App, Button } from 'antd'
 import { ArrowRight } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router'
 import { useInView } from '@/shared/hooks/useInView'
@@ -9,9 +10,11 @@ const SHOWN = 4
 
 /**
  * Hàng sản phẩm bán chạy ngay dưới banner trang chủ. Chưa có số liệu bán chạy thì lấy các sản phẩm còn hàng đầu danh mục.
+ * Thêm vào giỏ chỉ báo một dòng ngắn (kèm nút Xem giỏ) để khách tiếp tục xem trang, không mở ngăn giỏ hàng.
  */
 export function ShopBestSellers({ products }: { products: ShopProduct[] }) {
   const openCart = useOutletContext<{ openCart?: () => void } | null>()?.openCart
+  const { message } = App.useApp()
   const cart = useCart()
   const cartActions = useCartActions()
   const ranked = useBestSellerIds()
@@ -36,9 +39,21 @@ export function ShopBestSellers({ products }: { products: ShopProduct[] }) {
             <ShopProductCard
               product={product}
               inCart={cart.find((line) => line.productId === product.id)?.quantity ?? 0}
-              onAdd={() => {
-                cartActions.add(product.id)
-                openCart?.()
+              onAdd={(quantity) => {
+                cartActions.add(product.id, quantity)
+                message.success({
+                  key: 'shop-added',
+                  content: (
+                    <span className="af-shop-added-toast">
+                      Đã thêm {quantity} {product.unit.toLowerCase()} {product.name}
+                      {openCart && (
+                        <Button type="link" size="small" onClick={openCart}>
+                          Xem giỏ
+                        </Button>
+                      )}
+                    </span>
+                  ),
+                })
               }}
             />
           </div>

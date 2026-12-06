@@ -3192,3 +3192,301 @@
     animation: none;
   }
 }
+
+/* ===== Trang chủ (làm lại): banner nền sáng, số liệu, thẻ có ô số lượng, ước lượng số bình, hỏi đáp ===== */
+.af-shop-intro .af-shop-banner {
+  background:
+    radial-gradient(circle at 88% 30%, rgba(54, 179, 220, 0.22), transparent 46%), linear-gradient(160deg, #eaf6fc 0%, #ffffff 70%);
+  border: 1px solid #dbeef7;
+  color: var(--shop-ink);
+}
+.af-shop-intro .af-shop-banner h1 {
+  color: var(--shop-ink);
+}
+.af-shop-intro .af-shop-banner p {
+  color: var(--shop-muted);
+}
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary {
+  background: var(--shop-primary);
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(8, 127, 173, 0.28);
+}
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):hover {
+  background: var(--shop-primary-strong);
+  color: #fff;
+}
+.af-shop-intro .af-shop-banner-actions .ant-btn-default {
+  border-color: var(--shop-line);
+  color: var(--shop-primary-strong);
+  font-weight: 600;
+}
+.af-shop-intro .af-shop-bubble {
+  background: rgba(54, 179, 220, 0.14);
+}
+/* Vòng sóng loang chậm sau bình và bình trôi nhẹ lên xuống. */
+.af-shop-intro .af-shop-banner-art::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  border: 2px solid rgba(54, 179, 220, 0.35);
+  border-radius: 50%;
+  animation: af-shop-ripple 3.2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+  pointer-events: none;
+}
+@keyframes af-shop-ripple {
+  from {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+.af-shop-intro .af-shop-product-slide > a {
+  animation: af-shop-float 5s ease-in-out infinite;
+}
+@keyframes af-shop-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.af-shop-intro .af-shop-product-item {
+  filter: drop-shadow(0 18px 22px rgba(10, 37, 64, 0.22));
+}
+.af-shop-intro .af-shop-product-carousel .slick-arrow {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--shop-primary-strong);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.12);
+}
+.af-shop-intro .af-shop-product-carousel .slick-arrow:hover,
+.af-shop-intro .af-shop-product-carousel .slick-arrow:focus-visible {
+  background: #fff;
+  color: var(--shop-primary);
+}
+.af-shop-intro .af-shop-product-carousel .slick-dots li button,
+.af-shop-intro .af-shop-product-carousel .slick-dots li button::before,
+.af-shop-intro .af-shop-product-carousel .slick-dots li button::after {
+  background: rgba(8, 127, 173, 0.28);
+  color: rgba(8, 127, 173, 0.4);
+}
+.af-shop-intro .af-shop-product-carousel .slick-dots li.slick-active button,
+.af-shop-intro .af-shop-product-carousel .slick-dots li.slick-active button::after {
+  background: var(--shop-primary);
+  color: var(--shop-primary);
+}
+/* Dải số liệu thật dưới nút: chữ và vạch ngăn, không đóng khung. */
+.af-shop-banner-stats {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 0;
+  margin: 10px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid #dbeef7;
+}
+.af-shop-banner-stats > div {
+  padding: 0 20px;
+  border-left: 1px solid #dbeef7;
+}
+.af-shop-banner-stats > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.af-shop-banner-stats dt {
+  color: var(--shop-ink);
+  font-size: var(--af-fs-2xl);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.af-shop-banner-stats dd {
+  margin: 0;
+  color: var(--shop-muted);
+  font-size: var(--af-fs-sm);
+}
+
+/* Thẻ sản phẩm: giá một dòng, rồi ô số lượng và nút Thêm. */
+.af-shop-card-price {
+  margin-top: 6px;
+}
+.af-shop-card-price small {
+  color: var(--af-text-secondary);
+}
+.af-shop-card-qty .ant-btn {
+  width: 30px;
+  height: 32px;
+  padding: 0;
+}
+.af-shop-card-qty-value {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  border-block: 1px solid var(--af-border);
+  font-weight: 600;
+}
+.af-shop-card-footer .af-shop-add-button {
+  height: 32px;
+}
+
+/* Ước lượng số bình mỗi tháng: một dải ngang, chữ bên trái, kết quả và nút bên phải. */
+.af-shop-estimate {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 28px 32px;
+  border-radius: 20px;
+  background: linear-gradient(120deg, var(--af-brand-deep), var(--shop-primary));
+  color: #fff;
+}
+.af-shop-estimate h2 {
+  margin: 0 0 14px;
+  color: #fff;
+  font-size: var(--af-fs-2xl);
+  font-weight: 800;
+}
+.af-shop-estimate-people.ant-segmented {
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.86);
+}
+.af-shop-estimate-people .ant-segmented-item:hover:not(.ant-segmented-item-selected) {
+  color: #fff;
+}
+.af-shop-estimate-result {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.af-shop-estimate-count {
+  font-size: var(--af-fs-lg);
+}
+.af-shop-estimate-count strong {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  animation: af-shop-count-in 0.35s cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+@keyframes af-shop-count-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.af-shop-estimate-product,
+.af-shop-estimate-product a {
+  color: rgba(255, 255, 255, 0.86);
+}
+.af-shop-estimate-product a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.af-shop-estimate-result .ant-btn-primary {
+  background: var(--shop-cta-strong);
+  box-shadow: 0 8px 18px rgba(234, 88, 12, 0.32);
+}
+.af-shop-estimate-result .ant-btn-primary:not(:disabled):hover {
+  background: #c2410c;
+}
+
+/* 3 bước: bỏ khung bao, đường nối chạy dần khi cuộn tới. */
+.af-shop-intro .af-shop-steps {
+  padding: 8px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.af-shop-intro .af-shop-steps ol::before {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.9s cubic-bezier(0.22, 0.8, 0.28, 1) 0.15s;
+}
+.af-shop-intro .af-shop-steps.is-in-view ol::before {
+  transform: scaleX(1);
+}
+
+/* Hỏi đáp: danh sách mở/đóng, không khung thẻ. */
+.af-shop-faq {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+}
+.af-shop-faq h2 {
+  margin: 0 0 8px;
+  color: var(--shop-ink);
+  font-size: var(--af-fs-2xl);
+  font-weight: 800;
+  text-align: center;
+}
+.af-shop-faq .ant-collapse-item {
+  border-bottom: 1px solid var(--af-border);
+}
+.af-shop-faq .ant-collapse-header {
+  padding: 16px 4px !important;
+  color: var(--shop-ink) !important;
+  font-size: var(--af-fs-lg);
+  font-weight: 600;
+}
+.af-shop-faq .ant-collapse-header:hover {
+  color: var(--shop-primary) !important;
+}
+.af-shop-faq .ant-collapse-content-box {
+  padding: 0 4px 16px !important;
+  color: var(--shop-muted);
+}
+.af-shop-faq .ant-collapse-content-box p {
+  margin: 0 0 8px;
+  line-height: 1.6;
+}
+.af-shop-faq-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--shop-primary);
+  font-weight: 600;
+}
+.af-shop-added-toast .ant-btn-link {
+  margin-left: 4px;
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .af-shop-estimate {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px 18px;
+  }
+}
+@media (max-width: 480px) {
+  .af-shop-banner-stats > div {
+    padding: 0 12px;
+  }
+  .af-shop-estimate-people .ant-segmented-group {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-intro .af-shop-banner-art::before,
+  .af-shop-intro .af-shop-product-slide > a,
+  .af-shop-estimate-count strong {
+    animation: none;
+  }
+  .af-shop-intro .af-shop-steps ol::before {
+    transform: none;
+    transition: none;
+  }
+}

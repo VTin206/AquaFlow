@@ -92,8 +92,8 @@ export function DrinksPage() {
                   <ShopProductCard
                     product={product}
                     inCart={inCart}
-                    onAdd={() => {
-                      cartActions.add(product.id)
+                    onAdd={(quantity) => {
+                      cartActions.add(product.id, quantity)
                       openCart()
                     }}
                   />

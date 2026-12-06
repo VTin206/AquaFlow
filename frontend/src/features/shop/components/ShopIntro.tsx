@@ -1,23 +1,14 @@
 import { Button, Carousel, Skeleton } from 'antd'
-import {
-  ArrowRight,
-  BadgeCheck,
-  ClipboardList,
-  Droplets,
-  MapPin,
-  PackageSearch,
-  Phone,
-  Recycle,
-  ShoppingCart,
-  Truck,
-  UserRoundCheck,
-} from 'lucide-react'
+import { ClipboardList, Droplets, PackageSearch, Phone, ShoppingCart, Truck } from 'lucide-react'
 import { Link } from 'react-router'
 import { articleDate } from '@/features/articles/articleApi'
 import { usePublishedArticles } from '@/features/articles/useArticles'
+import { useInView } from '@/shared/hooks/useInView'
 import { productCutoutImage } from '@/features/inventory/productImages'
 import type { ShopProduct } from '../shopService'
 import { ShopBestSellers } from './ShopBestSellers'
+import { ShopFaq } from './ShopFaq'
+import { ShopWaterEstimator } from './ShopWaterEstimator'
 
 type Props = {
   phone?: string
@@ -44,21 +35,19 @@ export function ShopIntro({ phone, products, onShop }: Props) {
   // Khung tin cạnh banner chỉ đủ chỗ cho vài bài mới nhất.
   const newsItems = (news.data ?? []).slice(0, 5)
 
-  const promos = [
-    { icon: <Truck size={20} />, title: 'Giao tận nơi', text: 'Bình 19L, thùng chai giao tới nhà, văn phòng.' },
-    { icon: <UserRoundCheck size={20} />, title: 'Không cần tài khoản', text: 'Chỉ cần tên, số điện thoại và địa chỉ.' },
-    { icon: <Phone size={20} />, title: 'Cửa hàng gọi xác nhận', text: 'Nhân viên liên hệ để chốt giờ giao.' },
-  ]
-  const reasons = [
-    { icon: <BadgeCheck size={24} />, title: 'Rõ lô, rõ hạn', text: 'Hàng nhập theo lô, lô hạn gần được xuất trước.' },
-    { icon: <Droplets size={24} />, title: 'Chính hãng', text: 'Nhập trực tiếp từ nhà cung cấp, có phiếu nhập.' },
-    { icon: <MapPin size={24} />, title: 'Giao theo khu vực', text: 'Đơn được xếp chuyến theo tuyến để giao nhanh.' },
-    { icon: <Recycle size={24} />, title: 'Đổi vỏ tiện lợi', text: 'Giao bình mới, thu vỏ cũ trong cùng lần giao.' },
-  ]
+  // Số liệu dưới banner lấy từ danh mục thật (không dùng con số quảng cáo).
+  const available = products.filter((product) => product.available !== false)
+  const brandCount = new Set(available.map((product) => product.brand).filter(Boolean)).size
+  const stats = [
+    { value: available.length, label: 'sản phẩm đang bán' },
+    { value: brandCount, label: 'thương hiệu' },
+    { value: 'TP.HCM', label: 'giao tận nơi' },
+  ].filter((stat) => stat.value)
+  const [stepsRef, stepsInView] = useInView<HTMLElement>()
   const steps = [
     { icon: <ShoppingCart size={22} />, title: 'Chọn sản phẩm', text: 'Thêm bình, thùng vào giỏ.' },
     { icon: <ClipboardList size={22} />, title: 'Nhập địa chỉ', text: 'Tên, số điện thoại, nơi giao.' },
-    { icon: <Truck size={22} />, title: 'Nhận hàng', text: 'Cửa hàng xác nhận và giao tới.' },
+    { icon: <Truck size={22} />, title: 'Nhận hàng', text: 'Cửa hàng giao tới tận nơi.' },
   ]
 
   return (
@@ -78,17 +67,27 @@ export function ShopIntro({ phone, products, onShop }: Props) {
                   Đặt nước ngay
                 </Button>
                 {tel ? (
-                  <Button size="large" ghost icon={<Phone size={18} />} href={`tel:${tel}`}>
+                  <Button size="large" icon={<Phone size={18} />} href={`tel:${tel}`}>
                     {phone}
                   </Button>
                 ) : (
                   <Link to="/track">
-                    <Button size="large" ghost icon={<PackageSearch size={18} />}>
+                    <Button size="large" icon={<PackageSearch size={18} />}>
                       Tra cứu đơn
                     </Button>
                   </Link>
                 )}
               </div>
+              {available.length > 0 && (
+                <dl className="af-shop-banner-stats">
+                  {stats.map((stat) => (
+                    <div key={stat.label}>
+                      <dt>{stat.value}</dt>
+                      <dd>{stat.label}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </div>
             <div className={`af-shop-banner-art ${showcase.length ? '' : 'is-empty'}`}>
               <span className="af-shop-bubble is-a" aria-hidden />
@@ -154,44 +153,10 @@ export function ShopIntro({ phone, products, onShop }: Props) {
       </div>
       <ShopBestSellers products={products} />
 
-      <section className="af-shop-promos" aria-label="Ưu đãi">
-        {promos.map((promo) => (
-          <div key={promo.title} className="af-shop-promo">
-            <span className="af-shop-promo-icon" aria-hidden>
-              {promo.icon}
-            </span>
-            <div>
-              <strong>{promo.title}</strong>
-              <small>{promo.text}</small>
-            </div>
-          </div>
-        ))}
-      </section>
+      <ShopWaterEstimator products={products} />
 
-      <section className="af-shop-why" aria-labelledby="af-shop-why-title">
+      <section ref={stepsRef} className={`af-shop-steps${stepsInView ? ' is-in-view' : ''}`} aria-labelledby="af-shop-steps-title">
         <header className="af-shop-section-head">
-          <span className="af-shop-kicker">Cam kết của cửa hàng</span>
-          <h2 id="af-shop-why-title">Vì sao chọn chúng tôi</h2>
-        </header>
-        <div className="af-shop-why-grid">
-          {reasons.map((reason, index) => (
-            <div key={reason.title} className="af-shop-why-card">
-              <span className="af-shop-why-index" aria-hidden>
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <span className="af-shop-why-icon" aria-hidden>
-                {reason.icon}
-              </span>
-              <strong>{reason.title}</strong>
-              <span>{reason.text}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="af-shop-steps" aria-labelledby="af-shop-steps-title">
-        <header className="af-shop-section-head">
-          <span className="af-shop-kicker">Nhanh và đơn giản</span>
           <h2 id="af-shop-steps-title">Đặt hàng trong 3 bước</h2>
         </header>
         <ol>
@@ -208,10 +173,9 @@ export function ShopIntro({ phone, products, onShop }: Props) {
             </li>
           ))}
         </ol>
-        <Button type="primary" size="large" shape="round" className="af-shop-steps-cta" onClick={onShop}>
-          Xem sản phẩm <ArrowRight size={16} aria-hidden />
-        </Button>
       </section>
+
+      <ShopFaq />
     </div>
   )
 }
