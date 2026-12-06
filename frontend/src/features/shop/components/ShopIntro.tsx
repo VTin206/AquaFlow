@@ -78,9 +78,12 @@ export function ShopIntro({ phone, products, onShop }: Props) {
               <h1>
                 Nước uống sạch
                 <br />
-                giao tận nhà
+                <span className="af-shop-banner-accent">giao tận nhà</span>
               </h1>
-              <p>Bình 19L, nước suối đóng chai, nước khoáng từ các thương hiệu quen thuộc. Đặt vài bước, cửa hàng giao tới tận cửa.</p>
+              <p>
+                Bình 19L, nước suối đóng chai, nước khoáng từ các thương hiệu quen thuộc. Đặt vài bước, cửa hàng{' '}
+                <strong>giao tới tận cửa</strong>.
+              </p>
               <div className="af-shop-banner-actions">
                 <Button type="primary" size="large" icon={<ShoppingCart size={18} />} onClick={onShop}>
                   Đặt nước ngay

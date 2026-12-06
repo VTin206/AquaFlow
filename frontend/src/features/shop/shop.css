@@ -3462,3 +3462,33 @@
   border-bottom-color: transparent;
   box-shadow: none;
 }
+/* Chữ banner kiểu mẫu: nhãn nhỏ phía trên, tiêu đề to hai dòng (navy + xanh chuyển sắc), mô tả có cụm in đậm. */
+.af-shop-intro .af-shop-banner h1 {
+  color: #0a2540;
+  font-size: clamp(32px, 3.4vw, 48px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -1.2px;
+}
+.af-shop-banner-accent {
+  background: linear-gradient(90deg, #00b4d8, #0077b6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.af-shop-intro .af-shop-banner p {
+  max-width: 480px;
+  color: #475569;
+  font-size: var(--af-fs-lg);
+}
+.af-shop-intro .af-shop-banner p strong {
+  color: #0a2540;
+}
+@media (min-width: 901px) {
+  .af-shop-intro .af-shop-banner {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .af-shop-intro .af-shop-banner h1 {
+    white-space: nowrap;
+  }
+}
