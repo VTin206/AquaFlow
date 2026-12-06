@@ -93,9 +93,12 @@
   font-size: var(--af-fs-md);
   font-weight: 600;
 }
-.af-shop-topbar-link.ant-btn:hover,
-.af-shop-topbar-link.ant-btn:focus-visible {
+/* Rê chuột giữ chữ trắng, chỉ gạch chân (nút link của Ant Design tự đổi sang xanh nhạt, chìm vào nền thanh xanh). */
+.af-shop-topbar .af-shop-topbar-link.ant-btn:not(:disabled):hover,
+.af-shop-topbar .af-shop-topbar-link.ant-btn:not(:disabled):focus-visible,
+.af-shop-topbar .af-shop-topbar-link.ant-btn:not(:disabled):active {
   color: inherit;
+  background: transparent;
   text-decoration: underline;
 }
 /* Tối: nền xanh sáng không đủ tương phản với chữ trắng, đổi sang nền xanh trầm, chữ xanh. */
