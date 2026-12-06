@@ -80,7 +80,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         <QueryError error={products.error} onRetry={products.refetch} />
       ) : !cart.length ? (
         // Giỏ trống: một nút về danh mục sản phẩm, đóng giỏ luôn (đang ở danh mục thì chỉ đóng, không tải lại).
-        <Empty description="Giỏ hàng đang trống.">
+        <Empty className="af-shop-cart-empty" description="Giỏ hàng đang trống.">
           <Button
             type="primary"
             onClick={() => {

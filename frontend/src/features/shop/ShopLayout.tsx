@@ -137,7 +137,11 @@ export function ShopLayout() {
             >
               Tra cứu đơn
             </NavLink>
-            {ownOrders && <NavLink to="/shop/chat" className={({ isActive }) => `af-shop-nav-link${isActive ? ' is-active' : ''}`}>Đặt hàng qua chat</NavLink>}
+            {ownOrders && (
+              <NavLink to="/shop/chat" className={({ isActive }) => `af-shop-nav-link${isActive ? ' is-active' : ''}`}>
+                Đặt hàng qua chat
+              </NavLink>
+            )}
           </nav>
           <div className="af-shop-icons">
             <Button
@@ -152,6 +156,7 @@ export function ShopLayout() {
           </div>
           <Badge count={count} size="small" offset={[-4, 4]}>
             <Button
+              className="af-shop-cart-button"
               type="primary"
               size="large"
               icon={<ShoppingCart size={20} />}

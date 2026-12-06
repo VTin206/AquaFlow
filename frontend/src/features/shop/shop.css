@@ -3280,3 +3280,43 @@
     animation: none;
   }
 }
+/* Nút Giỏ hàng trên thanh menu: cùng kiểu chuyển sắc xanh ngọc với nút Đặt nước ngay. */
+.af-shop-header .af-shop-cart-button.ant-btn-primary {
+  border: 0;
+  background: linear-gradient(90deg, #00b4d8, #0096c7);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 10px 25px -5px rgba(0, 180, 216, 0.45);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+.af-shop-header .af-shop-cart-button.ant-btn-primary:not(:disabled):hover,
+.af-shop-header .af-shop-cart-button.ant-btn-primary:not(:disabled):focus-visible {
+  background: linear-gradient(90deg, #0096c7, #0077b6);
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -6px rgba(0, 150, 199, 0.55);
+}
+.af-shop-header .af-shop-cart-button.ant-btn-primary:not(:disabled):active {
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-header .af-shop-cart-button.ant-btn-primary:not(:disabled):hover {
+    transform: none;
+  }
+}
+/* Giỏ trống: hình, chữ và nút nằm giữa ngăn giỏ theo chiều dọc, không dồn lên mép trên. */
+.ant-drawer-body:has(> .af-shop-cart-empty) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.af-shop-cart-empty {
+  margin: 0 0 8vh;
+}
+.af-shop-cart-empty .ant-empty-description {
+  margin-bottom: 16px;
+  font-size: var(--af-fs-md);
+}
