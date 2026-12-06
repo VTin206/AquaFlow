@@ -1809,13 +1809,17 @@
   padding: 0;
   display: flex;
   flex-direction: column;
+  gap: 12px;
 }
+/* Mỗi sản phẩm là một khung bo góc: ảnh trái, tên + nút xóa trên, số lượng và thành tiền dưới. */
 .af-shop-cart li {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--af-border);
+  padding: 12px;
+  border: 1px solid var(--af-border);
+  border-radius: 14px;
+  background: var(--af-surface, #fff);
 }
 .af-shop-cart-thumb {
   flex: none;
@@ -1875,23 +1879,27 @@
   overflow: hidden;
   line-height: 1.4;
 }
+/* Nút xóa món: thùng rác xám nhạt, rê chuột mới chuyển đỏ. */
 .af-shop-cart-remove {
   flex: none;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
+  width: 28px;
+  height: 28px;
+  margin: -3px -4px 0 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--af-danger);
-  color: var(--af-on-primary);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--af-text-tertiary);
   cursor: pointer;
-  transition: filter 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .af-shop-cart-remove:hover {
-  filter: brightness(1.12);
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--af-danger);
 }
 .af-shop-cart-remove:focus-visible {
   outline: 2px solid var(--af-danger);

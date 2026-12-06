@@ -1,5 +1,5 @@
 import { Button, Drawer, Empty, InputNumber, Popconfirm, Skeleton, Space } from 'antd'
-import { Minus, Plus, ShoppingCart } from 'lucide-react'
+import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { currency } from '@/shared/utils/format'
 import { QueryError } from '@/shared/components/QueryError'
@@ -133,7 +133,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                       title="Bỏ khỏi giỏ"
                       onClick={() => actions.remove(productId)}
                     >
-                      <Minus size={13} strokeWidth={3} aria-hidden />
+                      <Trash2 size={16} aria-hidden />
                     </button>
                   </div>
                   <small>
