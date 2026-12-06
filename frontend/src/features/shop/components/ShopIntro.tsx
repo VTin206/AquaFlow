@@ -17,6 +17,7 @@ import { articleDate } from '@/features/articles/articleApi'
 import { usePublishedArticles } from '@/features/articles/useArticles'
 import { productCutoutImage } from '@/features/inventory/productImages'
 import type { ShopProduct } from '../shopService'
+import { ShopBestSellers } from './ShopBestSellers'
 
 type Props = {
   phone?: string
@@ -151,6 +152,7 @@ export function ShopIntro({ phone, products, onShop }: Props) {
           </ul>
         </aside>
       </div>
+      <ShopBestSellers products={products} />
 
       <section className="af-shop-promos" aria-label="Ưu đãi">
         {promos.map((promo) => (

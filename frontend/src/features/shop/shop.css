@@ -3129,3 +3129,66 @@
     animation: none !important;
   }
 }
+
+/* Trang chủ: hàng sản phẩm bán chạy dưới banner; thẻ hiện lần lượt khi cuộn tới. */
+.af-shop-best-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.af-shop-best-head h2 {
+  margin: 0;
+  color: var(--shop-ink);
+  font-size: var(--af-fs-2xl);
+  font-weight: 800;
+}
+.af-shop-best-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--shop-primary);
+  font-weight: 600;
+}
+.af-shop-best-all svg {
+  transition: transform 0.2s ease;
+}
+.af-shop-best-all:hover svg {
+  transform: translateX(3px);
+}
+.af-shop-best-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.af-shop-best-item {
+  opacity: 0;
+  transform: translateY(18px);
+}
+.af-shop-best.is-in-view .af-shop-best-item {
+  animation: af-shop-best-in 0.5s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+@keyframes af-shop-best-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 900px) {
+  .af-shop-best-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-best-item,
+  .af-shop-best.is-in-view .af-shop-best-item {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}

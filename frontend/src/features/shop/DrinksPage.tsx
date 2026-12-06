@@ -1,25 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { Badge, Button, Card, Col, Empty, Pagination, Row, Skeleton, Tag, Typography, type InputRef } from 'antd'
-import { Droplets, ShoppingCart } from 'lucide-react'
-import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { Badge, Card, Col, Empty, Pagination, Row, Skeleton, type InputRef } from 'antd'
+import { useLocation, useOutletContext, useSearchParams } from 'react-router'
 import { QueryError } from '@/shared/components/QueryError'
-import { currency } from '@/shared/utils/format'
 import { useCart, useCartActions } from './cart'
 import { ShopFilters } from './components/ShopFilters'
+import { ShopProductCard } from './components/ShopProductCard'
 import { ALL, filterProducts, type ShopFilterState } from './shopGroups'
 import { SHOP_PAGE_SIZE, shopPage } from './shopPaging'
-import { useBestSellerIds, useShopContact, useShopProducts, type ShopProduct } from './shopService'
-
-function ShopImage({ product }: { product: ShopProduct }) {
-  const [failed, setFailed] = useState(false)
-  return product.image && !failed ? (
-    <img src={product.image} alt={product.name} className="af-product-image" loading="lazy" onError={() => setFailed(true)} />
-  ) : (
-    <div className="af-product-placeholder">
-      <Droplets size={32} strokeWidth={1.5} aria-hidden />
-    </div>
-  )
-}
+import { useBestSellerIds, useShopContact, useShopProducts } from './shopService'
 
 function filtersFromParams(params: URLSearchParams): ShopFilterState {
   return {
@@ -101,46 +89,14 @@ export function DrinksPage() {
               {paged.items.map((product) => {
                 const inCart = cart.find((line) => line.productId === product.id)?.quantity ?? 0
                 const card = (
-                  <Card
-                    className="af-product-card af-shop-card"
-                    cover={
-                      // Bấm ảnh cũng mở chi tiết; bàn phím và trình đọc màn hình dùng link ở tên nên bỏ khỏi thứ tự Tab.
-                      <Link
-                        to={`/shop/products/${encodeURIComponent(product.id)}`}
-                        className="af-shop-card-cover-link"
-                        tabIndex={-1}
-                        aria-hidden
-                      >
-                        <ShopImage product={product} />
-                      </Link>
-                    }
-                  >
-                    <div className="af-product-brand-line">
-                      <span>{product.brand}</span>
-                      {product.available === false && <Tag>Tạm hết hàng</Tag>}
-                    </div>
-                    <Typography.Title level={5} className="af-product-name" ellipsis={{ rows: 2, tooltip: product.name }}>
-                      <Link to={`/shop/products/${encodeURIComponent(product.id)}`}>{product.name}</Link>
-                    </Typography.Title>
-                    <div className="af-shop-card-footer">
-                      <span>
-                        <strong className="af-money af-shop-price">{currency(product.price)}</strong>
-                        <small> / {product.unit.toLowerCase()}</small>
-                      </span>
-                      <Button
-                        className="af-shop-add-button"
-                        type="primary"
-                        icon={<ShoppingCart size={15} />}
-                        disabled={product.available === false}
-                        onClick={() => {
-                          cartActions.add(product.id)
-                          openCart()
-                        }}
-                      >
-                        {inCart ? `Thêm (${inCart})` : 'Thêm'}
-                      </Button>
-                    </div>
-                  </Card>
+                  <ShopProductCard
+                    product={product}
+                    inCart={inCart}
+                    onAdd={() => {
+                      cartActions.add(product.id)
+                      openCart()
+                    }}
+                  />
                 )
                 return (
                   <Col key={product.id} xs={12} md={8} xl={6}>
