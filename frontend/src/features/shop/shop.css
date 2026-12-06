@@ -3629,3 +3629,43 @@
 .af-shop-cart-title svg {
   color: var(--shop-primary);
 }
+/* Đầu ngăn giỏ cao bằng thanh menu ngoài, tiêu đề to hơn, dấu đóng gọn trong ô bo tròn. */
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-header {
+  min-height: 82px;
+  padding: 0 24px;
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-title {
+  font-size: 20px;
+}
+.af-shop-cart-title {
+  gap: 12px;
+}
+.af-shop-cart-title svg {
+  width: 24px;
+  height: 24px;
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border-radius: 10px;
+  color: var(--af-text-secondary);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-close:hover {
+  background: rgba(10, 37, 64, 0.06);
+  color: var(--af-text-strong);
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-header-title {
+  align-items: center;
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  line-height: 1;
+}
