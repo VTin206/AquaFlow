@@ -15,7 +15,6 @@ import {
 import { Link } from 'react-router'
 import { articleDate } from '@/features/articles/articleApi'
 import { usePublishedArticles } from '@/features/articles/useArticles'
-import { ArticleIcon } from '@/features/articles/articleIcons'
 import { productCutoutImage } from '@/features/inventory/productImages'
 import type { ShopProduct } from '../shopService'
 
@@ -102,6 +101,7 @@ export function ShopIntro({ phone, products, onShop }: Props) {
                   speed={650}
                   effect="fade"
                   arrows
+                  draggable
                   pauseOnHover={false}
                   pauseOnFocus={false}
                   pauseOnDotsHover={false}
@@ -137,17 +137,14 @@ export function ShopIntro({ phone, products, onShop }: Props) {
           ) : newsItems.length === 0 ? (
             <p className="af-shop-news-empty">Chưa có tin mới.</p>
           ) : null}
-          <ul>
-            {newsItems.map((article) => (
-              <li key={article.slug}>
+          {/* Tin mới nhất nổi bật kèm tóm tắt; các tin sau chỉ tiêu đề và ngày. */}
+          <ul className="af-shop-news-list">
+            {newsItems.map((article, index) => (
+              <li key={article.slug} className={index === 0 ? 'is-featured' : undefined}>
                 <Link to={`/shop/news/${article.slug}`}>
-                  <span className="af-shop-news-thumb" aria-hidden>
-                    <ArticleIcon name={article.icon} size={24} />
-                  </span>
-                  <span className="af-shop-news-text">
-                    <strong>{article.title}</strong>
-                    {article.publishedOn && <small>{articleDate(article.publishedOn)}</small>}
-                  </span>
+                  <strong>{article.title}</strong>
+                  {index === 0 && article.summary && <span className="af-shop-news-summary">{article.summary}</span>}
+                  {article.publishedOn && <small>{articleDate(article.publishedOn)}</small>}
                 </Link>
               </li>
             ))}

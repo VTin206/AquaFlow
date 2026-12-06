@@ -2059,29 +2059,83 @@
 .af-shop-news li + li {
   border-top: 0;
 }
-.af-shop-news a {
+/* Tin: không icon; tin mới nhất to hơn kèm tóm tắt, các tin sau chỉ tiêu đề và ngày. */
+.af-shop-news-list a {
+  display: grid;
+  gap: 4px;
   padding: 12px 0;
   border-bottom: 1px solid var(--af-border);
+  color: var(--af-text-strong);
+  transition: transform 0.2s ease;
 }
-.af-shop-news li:last-child a {
+.af-shop-news-list li:last-child a {
   border-bottom: 0;
 }
-.af-shop-news-thumb {
-  width: 46px;
-  height: 40px;
-  border-radius: 50%;
+.af-shop-news-list strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--af-fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+  transition: color 0.2s ease;
+}
+.af-shop-news-list small {
+  color: var(--af-text-tertiary);
+  font-size: var(--af-fs-sm);
+}
+.af-shop-news-list .is-featured a {
+  gap: 6px;
+  padding-top: 4px;
+  padding-bottom: 16px;
+}
+.af-shop-news-list .is-featured strong {
+  font-size: var(--af-fs-lg);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.af-shop-news-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--af-text-secondary);
+  font-size: var(--af-fs-md);
+  line-height: 1.5;
+}
+.af-shop-news-list a:hover,
+.af-shop-news-list a:focus-visible {
+  transform: translateX(3px);
+}
+.af-shop-news-list a:hover strong,
+.af-shop-news-list a:focus-visible strong {
+  color: var(--shop-primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-news-list a {
+    transition: none;
+  }
+  .af-shop-news-list a:hover,
+  .af-shop-news-list a:focus-visible {
+    transform: none;
+  }
+}
+/* Ảnh bình chiếm trọn nửa phải banner. */
+.af-shop-intro .af-shop-banner-art {
+  height: 340px;
 }
 .af-shop-product-carousel,
 .af-shop-product-carousel .slick-list,
 .af-shop-product-carousel .slick-track,
 .af-shop-product-carousel .slick-slide,
 .af-shop-product-carousel .slick-slide > div {
-  height: 260px;
+  height: 340px;
 }
 .af-shop-product-carousel {
   position: relative;
   z-index: 1;
-  min-height: 260px;
+  min-height: 340px;
 }
 .af-shop-product-carousel .slick-list {
   overflow: visible;
@@ -2094,7 +2148,7 @@
   place-items: center;
   overflow: visible;
   width: 100%;
-  height: 260px;
+  height: 340px;
   /* Chừa chỗ cho thanh chấm chuyển slide ở dưới để bình (kể cả lúc phóng to) không đè lên. */
   box-sizing: border-box;
   padding-bottom: 28px;
@@ -2119,17 +2173,15 @@
 }
 .af-shop-product-item {
   display: block;
-  width: min(78%, 268px);
-  height: 90%;
+  width: min(92%, 340px);
+  height: 96%;
   padding: 12px;
   border-radius: 12px;
   object-fit: contain;
   background: var(--af-image-bg);
   filter: drop-shadow(0 18px 24px rgba(3, 40, 64, 0.32));
-  opacity: 1;
-  transform: translateX(16px) scale(0.78);
   will-change: transform, opacity;
-  transform-origin: center;
+  transform-origin: center bottom;
 }
 /* Bình đã tách nền: bỏ khung trắng, bóng đổ ôm theo dáng bình. */
 .af-shop-product-item.is-cutout {
@@ -2137,42 +2189,93 @@
   border-radius: 0;
   background: none;
 }
+/* Bình mới: mờ dần hiện ra và trượt nhẹ lên, sau đó đứng yên tới lượt chuyển (không co giãn liên tục). */
 .af-shop-product-carousel .slick-active .af-shop-product-item {
-  animation: af-shop-product-focus 3.8s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+  animation: af-shop-product-in 0.7s cubic-bezier(0.22, 0.8, 0.28, 1) both;
 }
-@keyframes af-shop-product-focus {
-  0% {
-    opacity: 1;
-    transform: translateX(16px) scale(0.78);
+@keyframes af-shop-product-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
   }
-  16% {
+  to {
     opacity: 1;
-    transform: translateX(0) scale(1.04);
-  }
-  58% {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0) scale(0.9);
+    transform: none;
   }
 }
+/* Chữ và nút trong banner hiện lần lượt khi mới vào trang. */
+.af-shop-banner-copy > * {
+  animation: af-shop-copy-in 0.55s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+.af-shop-banner-copy > :nth-child(2) {
+  animation-delay: 0.1s;
+}
+.af-shop-banner-copy > :nth-child(3) {
+  animation-delay: 0.2s;
+}
+@keyframes af-shop-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-product-carousel .slick-active .af-shop-product-item,
+  .af-shop-banner-copy > * {
+    animation: none;
+  }
+}
+/* Nút chuyển ảnh: tròn nhỏ ở hai mép khung ảnh; máy tính mờ đi khi không rê chuột, điện thoại luôn hiện. */
 .af-shop-product-carousel .slick-arrow {
   z-index: 4;
-  width: 28px;
-  height: 28px;
-  color: rgba(255, 255, 255, 0.82);
+  display: grid !important;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: -32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  opacity: 0.45;
+  transition:
+    opacity 0.2s ease,
+    background-color 0.2s ease;
+}
+.af-shop-product-carousel .slick-arrow::after {
+  inset-inline-start: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: 0;
+}
+.af-shop-product-carousel .slick-prev::after {
+  transform: translate(-30%, -50%) rotate(-45deg);
+}
+.af-shop-product-carousel .slick-next::after {
+  transform: translate(-70%, -50%) rotate(135deg);
+}
+.af-shop-banner-art:hover .slick-arrow {
+  opacity: 1;
 }
 .af-shop-product-carousel .slick-arrow:hover,
 .af-shop-product-carousel .slick-arrow:focus-visible {
-  color: #fff;
+  background: rgba(255, 255, 255, 0.32);
+  opacity: 1;
+}
+@media (hover: none) {
+  .af-shop-product-carousel .slick-arrow {
+    opacity: 1;
+  }
 }
 .af-shop-product-carousel .slick-prev {
-  left: 0;
+  left: 4px;
 }
 .af-shop-product-carousel .slick-next {
-  right: 0;
+  right: 4px;
 }
 .af-shop-product-carousel .slick-dots {
   bottom: -8px;
