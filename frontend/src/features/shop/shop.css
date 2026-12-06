@@ -3444,7 +3444,7 @@
 /* Trang chủ, đầu trang: thanh menu cùng màu mép trên banner, không viền, không bóng, nên menu và banner liền một khối.
    Cuộn xuống thì trở lại kính mờ; các trang khác không đổi. */
 .af-shop-header.is-home.is-at-top {
-  background: transparent;
+  background: #f2f9fd;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border-bottom-color: transparent;
@@ -3668,4 +3668,49 @@
   align-items: center;
   margin: 0;
   line-height: 1;
+}
+
+/* Trang đơn của khách: dòng sản phẩm là hàng chữ có đường kẻ (không khung bo góc của giỏ); bảng tiền cùng kiểu trang đặt hàng. */
+.af-shop-track-lines {
+  gap: 0;
+  margin-top: 4px;
+}
+.af-shop-track-lines li {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--af-border);
+  border-radius: 0;
+  background: none;
+}
+.af-shop-track-lines li:last-child {
+  border-bottom: 1px solid var(--af-border);
+}
+.af-shop-track-card .af-checkout-totals {
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--af-border);
+  border-radius: 14px;
+  background: var(--shop-surface-muted, #f8fafc);
+}
+.af-shop-track-card .af-checkout-totals > div {
+  align-items: baseline;
+}
+.af-shop-track-card .af-checkout-totals .is-total {
+  align-items: center;
+  margin: 2px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--af-border);
+  border-radius: 0;
+  background: none;
+}
+.af-shop-track-card .af-checkout-totals .is-total dt {
+  color: var(--shop-ink, var(--af-text-strong));
+  font-weight: 700;
+}
+
+/* Trang đơn của khách: khung báo "Đã gửi đơn" nhạt, viền mảnh, không xanh đậm. */
+.af-shop-track .ant-alert-success {
+  background: #f3faf6;
+  border-color: #d3ece0;
 }
