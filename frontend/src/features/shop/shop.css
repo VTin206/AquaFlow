@@ -3444,7 +3444,7 @@
 /* Trang chủ, đầu trang: thanh menu cùng màu mép trên banner, không viền, không bóng, nên menu và banner liền một khối.
    Cuộn xuống thì trở lại kính mờ; các trang khác không đổi. */
 .af-shop-header.is-home.is-at-top {
-  background: #f2f9fd;
+  background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border-bottom-color: transparent;
