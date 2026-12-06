@@ -3443,9 +3443,9 @@
 /* Thanh menu kiểu kính mờ: nền trắng trong ~70% và làm mờ phía sau, nội dung cuộn bên dưới hiện lờ mờ qua. */
 .af-shop-header,
 .af-shop-header.is-at-top {
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
   border-bottom: 1px solid rgba(224, 245, 254, 0.9);
 }
 .af-shop-header {
