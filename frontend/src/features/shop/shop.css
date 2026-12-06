@@ -3143,14 +3143,33 @@
 .af-shop-intro .af-shop-banner p {
   color: var(--shop-muted);
 }
+/* Nút chính: chuyển sắc xanh ngọc, quầng sáng xanh; rê chuột thì đậm hơn và nhấc nhẹ. */
 .af-shop-intro .af-shop-banner-actions .ant-btn-primary {
-  background: var(--shop-primary);
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #00b4d8, #0096c7);
   color: #fff;
-  box-shadow: 0 10px 22px rgba(8, 127, 173, 0.28);
+  font-weight: 700;
+  box-shadow: 0 10px 25px -5px rgba(0, 180, 216, 0.45);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
 }
-.af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):hover {
-  background: var(--shop-primary-strong);
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):hover,
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):focus-visible {
+  background: linear-gradient(90deg, #0096c7, #0077b6);
   color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -6px rgba(0, 150, 199, 0.55);
+}
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):active {
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):hover {
+    transform: none;
+  }
 }
 .af-shop-intro .af-shop-banner-actions .ant-btn-default {
   border-color: var(--shop-line);
