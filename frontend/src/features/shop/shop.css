@@ -3721,13 +3721,13 @@
   overflow-y: visible;
 }
 
-/* Nút Đặt nước ngay ở banner: cứ 5 giây biểu tượng giỏ lắc nhẹ một nhịp ngắn; rê chuột vào thì dừng. */
+/* Nút Đặt nước ngay ở banner: cứ 5 giây biểu tượng giỏ lắc nhẹ một nhịp ngắn; rê chuột vào cũng lắc một nhịp. */
 .af-shop-banner-actions .ant-btn-primary .ant-btn-icon {
   transform-origin: 50% 80%;
   animation: af-cta-cart-shake 5s ease-in-out 2s infinite;
 }
 .af-shop-banner-actions .ant-btn-primary:hover .ant-btn-icon {
-  animation: none;
+  animation: af-cart-wiggle 0.5s ease-in-out;
 }
 @keyframes af-cta-cart-shake {
   0%,
