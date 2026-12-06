@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Badge, Button, Dropdown } from 'antd'
-import { ArrowLeft, ChevronDown, Clock3, MapPin, Phone, Search, ShoppingCart } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Clock3, MapPin, Phone, Search, ShoppingBag } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { isCustomer } from '@/features/auth/accountAccess'
@@ -159,12 +159,11 @@ export function ShopLayout() {
               className="af-shop-cart-button"
               type="primary"
               size="large"
-              icon={<ShoppingCart size={20} />}
+              icon={<ShoppingBag size={20} />}
               onClick={() => setCartOpen(true)}
               aria-label={`Giỏ hàng, ${count} sản phẩm`}
-            >
-              <span className="af-shop-cart-label">Giỏ hàng</span>
-            </Button>
+              title="Giỏ hàng"
+            />
           </Badge>
         </div>
       </header>
