@@ -90,6 +90,7 @@ export function ProductDetailPage() {
                 </Button>
                 {/* Mua ngay: thêm vào giỏ rồi sang thẳng trang thanh toán. */}
                 <Button
+                  className="af-shop-buy-now"
                   type="primary"
                   size="large"
                   icon={<Zap size={17} />}
