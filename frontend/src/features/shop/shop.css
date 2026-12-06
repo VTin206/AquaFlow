@@ -3280,25 +3280,22 @@
     animation: none;
   }
 }
-/* Nút Giỏ hàng trên thanh menu: kiểu nhẹ (nền xanh nhạt, chữ xanh đậm) để không trùng nút chính Đặt nước ngay. */
+/* Nút Giỏ hàng trên thanh menu: xanh ngọc đặc (khác nút chính Đặt nước ngay chuyển sắc, có quầng sáng). */
 .af-shop-header .af-shop-cart-button.ant-btn-primary {
-  border: 1px solid #bae8fd;
-  background: #f0faff;
-  color: #0a2540;
+  border: 0;
+  background: #00b4d8;
+  color: #fff;
   font-weight: 700;
   box-shadow: none;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 .af-shop-header .af-shop-cart-button.ant-btn-primary:not(:disabled):hover,
 .af-shop-header .af-shop-cart-button.ant-btn-primary:not(:disabled):focus-visible {
-  border-color: #7dd3f0;
-  background: #e0f5fe;
-  color: #0a2540;
+  background: #0096c7;
+  color: #fff;
 }
 .af-shop-header .ant-badge:has(> .af-shop-cart-button) .ant-badge-count {
-  background: #00b4d8;
+  background: var(--shop-cta-strong);
   box-shadow: 0 0 0 2px #fff;
 }
 /* Giỏ trống: hình, chữ và nút nằm giữa ngăn giỏ theo chiều dọc, không dồn lên mép trên. */
