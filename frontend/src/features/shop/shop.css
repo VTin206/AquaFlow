@@ -3714,3 +3714,9 @@
   background: #f3faf6;
   border-color: #d3ece0;
 }
+
+/* Dải trượt của banner dài hơn khung nhiều lần: cắt phần tràn ngang để không đè lên cột tin (chiều dọc vẫn để quầng sáng của nút). */
+.af-shop-intro .af-shop-banner-slider .slick-list {
+  overflow-x: clip;
+  overflow-y: visible;
+}
