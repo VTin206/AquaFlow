@@ -3433,6 +3433,8 @@
   border: 0;
   border-radius: 0;
   background: none;
+  /* Không cắt phần tràn: quầng sáng của nút Đặt nước ngay tỏa tự nhiên, không bị cắt thành khung. */
+  overflow: visible;
 }
 .af-shop-intro .af-shop-banner {
   padding-left: 0;
