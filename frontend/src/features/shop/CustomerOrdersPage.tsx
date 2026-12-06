@@ -18,7 +18,7 @@ import { accountKey, customerAccountApi } from './customerAccountApi'
 import { TransferQr } from '@/shared/payment/TransferQr'
 import { dueTone } from '@/shared/utils/money'
 import { QueryError } from '@/shared/components/QueryError'
-import { currency } from '@/shared/utils/format'
+import { currency, formatPhone } from '@/shared/utils/format'
 import { useCartActions } from './cart'
 import { customerOrderApi } from './customerOrderApi'
 import { shopKeys, useShopContact, useTransferAccount } from './shopService'
@@ -285,7 +285,7 @@ export function CustomerOrderPage() {
               <OrderProgress order={order} showStatus={false} />
               <dl className="af-shop-track-info">
                 <dt>Người nhận</dt>
-                <dd>{[order.recipientName, order.recipientPhone].filter(Boolean).join(' · ') || '—'}</dd>
+                <dd>{[order.recipientName, formatPhone(order.recipientPhone)].filter(Boolean).join(' · ') || '—'}</dd>
                 <dt>Địa chỉ</dt>
                 <dd>{fullAddress(order)}</dd>
                 <dt>Ngày đặt</dt>

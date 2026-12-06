@@ -17,6 +17,7 @@ import { articleDate } from '@/features/articles/articleApi'
 import { usePublishedArticles } from '@/features/articles/useArticles'
 import { productCutoutImage } from '@/features/inventory/productImages'
 import type { ShopProduct } from '../shopService'
+import { formatPhone } from '@/shared/utils/format'
 
 type Props = {
   phone?: string
@@ -86,7 +87,7 @@ export function ShopIntro({ phone, products, onShop }: Props) {
                 </Button>
                 {tel ? (
                   <Button size="large" icon={<Phone size={18} />} href={`tel:${tel}`}>
-                    {phone}
+                    {formatPhone(phone)}
                   </Button>
                 ) : (
                   <Link to="/track">

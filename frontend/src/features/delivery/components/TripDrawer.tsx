@@ -6,7 +6,7 @@ import { Money } from '@/shared/components/Money'
 import { QueryError } from '@/shared/components/QueryError'
 import { usePrinter } from '@/shared/print/usePrinter'
 import { modalScrollBody, modalWidth } from '@/shared/utils/modal'
-import { currency } from '@/shared/utils/format'
+import { currency, formatPhone } from '@/shared/utils/format'
 import { dueTone } from '@/shared/utils/money'
 import { useStaff } from '@/features/auth/useStaff'
 import { LateTag } from '@/features/orders/components/LateTag'
@@ -234,7 +234,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
                   )}
                   {stop.recipientPhone && (
                     <div className="af-delivery-line">
-                      <Phone size={14} /> <a href={`tel:${stop.recipientPhone}`}>{stop.recipientPhone}</a>
+                      <Phone size={14} /> <a href={`tel:${stop.recipientPhone}`}>{formatPhone(stop.recipientPhone)}</a>
                     </div>
                   )}
                   {stop.items.length > 0 && (

@@ -13,6 +13,7 @@ import { localDay, dayFromToday } from '@/features/reports/reportService'
 import { useLiveTrips } from '../useLiveTrips'
 import { groupDeliveries, readCollapsed, writeCollapsed } from '../deliveryBoard'
 import { formatDeliveryWindow, withWindowEnd } from '@/shared/utils/deliveryWindow'
+import { formatPhone } from '@/shared/utils/format'
 
 const timeOfDay = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 /** Hôm nay chỉ hiện giờ; ngày khác hiện thêm ngày/tháng. */
@@ -43,7 +44,7 @@ function DeliveryRow({ order, failureReason, orphan, onDetails }: RowProps) {
         </span>
         {order.phone && (
           <small>
-            <a href={`tel:${order.phone.replace(/\s/g, '')}`}>{order.phone}</a>
+            <a href={`tel:${order.phone.replace(/\s/g, '')}`}>{formatPhone(order.phone)}</a>
           </small>
         )}
       </div>

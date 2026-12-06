@@ -4,7 +4,7 @@ import { modalScrollBody, modalWidth } from '@/shared/utils/modal'
 import { Ellipsis, Pencil, Phone, ShoppingBag } from 'lucide-react'
 import { MapLink } from '@/shared/address/MapLink'
 import { Money } from '@/shared/components/Money'
-import { currency } from '@/shared/utils/format'
+import { currency, formatPhone } from '@/shared/utils/format'
 import { OrderDetails } from '@/features/orders/components/OrderDetails'
 import { OrderStatusTag } from '@/features/orders/components/OrderStatusTag'
 import { useCustomerOrders } from '@/features/orders/orderData'
@@ -87,7 +87,7 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
               <MapLink address={[address.line, address.area].filter(Boolean).join(', ')} />{' '}
               {address.recipientName && (
                 <small>
-                  ({address.recipientName} · {address.recipientPhone})
+                  ({address.recipientName} · {formatPhone(address.recipientPhone)})
                 </small>
               )}{' '}
               {address.isDefault && <Tag color="blue">Mặc định</Tag>}
@@ -174,7 +174,7 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
                       label: 'Điện thoại',
                       children: customer.phone ? (
                         <a href={`tel:${customer.phone.replace(/\s/g, '')}`} className="af-text-link">
-                          <Phone size={14} /> {customer.phone}
+                          <Phone size={14} /> {formatPhone(customer.phone)}
                         </a>
                       ) : (
                         '—'

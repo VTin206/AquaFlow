@@ -3,6 +3,7 @@ import { Button, Modal } from 'antd'
 import { MapPin, Phone } from 'lucide-react'
 import { DELIVERY_AREA, DELIVERY_AREA_EXCLUDES } from '@/shared/address/hcmWards'
 import { deliveryAreaVisit } from '../deliveryAreaVisit'
+import { formatPhone } from '@/shared/utils/format'
 
 /**
  * Mỗi lần mới vào web là hỏi khu vực (như chọn miền khi vào trang LaVie), để khách biết ngay cửa hàng chỉ giao trong
@@ -58,7 +59,7 @@ export function DeliveryAreaNotice({ phone }: { phone?: string }) {
         <p className="af-shop-area-notice">
           <Phone size={18} aria-hidden />
           <span>
-            Cần hỏi thêm, gọi <a href={`tel:${tel}`}>{phone}</a>.
+            Cần hỏi thêm, gọi <a href={`tel:${tel}`}>{formatPhone(phone)}</a>.
           </span>
         </p>
       )}

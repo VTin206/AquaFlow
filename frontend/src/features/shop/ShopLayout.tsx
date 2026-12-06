@@ -17,6 +17,7 @@ import { shopKeys, useShopContact, useShopProducts } from './shopService'
 import { useHomeLink, type FreshState } from '@/app/useHomeLink'
 import { DELIVERY_AREA, DELIVERY_AREA_EXCLUDES } from '@/shared/address/hcmWards'
 import './shop.css'
+import { formatPhone } from '@/shared/utils/format'
 
 /**
  * Khung trang công khai cho khách, cũng là trang chủ khi chưa đăng nhập.
@@ -52,7 +53,7 @@ export function ShopLayout() {
           {tel && (
             <a href={`tel:${tel}`}>
               <Phone size={14} aria-hidden /> <span className="af-shop-topbar-label">Hotline đặt nước:</span>{' '}
-              <strong>{settings?.phone}</strong>
+              <strong>{formatPhone(settings?.phone)}</strong>
             </a>
           )}
           {hours && (

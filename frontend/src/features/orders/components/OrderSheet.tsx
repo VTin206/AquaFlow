@@ -3,7 +3,7 @@ import { Ban, CircleArrowRight, CircleCheck, Clock3, TriangleAlert, type LucideI
 import { Link } from 'react-router'
 import { MapLink } from '@/shared/address/MapLink'
 import { useStaff } from '@/features/auth/useStaff'
-import { currency } from '@/shared/utils/format'
+import { currency, formatPhone } from '@/shared/utils/format'
 import type { OrderFocus } from '../orderFocus'
 import type { Order, OrderLine } from '../types'
 import { formatDeliveryWindow } from '@/shared/utils/deliveryWindow'
@@ -49,7 +49,7 @@ export function OrderParty({ order }: { order: Order }) {
           order.customer
         )}
       </strong>
-      {order.phone && <a href={`tel:${tel}`}>{order.phone}</a>}
+      {order.phone && <a href={`tel:${tel}`}>{formatPhone(order.phone)}</a>}
       {delivery && place && (
         <p>
           {place}
