@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { currency } from '@/shared/utils/format'
 import type { DeliveryFees } from '@/features/settings/types'
 import type { DeliveryQuote } from '../deliveryQuoteApi'
@@ -16,24 +17,32 @@ type Props = {
 const BASE_FEE_FALLBACK = 'Miễn phí khi đơn đủ số sản phẩm cửa hàng quy định'
 const STAIRS_FEE_FALLBACK = 'Tính cho mỗi bình/thùng theo số tầng đi thang bộ. Chai, lon lẻ không tính.'
 
-/** Hai khoản của phí giao, hiện nhỏ ngay dưới dòng "Phí giao" trong bảng tiền của đơn. */
+/**
+ * Hai khoản của phí giao, thu gọn dưới dòng "Phí giao" trong bảng tiền của đơn: mở ra thấy số tiền từng khoản
+ * (thẳng hàng bên phải) và cách tính ngay dưới tên khoản. Lỗi báo phí luôn hiện, không nằm trong phần thu gọn.
+ */
 export function DeliveryFeeSummary({ quote, fees, error }: Props) {
   return (
-    <div className="af-checkout-fee" aria-label="Cách tính phí giao">
-      <div className="af-checkout-fee-row">
-        <div>
-          <span>Phí cơ bản</span>
-          <small>{fees ? baseFeeText(fees) : BASE_FEE_FALLBACK}</small>
+    <div className="af-checkout-fee-wrap">
+      <details className="af-checkout-fee" aria-label="Cách tính phí giao">
+        <summary>
+          Chi tiết phí giao <ChevronDown size={14} aria-hidden />
+        </summary>
+        <div className="af-checkout-fee-row">
+          <div>
+            <span>Phí cơ bản</span>
+            <small>{fees ? baseFeeText(fees) : BASE_FEE_FALLBACK}</small>
+          </div>
+          {quote && <span className="af-checkout-fee-amount">{currency(quote.baseFee)}</span>}
         </div>
-        {quote && <span>{currency(quote.baseFee)}</span>}
-      </div>
-      <div className="af-checkout-fee-row">
-        <div>
-          <span>Phí thang bộ</span>
-          <small>{fees ? stairsFeeText(fees.stairsPerJug) : STAIRS_FEE_FALLBACK}</small>
+        <div className="af-checkout-fee-row">
+          <div>
+            <span>Phí thang bộ</span>
+            <small>{fees ? stairsFeeText(fees.stairsPerJug) : STAIRS_FEE_FALLBACK}</small>
+          </div>
+          {quote && <span className="af-checkout-fee-amount">{currency(quote.stairsFee)}</span>}
         </div>
-        {quote && <span>{currency(quote.stairsFee)}</span>}
-      </div>
+      </details>
       {error}
     </div>
   )

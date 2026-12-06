@@ -1187,29 +1187,6 @@
 .af-checkout-pair .ant-input-number {
   width: 100%;
 }
-/* Hai khoản của phí giao: chữ nhỏ, thụt vào dưới dòng "Phí giao" trong bảng tiền. */
-.af-checkout-totals > .af-checkout-fee {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: -2px 0 2px 12px;
-  color: var(--af-text-tertiary);
-  font-size: var(--af-fs-sm);
-}
-.af-checkout-fee-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.af-checkout-fee-row > div > span::after {
-  content: ' · ';
-}
-.af-checkout-fee-row > span {
-  flex: none;
-}
-.af-checkout-fee-row small {
-  font-size: inherit;
-}
 /* Vỏ bình nằm ngay dưới sản phẩm trong khối đơn hàng. */
 .af-checkout-shells.ant-form-item {
   margin: 8px 0 4px;
@@ -1250,7 +1227,7 @@
     border-radius: 10px;
     background: var(--af-chrome);
   }
-  .af-checkout-fold summary {
+  .af-checkout-fold > summary {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1260,17 +1237,17 @@
     color: var(--af-text-strong);
     font-weight: 600;
   }
-  .af-checkout-fold summary::-webkit-details-marker {
+  .af-checkout-fold > summary::-webkit-details-marker {
     display: none;
   }
-  .af-checkout-fold summary svg {
+  .af-checkout-fold > summary svg {
     flex: none;
     transition: transform 0.15s;
   }
-  .af-checkout-fold[open] summary svg {
+  .af-checkout-fold[open] > summary svg {
     transform: rotate(180deg);
   }
-  .af-checkout-fold summary span:first-of-type {
+  .af-checkout-fold > summary span:first-of-type {
     flex: 1;
   }
   .af-checkout-fold[open] .af-checkout-lines {
@@ -3530,4 +3507,102 @@
   .af-shop-banner-badge > span {
     animation: none;
   }
+}
+
+/* Trang đặt hàng: bảng tiền là một khung nhẹ (nhãn trái, số phải), đường kẻ rồi dòng Tổng cộng; chi tiết phí giao thu gọn. */
+.af-checkout-page .af-checkout-totals {
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--af-border);
+  border-radius: 14px;
+  background: var(--shop-surface-muted, #f8fafc);
+}
+.af-checkout-page .af-checkout-totals > div {
+  align-items: baseline;
+}
+.af-checkout-page .af-checkout-totals .is-total {
+  align-items: center;
+  margin: 2px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--af-border);
+  border-radius: 0;
+  background: none;
+}
+.af-checkout-page .af-checkout-totals .is-total dt {
+  color: var(--shop-ink, var(--af-text-strong));
+  font-weight: 700;
+}
+.af-checkout-free {
+  color: var(--af-success);
+  font-weight: 700;
+}
+.af-checkout-fee-wrap {
+  margin: -4px 0 0;
+}
+.af-checkout-fee > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--shop-primary);
+  font-size: var(--af-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.af-checkout-fee > summary::-webkit-details-marker {
+  display: none;
+}
+.af-checkout-fee > summary svg {
+  transition: transform 0.2s ease;
+}
+.af-checkout-fee[open] > summary svg {
+  transform: rotate(180deg);
+}
+.af-checkout-fee-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--af-border);
+}
+.af-checkout-fee-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.af-checkout-fee-row > div > span {
+  color: var(--af-text-strong);
+  font-size: var(--af-fs-md);
+  font-weight: 600;
+}
+.af-checkout-fee-row small {
+  color: var(--af-text-tertiary);
+  font-size: var(--af-fs-sm);
+  line-height: 1.45;
+}
+.af-checkout-fee-amount {
+  flex: none;
+  color: var(--af-text-strong);
+  font-size: var(--af-fs-md);
+  font-weight: 600;
+}
+/* Nút Đặt đơn cùng kiểu chuyển sắc xanh ngọc với nút chính ở trang chủ. */
+.af-checkout-aside .ant-btn-primary:not(:disabled),
+.af-checkout-bar .ant-btn-primary:not(:disabled) {
+  border: 0;
+  background: linear-gradient(90deg, #00b4d8, #0096c7);
+  font-weight: 700;
+  box-shadow: 0 10px 25px -8px rgba(0, 180, 216, 0.55);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.af-checkout-aside .ant-btn-primary:not(:disabled):hover,
+.af-checkout-bar .ant-btn-primary:not(:disabled):hover {
+  background: linear-gradient(90deg, #0096c7, #0077b6);
+  box-shadow: 0 12px 26px -8px rgba(0, 150, 199, 0.6);
 }
