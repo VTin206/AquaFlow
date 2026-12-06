@@ -93,9 +93,12 @@
   font-size: var(--af-fs-md);
   font-weight: 600;
 }
-.af-shop-topbar-link.ant-btn:hover,
-.af-shop-topbar-link.ant-btn:focus-visible {
+/* Rê chuột giữ chữ trắng, chỉ gạch chân (nút link của Ant Design tự đổi sang xanh nhạt, chìm vào nền thanh xanh). */
+.af-shop-topbar .af-shop-topbar-link.ant-btn:not(:disabled):hover,
+.af-shop-topbar .af-shop-topbar-link.ant-btn:not(:disabled):focus-visible,
+.af-shop-topbar .af-shop-topbar-link.ant-btn:not(:disabled):active {
   color: inherit;
+  background: transparent;
   text-decoration: underline;
 }
 /* Tối: nền xanh sáng không đủ tương phản với chữ trắng, đổi sang nền xanh trầm, chữ xanh. */
@@ -153,7 +156,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: 20px;
+  margin-left: 4px;
 }
 .af-shop-nav-link {
   display: inline-flex;
@@ -284,6 +287,12 @@
   max-height: 48px;
   object-fit: contain;
   width: 172px;
+}
+/* Khung ảnh ôm sát hình (cao 48px); ảnh còn ~8% trong suốt bên trái nên kéo sang để thẳng mép khung nội dung bên dưới. */
+.af-shop-header .af-shop-brand .af-brand-logo {
+  width: auto;
+  height: 48px;
+  margin-left: -10px;
 }
 .af-shop-brand .af-brand-mark {
   flex: none;
@@ -916,7 +925,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 32px;
-  align-items: start;
+  /* Cột thông tin nằm giữa theo chiều dọc so với ảnh. */
+  align-items: center;
 }
 .af-shop-detail-media {
   display: flex;
@@ -1177,29 +1187,6 @@
 .af-checkout-pair .ant-input-number {
   width: 100%;
 }
-/* Hai khoản của phí giao: chữ nhỏ, thụt vào dưới dòng "Phí giao" trong bảng tiền. */
-.af-checkout-totals > .af-checkout-fee {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: -2px 0 2px 12px;
-  color: var(--af-text-tertiary);
-  font-size: var(--af-fs-sm);
-}
-.af-checkout-fee-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.af-checkout-fee-row > div > span::after {
-  content: ' · ';
-}
-.af-checkout-fee-row > span {
-  flex: none;
-}
-.af-checkout-fee-row small {
-  font-size: inherit;
-}
 /* Vỏ bình nằm ngay dưới sản phẩm trong khối đơn hàng. */
 .af-checkout-shells.ant-form-item {
   margin: 8px 0 4px;
@@ -1240,7 +1227,7 @@
     border-radius: 10px;
     background: var(--af-chrome);
   }
-  .af-checkout-fold summary {
+  .af-checkout-fold > summary {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1250,17 +1237,17 @@
     color: var(--af-text-strong);
     font-weight: 600;
   }
-  .af-checkout-fold summary::-webkit-details-marker {
+  .af-checkout-fold > summary::-webkit-details-marker {
     display: none;
   }
-  .af-checkout-fold summary svg {
+  .af-checkout-fold > summary svg {
     flex: none;
     transition: transform 0.15s;
   }
-  .af-checkout-fold[open] summary svg {
+  .af-checkout-fold[open] > summary svg {
     transform: rotate(180deg);
   }
-  .af-checkout-fold summary span:first-of-type {
+  .af-checkout-fold > summary span:first-of-type {
     flex: 1;
   }
   .af-checkout-fold[open] .af-checkout-lines {
@@ -1387,20 +1374,25 @@
 }
 .af-shop-buy-qty .ant-btn,
 .af-shop-buy-qty .ant-input-number {
-  height: 40px;
+  height: 44px;
 }
 .af-shop-buy-qty .ant-btn {
-  width: 40px;
+  width: 44px;
 }
 .af-shop-buy-qty .ant-input-number {
   width: 56px;
 }
 .af-shop-buy-qty .ant-input-number-input {
-  height: 38px;
+  height: 42px;
   text-align: center;
 }
 .af-shop-buy > .ant-btn {
-  flex: 1 1 150px;
+  /* Rộng vừa chữ, không giãn hết hàng; cao bằng ô số lượng bên cạnh. */
+  flex: 0 0 auto;
+  height: 44px;
+  padding: 0 22px;
+  font-size: 15px;
+  border-radius: 10px;
 }
 .af-shop-filters {
   margin-bottom: 18px;
@@ -1447,6 +1439,16 @@
   background: color-mix(in srgb, var(--shop-surface) 92%, transparent);
   backdrop-filter: blur(16px);
   box-shadow: 0 8px 24px rgba(30, 41, 59, 0.08);
+  transition:
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+/* Đầu trang: hòa vào nền trang, không bóng, không viền; cuộn xuống mới tách ra. */
+.af-shop-header.is-at-top {
+  background: var(--shop-surface-muted);
+  box-shadow: none;
+  border-bottom-color: transparent;
 }
 .af-shop-header-inner {
   padding-block: 14px;
@@ -1640,12 +1642,77 @@
   color: var(--shop-primary-strong);
   box-shadow: 0 6px 14px rgba(30, 41, 59, 0.08);
 }
-.af-shop-add-button.ant-btn-primary:hover,
-.af-shop-add-button.ant-btn-primary:focus-visible {
+/* Rê chuột: nền giữ trắng, chỉ viền chuyển xanh. */
+.af-shop-add-button.ant-btn-primary:not(:disabled):hover,
+.af-shop-add-button.ant-btn-primary:not(:disabled):active {
   border-color: var(--shop-primary);
-  background: #eaf5fb;
+  background: #fff;
   color: var(--shop-primary-strong);
-  box-shadow: 0 8px 18px rgba(8, 127, 173, 0.14);
+  box-shadow: 0 6px 14px rgba(30, 41, 59, 0.08);
+}
+/* Rê chuột: biểu tượng giỏ lắc nhẹ một lần. */
+.af-shop-add-button.ant-btn-primary:not(:disabled):hover .ant-btn-icon {
+  animation: af-cart-wiggle 0.5s ease-in-out;
+}
+@keyframes af-cart-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(10deg);
+  }
+  75% {
+    transform: rotate(-6deg);
+  }
+}
+/* Mua ngay: nút chính màu cam (cùng màu giá) để nổi hơn nút Thêm vào giỏ. */
+.af-shop-buy-now.ant-btn-primary {
+  border-color: var(--shop-cta-strong);
+  background: var(--shop-cta-strong);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(234, 88, 12, 0.28);
+}
+.af-shop-buy-now.ant-btn-primary:not(:disabled):hover,
+.af-shop-buy-now.ant-btn-primary:not(:disabled):active {
+  border-color: #c2410c;
+  background: #c2410c;
+  color: #fff;
+}
+/* Mua ngay: rê chuột thì tia sét phóng to và sáng lên một nhịp. */
+.af-shop-buy-now.ant-btn-primary:not(:disabled):hover .ant-btn-icon {
+  animation: af-bolt-flash 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes af-bolt-flash {
+  0% {
+    transform: scale(1) rotate(0);
+    filter: drop-shadow(0 0 0 rgba(255, 236, 153, 0));
+  }
+  30% {
+    transform: scale(1.28) rotate(-10deg);
+    filter: drop-shadow(0 0 6px rgba(255, 236, 153, 0.95)) brightness(1.35);
+  }
+  55% {
+    transform: scale(0.94) rotate(5deg);
+    filter: drop-shadow(0 0 4px rgba(255, 236, 153, 0.6)) brightness(1.15);
+  }
+  78% {
+    transform: scale(1.06) rotate(-2deg);
+    filter: drop-shadow(0 0 2px rgba(255, 236, 153, 0.3));
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    filter: drop-shadow(0 0 0 rgba(255, 236, 153, 0));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-add-button.ant-btn-primary:not(:disabled):hover .ant-btn-icon,
+  .af-shop-buy-now.ant-btn-primary:not(:disabled):hover .ant-btn-icon {
+    animation: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .af-shop-nav-link,
@@ -1742,13 +1809,17 @@
   padding: 0;
   display: flex;
   flex-direction: column;
+  gap: 12px;
 }
+/* Mỗi sản phẩm là một khung bo góc: ảnh trái, tên + nút xóa trên, số lượng và thành tiền dưới. */
 .af-shop-cart li {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--af-border);
+  padding: 12px;
+  border: 1px solid var(--af-border);
+  border-radius: 14px;
+  background: var(--af-surface, #fff);
 }
 .af-shop-cart-thumb {
   flex: none;
@@ -1808,23 +1879,27 @@
   overflow: hidden;
   line-height: 1.4;
 }
+/* Nút xóa món: thùng rác xám nhạt, rê chuột mới chuyển đỏ. */
 .af-shop-cart-remove {
   flex: none;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
+  width: 28px;
+  height: 28px;
+  margin: -3px -4px 0 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--af-danger);
-  color: var(--af-on-primary);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--af-text-tertiary);
   cursor: pointer;
-  transition: filter 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .af-shop-cart-remove:hover {
-  filter: brightness(1.12);
+  background: rgba(220, 38, 38, 0.1);
+  color: var(--af-danger);
 }
 .af-shop-cart-remove:focus-visible {
   outline: 2px solid var(--af-danger);
@@ -2059,29 +2134,83 @@
 .af-shop-news li + li {
   border-top: 0;
 }
-.af-shop-news a {
+/* Tin: không icon; tin mới nhất to hơn kèm tóm tắt, các tin sau chỉ tiêu đề và ngày. */
+.af-shop-news-list a {
+  display: grid;
+  gap: 4px;
   padding: 12px 0;
   border-bottom: 1px solid var(--af-border);
+  color: var(--af-text-strong);
+  transition: transform 0.2s ease;
 }
-.af-shop-news li:last-child a {
+.af-shop-news-list li:last-child a {
   border-bottom: 0;
 }
-.af-shop-news-thumb {
-  width: 46px;
-  height: 40px;
-  border-radius: 50%;
+.af-shop-news-list strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--af-fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+  transition: color 0.2s ease;
+}
+.af-shop-news-list small {
+  color: var(--af-text-tertiary);
+  font-size: var(--af-fs-sm);
+}
+.af-shop-news-list .is-featured a {
+  gap: 6px;
+  padding-top: 4px;
+  padding-bottom: 16px;
+}
+.af-shop-news-list .is-featured strong {
+  font-size: var(--af-fs-lg);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.af-shop-news-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--af-text-secondary);
+  font-size: var(--af-fs-md);
+  line-height: 1.5;
+}
+.af-shop-news-list a:hover,
+.af-shop-news-list a:focus-visible {
+  transform: translateX(3px);
+}
+.af-shop-news-list a:hover strong,
+.af-shop-news-list a:focus-visible strong {
+  color: var(--shop-primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-news-list a {
+    transition: none;
+  }
+  .af-shop-news-list a:hover,
+  .af-shop-news-list a:focus-visible {
+    transform: none;
+  }
+}
+/* Ảnh bình chiếm trọn nửa phải banner. */
+.af-shop-intro .af-shop-banner-art {
+  height: 340px;
 }
 .af-shop-product-carousel,
 .af-shop-product-carousel .slick-list,
 .af-shop-product-carousel .slick-track,
 .af-shop-product-carousel .slick-slide,
 .af-shop-product-carousel .slick-slide > div {
-  height: 260px;
+  height: 340px;
 }
 .af-shop-product-carousel {
   position: relative;
   z-index: 1;
-  min-height: 260px;
+  min-height: 340px;
 }
 .af-shop-product-carousel .slick-list {
   overflow: visible;
@@ -2094,7 +2223,7 @@
   place-items: center;
   overflow: visible;
   width: 100%;
-  height: 260px;
+  height: 340px;
   /* Chừa chỗ cho thanh chấm chuyển slide ở dưới để bình (kể cả lúc phóng to) không đè lên. */
   box-sizing: border-box;
   padding-bottom: 28px;
@@ -2119,17 +2248,15 @@
 }
 .af-shop-product-item {
   display: block;
-  width: min(78%, 268px);
-  height: 90%;
+  width: min(92%, 340px);
+  height: 96%;
   padding: 12px;
   border-radius: 12px;
   object-fit: contain;
   background: var(--af-image-bg);
   filter: drop-shadow(0 18px 24px rgba(3, 40, 64, 0.32));
-  opacity: 1;
-  transform: translateX(16px) scale(0.78);
   will-change: transform, opacity;
-  transform-origin: center;
+  transform-origin: center bottom;
 }
 /* Bình đã tách nền: bỏ khung trắng, bóng đổ ôm theo dáng bình. */
 .af-shop-product-item.is-cutout {
@@ -2137,42 +2264,93 @@
   border-radius: 0;
   background: none;
 }
+/* Bình mới: mờ dần hiện ra và trượt nhẹ lên, sau đó đứng yên tới lượt chuyển (không co giãn liên tục). */
 .af-shop-product-carousel .slick-active .af-shop-product-item {
-  animation: af-shop-product-focus 3.8s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+  animation: af-shop-product-in 0.7s cubic-bezier(0.22, 0.8, 0.28, 1) both;
 }
-@keyframes af-shop-product-focus {
-  0% {
-    opacity: 1;
-    transform: translateX(16px) scale(0.78);
+@keyframes af-shop-product-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
   }
-  16% {
+  to {
     opacity: 1;
-    transform: translateX(0) scale(1.04);
-  }
-  58% {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0) scale(0.9);
+    transform: none;
   }
 }
+/* Chữ và nút trong banner hiện lần lượt khi mới vào trang. */
+.af-shop-banner-copy > * {
+  animation: af-shop-copy-in 0.55s cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+.af-shop-banner-copy > :nth-child(2) {
+  animation-delay: 0.1s;
+}
+.af-shop-banner-copy > :nth-child(3) {
+  animation-delay: 0.2s;
+}
+@keyframes af-shop-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-product-carousel .slick-active .af-shop-product-item,
+  .af-shop-banner-copy > * {
+    animation: none;
+  }
+}
+/* Nút chuyển ảnh: tròn nhỏ ở hai mép khung ảnh; máy tính mờ đi khi không rê chuột, điện thoại luôn hiện. */
 .af-shop-product-carousel .slick-arrow {
   z-index: 4;
-  width: 28px;
-  height: 28px;
-  color: rgba(255, 255, 255, 0.82);
+  display: grid !important;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  opacity: 0.45;
+  transition:
+    opacity 0.2s ease,
+    background-color 0.2s ease;
+}
+.af-shop-product-carousel .slick-arrow::after {
+  inset-inline-start: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: 0;
+}
+.af-shop-product-carousel .slick-prev::after {
+  transform: translate(-30%, -50%) rotate(-45deg);
+}
+.af-shop-product-carousel .slick-next::after {
+  transform: translate(-70%, -50%) rotate(135deg);
+}
+.af-shop-banner-art:hover .slick-arrow {
+  opacity: 1;
 }
 .af-shop-product-carousel .slick-arrow:hover,
 .af-shop-product-carousel .slick-arrow:focus-visible {
-  color: #fff;
+  background: rgba(255, 255, 255, 0.32);
+  opacity: 1;
+}
+@media (hover: none) {
+  .af-shop-product-carousel .slick-arrow {
+    opacity: 1;
+  }
 }
 .af-shop-product-carousel .slick-prev {
-  left: 0;
+  left: 4px;
 }
 .af-shop-product-carousel .slick-next {
-  right: 0;
+  right: 4px;
 }
 .af-shop-product-carousel .slick-dots {
   bottom: -8px;
@@ -3024,5 +3202,554 @@
   .af-shop-kicker::before,
   .af-shop-step-badge::after {
     animation: none !important;
+  }
+}
+
+/* ===== Trang chủ: banner nền sáng và dải số liệu ===== */
+.af-shop-intro .af-shop-banner {
+  background:
+    radial-gradient(circle at 88% 30%, rgba(54, 179, 220, 0.22), transparent 46%), linear-gradient(160deg, #eaf6fc 0%, #ffffff 70%);
+  border: 1px solid #dbeef7;
+  color: var(--shop-ink);
+}
+.af-shop-intro .af-shop-banner h1 {
+  color: var(--shop-ink);
+}
+.af-shop-intro .af-shop-banner p {
+  color: var(--shop-muted);
+}
+/* Nút chính: chuyển sắc xanh ngọc, quầng sáng xanh; rê chuột thì đậm hơn và nhấc nhẹ. */
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary {
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #00b4d8, #0096c7);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 10px 25px -5px rgba(0, 180, 216, 0.45);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):hover,
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):focus-visible {
+  background: linear-gradient(90deg, #0096c7, #0077b6);
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -6px rgba(0, 150, 199, 0.55);
+}
+.af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):active {
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-intro .af-shop-banner-actions .ant-btn-primary:not(:disabled):hover {
+    transform: none;
+  }
+}
+.af-shop-intro .af-shop-banner-actions .ant-btn-default {
+  border-color: var(--shop-line);
+  color: var(--shop-primary-strong);
+  font-weight: 600;
+}
+.af-shop-intro .af-shop-bubble {
+  background: rgba(54, 179, 220, 0.14);
+}
+/* Vòng sóng loang chậm sau bình và bình trôi nhẹ lên xuống. */
+.af-shop-intro .af-shop-banner-art::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  border: 2px solid rgba(54, 179, 220, 0.35);
+  border-radius: 50%;
+  animation: af-shop-ripple 3.2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+  pointer-events: none;
+}
+@keyframes af-shop-ripple {
+  from {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+.af-shop-intro .af-shop-product-slide > a {
+  animation: af-shop-float 5s ease-in-out infinite;
+}
+@keyframes af-shop-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.af-shop-intro .af-shop-product-item {
+  filter: drop-shadow(0 18px 22px rgba(10, 37, 64, 0.22));
+}
+.af-shop-intro .af-shop-product-carousel .slick-arrow {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--shop-primary-strong);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.12);
+}
+.af-shop-intro .af-shop-product-carousel .slick-arrow:hover,
+.af-shop-intro .af-shop-product-carousel .slick-arrow:focus-visible {
+  background: #fff;
+  color: var(--shop-primary);
+}
+.af-shop-intro .af-shop-product-carousel .slick-dots li button,
+.af-shop-intro .af-shop-product-carousel .slick-dots li button::before,
+.af-shop-intro .af-shop-product-carousel .slick-dots li button::after {
+  background: rgba(8, 127, 173, 0.28);
+  color: rgba(8, 127, 173, 0.4);
+}
+.af-shop-intro .af-shop-product-carousel .slick-dots li.slick-active button,
+.af-shop-intro .af-shop-product-carousel .slick-dots li.slick-active button::after {
+  background: var(--shop-primary);
+  color: var(--shop-primary);
+}
+/* Dải số liệu thật dưới nút: chữ và vạch ngăn, không đóng khung. */
+.af-shop-banner-stats {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 0;
+  margin: 10px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid #dbeef7;
+}
+.af-shop-banner-stats > div {
+  padding: 0 20px;
+  border-left: 1px solid #dbeef7;
+}
+.af-shop-banner-stats > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.af-shop-banner-stats dt {
+  color: var(--shop-ink);
+  font-size: var(--af-fs-2xl);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.af-shop-banner-stats dd {
+  margin: 0;
+  color: var(--shop-muted);
+  font-size: var(--af-fs-sm);
+}
+
+@media (max-width: 480px) {
+  .af-shop-banner-stats > div {
+    padding: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-intro .af-shop-banner-art::before,
+  .af-shop-intro .af-shop-product-slide > a {
+    animation: none;
+  }
+}
+/* Nút Giỏ hàng trên thanh menu: xanh ngọc đặc (khác nút chính Đặt nước ngay chuyển sắc, có quầng sáng). */
+.af-shop-header .af-shop-cart-button.ant-btn-primary {
+  border: 0;
+  background: #0096c7;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: none;
+  transition: background-color 0.2s ease;
+}
+.af-shop-header .af-shop-cart-button.ant-btn-primary:not(:disabled):hover,
+.af-shop-header .af-shop-cart-button.ant-btn-primary:not(:disabled):focus-visible {
+  background: #0077b6;
+  color: #fff;
+}
+.af-shop-header .ant-badge:has(> .af-shop-cart-button) .ant-badge-count {
+  background: var(--shop-cta-strong);
+  box-shadow: 0 0 0 2px #fff;
+}
+/* Giỏ trống: hình, chữ và nút nằm giữa ngăn giỏ theo chiều dọc, không dồn lên mép trên. */
+.ant-drawer-body:has(> .af-shop-cart-empty) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.af-shop-cart-empty {
+  margin: 0 0 8vh;
+}
+.af-shop-cart-empty .ant-empty-description {
+  margin-bottom: 16px;
+  font-size: var(--af-fs-md);
+}
+/* Tin mới: mọi tin cùng kiểu, ngày nhỏ màu xanh ở trên làm điểm neo khi đọc lướt. */
+.af-shop-news-list small {
+  color: var(--shop-primary);
+  font-size: var(--af-fs-sm);
+  font-weight: 600;
+}
+.af-shop-news-list strong {
+  font-size: var(--af-fs-md);
+}
+/* Banner tràn ngang: nền chuyển sắc trải hết bề rộng màn hình (từ sát thanh menu xuống), không đóng khung bo góc;
+   chữ, ảnh bình và cột tin vẫn nằm trong khung nội dung. */
+.af-shop {
+  overflow-x: clip;
+}
+.af-shop-intro .af-shop-top {
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 28px;
+}
+.af-shop-intro .af-shop-top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -20px;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  margin-left: -50vw;
+  background: linear-gradient(180deg, #f2f9fd 0%, #f6fbfd 60%, var(--shop-surface-muted) 100%);
+}
+.af-shop-intro .af-shop-banner-slider,
+.af-shop-intro .af-shop-banner {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  /* Không cắt phần tràn: quầng sáng của nút Đặt nước ngay tỏa tự nhiên, không bị cắt thành khung. */
+  overflow: visible;
+}
+.af-shop-intro .af-shop-banner {
+  padding-left: 0;
+}
+/* Thanh menu kiểu kính mờ: nền trắng trong ~70% và làm mờ phía sau, nội dung cuộn bên dưới hiện lờ mờ qua. */
+.af-shop-header,
+.af-shop-header.is-at-top {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid rgba(224, 245, 254, 0.9);
+}
+.af-shop-header {
+  box-shadow: 0 6px 20px rgba(10, 37, 64, 0.06);
+}
+.af-shop-header.is-at-top {
+  box-shadow: none;
+}
+/* Trang chủ, đầu trang: thanh menu cùng màu mép trên banner, không viền, không bóng, nên menu và banner liền một khối.
+   Cuộn xuống thì trở lại kính mờ; các trang khác không đổi. */
+.af-shop-header.is-home.is-at-top {
+  background: #f2f9fd;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+  box-shadow: none;
+}
+/* Chữ banner kiểu mẫu: nhãn nhỏ phía trên, tiêu đề to hai dòng (navy + xanh chuyển sắc), mô tả có cụm in đậm. */
+.af-shop-intro .af-shop-banner h1 {
+  color: #0a2540;
+  font-size: clamp(32px, 3.4vw, 48px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -1.2px;
+}
+.af-shop-banner-accent {
+  background: linear-gradient(90deg, #00b4d8, #0077b6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.af-shop-intro .af-shop-banner p {
+  max-width: 480px;
+  color: #475569;
+  font-size: var(--af-fs-lg);
+}
+.af-shop-intro .af-shop-banner p strong {
+  color: #0a2540;
+}
+@media (min-width: 901px) {
+  .af-shop-intro .af-shop-banner {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .af-shop-intro .af-shop-banner h1 {
+    white-space: nowrap;
+  }
+}
+/* Nhãn nhỏ phía trên tiêu đề banner. */
+.af-shop-banner-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid #bae8fd;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--shop-ink);
+  font-size: var(--af-fs-sm);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(10, 37, 64, 0.05);
+}
+.af-shop-banner-badge > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00b4d8;
+  animation: af-shop-badge-pulse 2s ease-in-out infinite;
+}
+@keyframes af-shop-badge-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-banner-badge > span {
+    animation: none;
+  }
+}
+
+/* Trang đặt hàng: bảng tiền là một khung nhẹ (nhãn trái, số phải), đường kẻ rồi dòng Tổng cộng; chi tiết phí giao thu gọn. */
+.af-checkout-page .af-checkout-totals {
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--af-border);
+  border-radius: 14px;
+  background: var(--shop-surface-muted, #f8fafc);
+}
+.af-checkout-page .af-checkout-totals > div {
+  align-items: baseline;
+}
+.af-checkout-page .af-checkout-totals .is-total {
+  align-items: center;
+  margin: 2px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--af-border);
+  border-radius: 0;
+  background: none;
+}
+.af-checkout-page .af-checkout-totals .is-total dt {
+  color: var(--shop-ink, var(--af-text-strong));
+  font-weight: 700;
+}
+.af-checkout-free {
+  color: var(--af-success);
+  font-weight: 700;
+}
+.af-checkout-fee-wrap {
+  margin: -4px 0 0;
+}
+.af-checkout-fee > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--shop-primary);
+  font-size: var(--af-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.af-checkout-fee > summary::-webkit-details-marker {
+  display: none;
+}
+.af-checkout-fee > summary svg {
+  transition: transform 0.2s ease;
+}
+.af-checkout-fee[open] > summary svg {
+  transform: rotate(180deg);
+}
+.af-checkout-fee-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--af-border);
+}
+.af-checkout-fee-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.af-checkout-fee-row > div > span {
+  color: var(--af-text-strong);
+  font-size: var(--af-fs-md);
+  font-weight: 600;
+}
+.af-checkout-fee-row small {
+  color: var(--af-text-tertiary);
+  font-size: var(--af-fs-sm);
+  line-height: 1.45;
+}
+.af-checkout-fee-amount {
+  flex: none;
+  color: var(--af-text-strong);
+  font-size: var(--af-fs-md);
+  font-weight: 600;
+}
+/* Nút Đặt đơn cùng kiểu chuyển sắc xanh ngọc với nút chính ở trang chủ. */
+.af-checkout-aside .ant-btn-primary:not(:disabled),
+.af-checkout-bar .ant-btn-primary:not(:disabled) {
+  border: 0;
+  background: linear-gradient(90deg, #00b4d8, #0096c7);
+  font-weight: 700;
+  box-shadow: 0 10px 25px -8px rgba(0, 180, 216, 0.55);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.af-checkout-aside .ant-btn-primary:not(:disabled):hover,
+.af-checkout-bar .ant-btn-primary:not(:disabled):hover {
+  background: linear-gradient(90deg, #0096c7, #0077b6);
+  box-shadow: 0 12px 26px -8px rgba(0, 150, 199, 0.6);
+}
+/* Đầu ngăn giỏ: icon + tiêu đề bên trái, dấu đóng bên phải, nền xanh rất nhạt và đường kẻ dưới. */
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-header {
+  background: #f0faff;
+  border-bottom: 1px solid #dbeef7;
+}
+.af-shop-cart-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--shop-ink, var(--af-text-strong));
+  font-weight: 700;
+}
+.af-shop-cart-title svg {
+  color: var(--shop-primary);
+}
+/* Đầu ngăn giỏ cao bằng thanh menu ngoài, tiêu đề to hơn, dấu đóng gọn trong ô bo tròn. */
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-header {
+  min-height: 82px;
+  padding: 0 24px;
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-title {
+  font-size: 20px;
+}
+.af-shop-cart-title {
+  gap: 12px;
+}
+.af-shop-cart-title svg {
+  width: 24px;
+  height: 24px;
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border-radius: 10px;
+  color: var(--af-text-secondary);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-close:hover {
+  background: rgba(10, 37, 64, 0.06);
+  color: var(--af-text-strong);
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-header-title {
+  align-items: center;
+}
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  line-height: 1;
+}
+
+/* Trang đơn của khách: dòng sản phẩm là hàng chữ có đường kẻ (không khung bo góc của giỏ); bảng tiền cùng kiểu trang đặt hàng. */
+.af-shop-track-lines {
+  gap: 0;
+  margin-top: 4px;
+}
+.af-shop-track-lines li {
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--af-border);
+  border-radius: 0;
+  background: none;
+}
+.af-shop-track-lines li:last-child {
+  border-bottom: 1px solid var(--af-border);
+}
+.af-shop-track-card .af-checkout-totals {
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--af-border);
+  border-radius: 14px;
+  background: var(--shop-surface-muted, #f8fafc);
+}
+.af-shop-track-card .af-checkout-totals > div {
+  align-items: baseline;
+}
+.af-shop-track-card .af-checkout-totals .is-total {
+  align-items: center;
+  margin: 2px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--af-border);
+  border-radius: 0;
+  background: none;
+}
+.af-shop-track-card .af-checkout-totals .is-total dt {
+  color: var(--shop-ink, var(--af-text-strong));
+  font-weight: 700;
+}
+
+/* Trang đơn của khách: khung báo "Đã gửi đơn" nhạt, viền mảnh, không xanh đậm. */
+.af-shop-track .ant-alert-success {
+  background: #f3faf6;
+  border-color: #d3ece0;
+}
+
+/* Dải trượt của banner dài hơn khung nhiều lần: cắt phần tràn ngang để không đè lên cột tin (chiều dọc vẫn để quầng sáng của nút). */
+.af-shop-intro .af-shop-banner-slider .slick-list {
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+/* Nút Đặt nước ngay ở banner: cứ 5 giây biểu tượng giỏ lắc nhẹ một nhịp ngắn; rê chuột vào cũng lắc một nhịp. */
+.af-shop-banner-actions .ant-btn-primary .ant-btn-icon {
+  transform-origin: 50% 80%;
+  animation: af-cta-cart-shake 5s ease-in-out 2s infinite;
+}
+.af-shop-banner-actions .ant-btn-primary:hover .ant-btn-icon {
+  animation: af-cart-wiggle 0.5s ease-in-out;
+}
+@keyframes af-cta-cart-shake {
+  0%,
+  14%,
+  100% {
+    transform: rotate(0);
+  }
+  3% {
+    transform: rotate(-14deg);
+  }
+  6% {
+    transform: rotate(11deg);
+  }
+  9% {
+    transform: rotate(-7deg);
+  }
+  12% {
+    transform: rotate(3deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-banner-actions .ant-btn-primary .ant-btn-icon {
+    animation: none;
   }
 }

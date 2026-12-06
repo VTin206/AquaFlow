@@ -7,6 +7,7 @@ import { MobileRecordList } from '@/shared/components/MobileRecordList'
 import { customerCode, type Customer } from '../types'
 import { CustomerDebt } from './CustomerDebt'
 import { lastOrderLabel } from '../lastOrder'
+import { formatPhone } from '@/shared/utils/format'
 
 type CustomerCardsProps = {
   /** Một trang khách đã sắp xếp theo `sort` (BE sắp xếp trên toàn bộ danh sách). */
@@ -50,7 +51,7 @@ export function CustomerCards({ customers, loading, emptyText, onProfile, onCrea
           </div>
           <h3>{customer.name}</h3>
           <p className="af-record-meta">
-            {customer.phone && <a href={`tel:${customer.phone.replace(/[\s().-]/g, '')}`}>{customer.phone}</a>}
+            {customer.phone && <a href={`tel:${customer.phone.replace(/[\s().-]/g, '')}`}>{formatPhone(customer.phone)}</a>}
             {(customer.mainAddress || customer.area) && <span>{customer.mainAddress || customer.area}</span>}
           </p>
           <dl className="af-record-facts">

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Badge, Button, Dropdown } from 'antd'
 import { ArrowLeft, ChevronDown, Clock3, MapPin, Phone, Search, ShoppingCart } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
@@ -17,6 +17,7 @@ import { shopKeys, useShopContact, useShopProducts } from './shopService'
 import { useHomeLink, type FreshState } from '@/app/useHomeLink'
 import { DELIVERY_AREA, DELIVERY_AREA_EXCLUDES } from '@/shared/address/hcmWards'
 import './shop.css'
+import { formatPhone } from '@/shared/utils/format'
 
 /**
  * Khung trang công khai cho khách, cũng là trang chủ khi chưa đăng nhập.
@@ -30,6 +31,15 @@ export function ShopLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const goHome = useHomeLink('/shop', shopKeys.products)
+  // Thanh menu hòa vào nền (không bóng) cho tới khi cuộn tới mức nó dính lên mép trên màn hình.
+  const header = useRef<HTMLElement>(null)
+  const [atTop, setAtTop] = useState(true)
+  useEffect(() => {
+    const update = () => setAtTop((header.current?.getBoundingClientRect().top ?? 0) > 0)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
   // Bấm logo: dựng lại trang từ đầu để bộ lọc và trang về mặc định.
   const fresh = (location.state as FreshState | null)?.fresh
   // Có trang trước trong app thì quay lại; mở thẳng bằng link hoặc vừa đặt đơn xong thì về trang chủ cửa hàng.
@@ -52,7 +62,7 @@ export function ShopLayout() {
           {tel && (
             <a href={`tel:${tel}`}>
               <Phone size={14} aria-hidden /> <span className="af-shop-topbar-label">Hotline đặt nước:</span>{' '}
-              <strong>{settings?.phone}</strong>
+              <strong>{formatPhone(settings?.phone)}</strong>
             </a>
           )}
           {hours && (
@@ -86,7 +96,7 @@ export function ShopLayout() {
           </Dropdown>
         </div>
       </div>
-      <header className="af-shop-header">
+      <header ref={header} className={`af-shop-header${atTop ? ' is-at-top' : ''}${location.pathname === '/shop' ? ' is-home' : ''}`}>
         <div className="af-shop-header-inner">
           <Link to="/shop" className="af-shop-brand" onClick={goHome} aria-label="AquaFlow - Trang chủ cửa hàng">
             <img className="af-brand-logo" src="/images/aquaflow-logo.png" alt="AquaFlow" />
@@ -137,7 +147,11 @@ export function ShopLayout() {
             >
               Tra cứu đơn
             </NavLink>
-            {ownOrders && <NavLink to="/shop/chat" className={({ isActive }) => `af-shop-nav-link${isActive ? ' is-active' : ''}`}>Đặt hàng qua chat</NavLink>}
+            {ownOrders && (
+              <NavLink to="/shop/chat" className={({ isActive }) => `af-shop-nav-link${isActive ? ' is-active' : ''}`}>
+                Đặt hàng qua chat
+              </NavLink>
+            )}
           </nav>
           <div className="af-shop-icons">
             <Button
@@ -152,6 +166,7 @@ export function ShopLayout() {
           </div>
           <Badge count={count} size="small" offset={[-4, 4]}>
             <Button
+              className="af-shop-cart-button"
               type="primary"
               size="large"
               icon={<ShoppingCart size={20} />}

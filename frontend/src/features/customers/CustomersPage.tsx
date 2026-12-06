@@ -14,7 +14,7 @@ import { StatTile, StatTiles } from '@/shared/components/StatTiles'
 import { useConfirm } from '@/shared/components/confirm'
 import { useColumnSort } from '@/shared/components/sortableColumn'
 import { downloadExcel, type ExcelColumn } from '@/shared/utils/excel'
-import { currency } from '@/shared/utils/format'
+import { currency, formatPhone } from '@/shared/utils/format'
 import { serverTablePagination, tablePagination, type ServerPagination } from '@/shared/utils/table'
 import { LiveReceivables } from './LiveReceivables'
 import { LiveBottleOverview } from './LiveBottleOverview'
@@ -198,7 +198,11 @@ export function CustomersPage() {
             {customer.name}
           </button>
           <small>
-            {customer.phone ? <a href={`tel:${customer.phone.replace(/\s/g, '')}`}>{customer.phone}</a> : 'Chưa có số điện thoại'}
+            {customer.phone ? (
+              <a href={`tel:${customer.phone.replace(/\s/g, '')}`}>{formatPhone(customer.phone)}</a>
+            ) : (
+              'Chưa có số điện thoại'
+            )}
           </small>
         </div>
       ),

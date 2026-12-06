@@ -8,6 +8,7 @@ import { amountDue, deliveryTimingOf, paymentLabel, type Order } from '../types'
 import { LateTag } from './LateTag'
 import { OrderNextAction } from './OrderNextAction'
 import { OrderStatusTag } from './OrderStatusTag'
+import { formatPhone } from '@/shared/utils/format'
 
 type OrderCardsProps = {
   orders: Order[]
@@ -42,7 +43,8 @@ export function OrderCards({ orders, loading, compact, emptyText, onDetails, fil
       paginate={!compact}
       server={server}
       controls={
-        !compact && !server && (
+        !compact &&
+        !server && (
           <Select<Sort>
             aria-label="Sắp xếp đơn hàng"
             value={sort}
@@ -64,13 +66,11 @@ export function OrderCards({ orders, loading, compact, emptyText, onDetails, fil
           <h3>{order.customer}</h3>
           <p className="af-record-meta">
             {order.method}
-            {order.phone && <a href={`tel:${order.phone.replace(/[\s().-]/g, '')}`}>{order.phone}</a>}
+            {order.phone && <a href={`tel:${order.phone.replace(/[\s().-]/g, '')}`}>{formatPhone(order.phone)}</a>}
           </p>
           <Space size={[4, 4]} wrap>
             <OrderStatusTag status={order.status} method={order.method} />
-            {order.lastAttemptFailed && order.status !== 'Giao thất bại' && (
-              <Tag color="red">Giao thất bại</Tag>
-            )}
+            {order.lastAttemptFailed && order.status !== 'Giao thất bại' && <Tag color="red">Giao thất bại</Tag>}
             <LateTag order={order} />
           </Space>
           <dl className="af-record-facts">
@@ -81,7 +81,9 @@ export function OrderCards({ orders, loading, compact, emptyText, onDetails, fil
             {order.status !== 'Đã hủy' && (
               <>
                 <dt>Còn phải thu</dt>
-                <dd><Money value={amountDue(order)} tone={amountDue(order) > 0 ? 'due' : 'paid'} /></dd>
+                <dd>
+                  <Money value={amountDue(order)} tone={amountDue(order) > 0 ? 'due' : 'paid'} />
+                </dd>
               </>
             )}
           </dl>

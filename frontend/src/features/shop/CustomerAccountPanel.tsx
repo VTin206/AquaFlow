@@ -5,7 +5,7 @@ import { Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { useAuth } from '@/features/auth/useAuth'
 import { QueryError } from '@/shared/components/QueryError'
 import { accountKey, customerAccountApi, phoneRules, type AddressInput, type PasswordChange, type SavedAddress } from './customerAccountApi'
-import { currency } from '@/shared/utils/format'
+import { currency, formatPhone } from '@/shared/utils/format'
 import { WardSelect } from '@/shared/address/WardSelect'
 import { TextArea } from '@/shared/components/TextArea'
 
@@ -83,11 +83,7 @@ function PasswordSection() {
           <Form.Item
             name="newPassword"
             label="Mật khẩu mới"
-            rules={[
-              { required: true, message: 'Nhập mật khẩu mới.' },
-              { min: 8, message: 'Ít nhất 8 ký tự.' },
-              { max: 128 },
-            ]}
+            rules={[{ required: true, message: 'Nhập mật khẩu mới.' }, { min: 8, message: 'Ít nhất 8 ký tự.' }, { max: 128 }]}
           >
             <Input.Password autoComplete="new-password" />
           </Form.Item>
@@ -99,7 +95,9 @@ function PasswordSection() {
               { required: true, message: 'Nhập lại mật khẩu mới.' },
               ({ getFieldValue }) => ({
                 validator: (_, value) =>
-                  !value || value === getFieldValue('newPassword') ? Promise.resolve() : Promise.reject(new Error('Hai mật khẩu chưa khớp.')),
+                  !value || value === getFieldValue('newPassword')
+                    ? Promise.resolve()
+                    : Promise.reject(new Error('Hai mật khẩu chưa khớp.')),
               }),
             ]}
           >
@@ -247,7 +245,7 @@ export function CustomerAccountPanel() {
               <li key={address.id}>
                 <div>
                   <strong>
-                    {address.recipientName} · {address.recipientPhone} {address.isDefault && <Tag color="blue">Mặc định</Tag>}
+                    {address.recipientName} · {formatPhone(address.recipientPhone)} {address.isDefault && <Tag color="blue">Mặc định</Tag>}
                   </strong>
                   <span>
                     {address.addressLine}, {address.area}

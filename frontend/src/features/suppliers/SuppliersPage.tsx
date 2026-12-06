@@ -15,6 +15,7 @@ import type { SupplierStatus } from './supplierService'
 import { useActivateSupplier, useCanManageSuppliers, useDeactivateSupplier, useSuppliers } from './useSuppliers'
 import type { Supplier } from './types'
 import { matchesSearch } from '@/shared/utils/search'
+import { formatPhone } from '@/shared/utils/format'
 
 export function SuppliersPage() {
   const { message, modal } = App.useApp()
@@ -129,7 +130,7 @@ export function SuppliersPage() {
           <span className="af-cell-truncate" title={supplier.contactName}>
             {supplier.contactName || 'Chưa có người liên hệ'}
           </span>
-          <small>{supplier.phone ? <a href={`tel:${supplier.phone}`}>{supplier.phone}</a> : 'Chưa có số điện thoại'}</small>
+          <small>{supplier.phone ? <a href={`tel:${supplier.phone}`}>{formatPhone(supplier.phone)}</a> : 'Chưa có số điện thoại'}</small>
           {/* Email là một cách liên hệ nên nằm chung cột, không tách cột riêng. */}
           {supplier.email && (
             <small className="af-cell-truncate" title={supplier.email}>
@@ -282,7 +283,11 @@ export function SuppliersPage() {
             items={[
               { key: 'code', label: 'Mã', children: viewing.code },
               { key: 'contact', label: 'Người liên hệ', children: viewing.contactName || '—' },
-              { key: 'phone', label: 'Điện thoại', children: viewing.phone ? <a href={`tel:${viewing.phone}`}>{viewing.phone}</a> : '—' },
+              {
+                key: 'phone',
+                label: 'Điện thoại',
+                children: viewing.phone ? <a href={`tel:${viewing.phone}`}>{formatPhone(viewing.phone)}</a> : '—',
+              },
               { key: 'email', label: 'Email', children: viewing.email ? <a href={`mailto:${viewing.email}`}>{viewing.email}</a> : '—' },
               {
                 key: 'address',

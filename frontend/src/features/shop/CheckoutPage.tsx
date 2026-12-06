@@ -5,12 +5,12 @@ import { DeliveryFeeSummary } from './components/DeliveryFeeSummary'
 import dayjs, { type Dayjs } from 'dayjs'
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useOutletContext } from 'react-router'
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { LiveOrder } from '@/features/live/orderApi'
 import { Money } from '@/shared/components/Money'
 import { QueryError } from '@/shared/components/QueryError'
 import { focusNextOnEnter } from '@/shared/utils/forms'
-import { readProfile, saveProfile, useCart, useCartActions } from './cart'
+import { readProfile, saveProfile, useCart, useCartActions, type CartLine } from './cart'
 import { submitCheckoutOnce } from './checkoutSubmit'
 import { CheckoutReview } from './components/CheckoutReview'
 import { useShellDeposit } from './components/CheckoutDeposit'
@@ -66,8 +66,11 @@ function handleFormKeys(event: KeyboardEvent<HTMLElement>) {
 
 export function CheckoutPage() {
   const { user } = useAuth()
-  const cart = useCart()
+  const storedCart = useCart()
   const actions = useCartActions()
+  // "Mua ngay": chỉ đặt sản phẩm vừa chọn, giỏ hàng cũ giữ nguyên.
+  const buyNow = (useLocation().state as { buyNow?: CartLine } | null)?.buyNow
+  const cart = buyNow ? [buyNow] : storedCart
   const products = useShopProducts()
   const mutation = usePlaceWebOrder()
   const { message } = App.useApp()
@@ -224,7 +227,7 @@ export function CheckoutPage() {
             })
             .then(() => queryClient.invalidateQueries({ queryKey: accountKey(user?.email) }))
             .catch(() => message.warning('Đơn đã đặt, nhưng chưa lưu được địa chỉ vào sổ địa chỉ.'))
-        actions.clear()
+        if (!buyNow) actions.clear()
         // Có mã tra cứu thì sang trang theo dõi đơn, chưa có thì báo thành công tại đây.
         // Khách có tài khoản sang thẳng đơn của mình; khách vãng lai có mã tra cứu thì sang trang theo dõi đơn.
         if (customer && 'id' in order && Number.isSafeInteger(order.id)) navigate(`/shop/orders/${order.id}`, { state: { placed: true } })

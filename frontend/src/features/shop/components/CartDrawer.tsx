@@ -1,11 +1,13 @@
 import { Button, Drawer, Empty, InputNumber, Popconfirm, Skeleton, Space } from 'antd'
-import { Minus, Plus } from 'lucide-react'
+import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { currency } from '@/shared/utils/format'
 import { QueryError } from '@/shared/components/QueryError'
 import { useCartActions, useCart } from '../cart'
 import { useShopProducts } from '../shopService'
 import { CartThumb } from './CartThumb'
+import { useShellDeposit } from './CheckoutDeposit'
+import { cartHint } from '../cartHint'
 
 export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate()
@@ -16,6 +18,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const subtotal = lines.reduce((sum, line) => sum + line.quantity * (line.product?.price ?? 0), 0)
   const invalid = lines.some((line) => !line.product || line.product.available === false)
   const ready = !products.isPending && !products.isError && cart.length > 0
+  // Giá cọc vỏ chỉ cần khi ngăn giỏ đang mở và có hàng.
+  const deposit = useShellDeposit(lines, open && ready)
 
   // Tiền và nút đặt hàng nằm ở chân drawer nên luôn thấy; chỉ danh sách sản phẩm cuộn.
   const footer = ready ? (
@@ -24,7 +28,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         <span>Tiền hàng tạm tính</span>
         <strong>{currency(subtotal)}</strong>
       </div>
-      <p className="af-form-hint">Chưa gồm phí giao và tiền cọc vỏ nếu có.</p>
+      <p className="af-form-hint">{cartHint(deposit)}</p>
       <Button
         className="af-shop-cart-order"
         type="primary"
@@ -68,7 +72,13 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     <Drawer
       open={open}
       onClose={onClose}
-      title="Giỏ hàng"
+      title={
+        <span className="af-shop-cart-title">
+          <ShoppingCart size={20} aria-hidden /> Giỏ hàng
+        </span>
+      }
+      // Dấu đóng nằm bên phải, tiêu đề và icon bên trái.
+      closable={{ placement: 'end' }}
       size={440}
       footer={footer}
       // Chân giỏ thoáng hơn mặc định để hai hàng nút không sát mép dưới.
@@ -80,7 +90,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         <QueryError error={products.error} onRetry={products.refetch} />
       ) : !cart.length ? (
         // Giỏ trống: một nút về danh mục sản phẩm, đóng giỏ luôn (đang ở danh mục thì chỉ đóng, không tải lại).
-        <Empty description="Giỏ hàng đang trống.">
+        <Empty className="af-shop-cart-empty" description="Giỏ hàng đang trống.">
           <Button
             type="primary"
             onClick={() => {
@@ -123,7 +133,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                       title="Bỏ khỏi giỏ"
                       onClick={() => actions.remove(productId)}
                     >
-                      <Minus size={13} strokeWidth={3} aria-hidden />
+                      <Trash2 size={16} aria-hidden />
                     </button>
                   </div>
                   <small>

@@ -1,7 +1,7 @@
 import { TransferQr } from '@/shared/payment/TransferQr'
 import { bankBinOf, transferNote } from '@/shared/payment/vietqr'
 import { PrintHeader } from '@/shared/print/PrintHeader'
-import { currency, printDate } from '@/shared/utils/format'
+import { currency, printDate, formatPhone } from '@/shared/utils/format'
 import type { StoreSettings } from '@/features/settings/types'
 import { jugCount, knownAmountDue, paidAmount, returnedValue, type Order } from '../types'
 import { formatDeliveryWindow } from '@/shared/utils/deliveryWindow'
@@ -21,7 +21,7 @@ export function InvoiceDocument({ order, settings }: DocumentProps) {
         <span>
           Khách hàng: <strong>{order.customer}</strong>
         </span>
-        {order.phone && <span>Điện thoại: {order.phone}</span>}
+        {order.phone && <span>Điện thoại: {formatPhone(order.phone)}</span>}
         <span>
           Nhận hàng: {order.method}
           {order.method === 'Giao tận nơi' ? ` · ${order.address}` : ''}

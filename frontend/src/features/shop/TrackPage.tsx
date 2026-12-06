@@ -160,7 +160,9 @@ function TrackedOrder({ token }: { token: string }) {
   const orderQuery = useTrackedOrder(token)
   const order = orderQuery.data
   const placed = (location.state as { placed?: boolean } | null)?.placed
-  const canTransfer = !!order && order.status !== 'Đã hủy' && order.due > 0 && order.status !== 'Chờ xác nhận'
+  // Khách chọn trả khi nhận hàng thì không hiện QR; đơn chưa có trường này (cũ) vẫn hiện như trước.
+  const canTransfer =
+    !!order && order.paymentMethod !== 'COD' && order.status !== 'Đã hủy' && order.due > 0 && order.status !== 'Chờ xác nhận'
   // Mã thanh toán SePay để tiền vào tự khớp đơn; hỏi lại vài giây một lần để thấy đã thanh toán.
   const paymentRequest = useTrackedPaymentRequest(token, canTransfer).data
   useEffect(() => {

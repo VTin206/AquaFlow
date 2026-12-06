@@ -258,4 +258,6 @@ export type PublicOrder = Pick<
   paid: number
   due: number
   createdAt?: string
+  /** Cách khách chọn trả tiền (đơn web); thiếu thì coi như chưa rõ và vẫn cho chuyển khoản. */
+  paymentMethod?: 'COD' | 'TRANSFER'
 }

@@ -9,7 +9,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import { useStaff } from '@/features/auth/useStaff'
 import { Money } from '@/shared/components/Money'
 import { QueryError } from '@/shared/components/QueryError'
-import { currency } from '@/shared/utils/format'
+import { currency, formatPhone } from '@/shared/utils/format'
 import { dueTone } from '@/shared/utils/money'
 import { modalWidth } from '@/shared/utils/modal'
 import { invalidateLiveData } from '@/features/live/invalidateLiveData'
@@ -192,7 +192,7 @@ function DriverTrip({ trip }: { trip: DeliveryTrip }) {
           {order.recipientPhone && (
             <li>
               <Phone size={15} />
-              <a href={`tel:${order.recipientPhone}`}>{order.recipientPhone}</a>
+              <a href={`tel:${order.recipientPhone}`}>{formatPhone(order.recipientPhone)}</a>
             </li>
           )}
           {order.requestedDeliveryAt && (

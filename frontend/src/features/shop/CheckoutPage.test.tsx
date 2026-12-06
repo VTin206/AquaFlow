@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   user: null as null | { name: string; role: string; email?: string; phone?: string | null },
   profile: null as null | { customer: string; phone: string; address: string; area: string },
   mutateAsync: vi.fn(),
+  clear: vi.fn(),
   bank: undefined as undefined | { bankName: string; bankAccount: string; bankHolder: string },
   bottleTypeId: undefined as number | undefined,
 }))
@@ -31,7 +32,7 @@ vi.mock('./cart', () => ({
   readProfile: () => mocks.profile,
   saveProfile: vi.fn(),
   useCart: () => [{ productId: '1', quantity: 2 }],
-  useCartActions: () => ({ clear: vi.fn() }),
+  useCartActions: () => ({ clear: mocks.clear }),
 }))
 vi.mock('./shopService', () => ({
   useShopContact: () => ({ openingHours: '6:00 – 21:00 hằng ngày' }),
@@ -44,11 +45,11 @@ vi.mock('./shopService', () => ({
   useTransferAccount: () => mocks.bank,
 }))
 
-const renderPage = () =>
+const renderPage = (state?: unknown) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <App>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[{ pathname: '/checkout', state }]}>
           <CheckoutPage />
         </MemoryRouter>
       </App>
@@ -102,6 +103,33 @@ beforeEach(() => {
   mocks.bank = { bankName: 'MB', bankAccount: '123', bankHolder: 'AQUAFLOW' }
   mocks.mutateAsync.mockReset()
   mocks.mutateAsync.mockResolvedValue({ id: 5, orderCode: 'AF-5' })
+  mocks.clear.mockClear()
+})
+
+test('mua ngay chỉ đặt sản phẩm đã chọn và giữ nguyên giỏ hàng', async () => {
+  renderPage({ buyNow: { productId: '1', quantity: 3 } })
+  await fillDelivery()
+  type('Tên người nhận', 'Khách Mua Ngay')
+  type('Số điện thoại', '0901234567')
+
+  await placeOrder()
+
+  await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+  expect(mocks.mutateAsync.mock.calls[0][0].lines).toEqual([{ productId: '1', quantity: 3 }])
+  expect(mocks.clear).not.toHaveBeenCalled()
+})
+
+test('đặt từ giỏ hàng thì đặt cả giỏ rồi xóa giỏ', async () => {
+  renderPage()
+  await fillDelivery()
+  type('Tên người nhận', 'Khách Giỏ')
+  type('Số điện thoại', '0901234567')
+
+  await placeOrder()
+
+  await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+  expect(mocks.mutateAsync.mock.calls[0][0].lines).toEqual([{ productId: '1', quantity: 2 }])
+  expect(mocks.clear).toHaveBeenCalled()
 })
 
 test('chọn địa chỉ đã lưu điền người nhận và địa chỉ vào đơn thật', async () => {

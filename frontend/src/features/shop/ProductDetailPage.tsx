@@ -88,15 +88,15 @@ export function ProductDetailPage() {
                 >
                   Thêm vào giỏ
                 </Button>
-                {/* Mua ngay: thêm vào giỏ rồi sang thẳng trang thanh toán. */}
+                {/* Mua ngay: sang thẳng trang thanh toán chỉ với sản phẩm này, không đụng tới giỏ. */}
                 <Button
+                  className="af-shop-buy-now"
                   type="primary"
                   size="large"
                   icon={<Zap size={17} />}
                   disabled={product.available === false}
                   onClick={() => {
-                    actions.add(product.id, quantity)
-                    navigate('/checkout')
+                    navigate('/checkout', { state: { buyNow: { productId: product.id, quantity } } })
                   }}
                 >
                   Mua ngay

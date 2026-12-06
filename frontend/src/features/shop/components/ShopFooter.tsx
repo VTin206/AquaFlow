@@ -2,6 +2,7 @@ import { ArrowRight, Clock3, Mail, MapPin, Phone, ShieldCheck, Truck } from 'luc
 import { Link, useLocation } from 'react-router'
 import { loginReturnState } from '@/features/auth/accountAccess'
 import { usePublishedArticles } from '@/features/articles/useArticles'
+import { formatPhone } from '@/shared/utils/format'
 
 type Props = {
   /** Thông tin liên hệ công khai (lấy từ /store-profile); thiếu thì ẩn phần liên hệ. */
@@ -101,7 +102,7 @@ export function ShopFooter({ contact }: Props) {
               )}
               {tel && (
                 <li>
-                  <Phone size={15} aria-hidden /> <a href={`tel:${tel}`}>{contact?.phone}</a>
+                  <Phone size={15} aria-hidden /> <a href={`tel:${tel}`}>{formatPhone(contact?.phone)}</a>
                 </li>
               )}
               {contact?.email && (

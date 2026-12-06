@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render as baseRender, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CartDrawer } from './CartDrawer'
+
+// Ngăn giỏ lấy giá cọc vỏ bằng React Query; sản phẩm giả không có loại vỏ nên không gọi mạng.
+const render = (ui: ReactElement) =>
+  baseRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
 
 const mocks = vi.hoisted(() => ({ empty: false }))
 vi.mock('../cart', () => ({

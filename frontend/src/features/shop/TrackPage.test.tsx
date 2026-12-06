@@ -38,7 +38,7 @@ const renderPage = () =>
     </App>,
   )
 
-const renderPlacedOrder = (status: PublicOrder['status']) => {
+const renderPlacedOrder = (status: PublicOrder['status'], paymentMethod?: PublicOrder['paymentMethod']) => {
   const order: PublicOrder = {
     id: 'AF-TEST01',
     customer: 'Khách Test',
@@ -52,6 +52,7 @@ const renderPlacedOrder = (status: PublicOrder['status']) => {
     deliveryFee: 0,
     trackingToken: 'test-token',
     createdAt: '2026-11-20T10:00:00Z',
+    paymentMethod,
   }
 
   vi.mocked(useTrackedOrder).mockReturnValue({
@@ -153,6 +154,21 @@ test('đơn đang chuẩn bị không yêu cầu khách chờ xác nhận', () =
   expect(screen.getByText('Lưu lại trang này hoặc mã đơn để theo dõi trạng thái đơn hàng.')).toBeTruthy()
 
   expect(screen.queryByText(/Cửa hàng sẽ gọi xác nhận trong giờ làm việc/)).toBeNull()
+})
+
+test('khách chọn trả tiền mặt thì không hiện khung chuyển khoản', () => {
+  renderPlacedOrder('Đã xác nhận', 'COD')
+
+  expect(screen.queryByText('Chuyển khoản')).toBeNull()
+})
+
+test('khách chọn chuyển khoản hoặc đơn chưa có trường này thì vẫn hiện khung chuyển khoản', () => {
+  renderPlacedOrder('Đã xác nhận', 'TRANSFER')
+  expect(screen.getByText('Chuyển khoản')).toBeTruthy()
+  cleanup()
+
+  renderPlacedOrder('Đã xác nhận')
+  expect(screen.getByText('Chuyển khoản')).toBeTruthy()
 })
 
 const summary = (id: string, token: string, status: PublicOrder['status'] = 'Đang giao') => ({

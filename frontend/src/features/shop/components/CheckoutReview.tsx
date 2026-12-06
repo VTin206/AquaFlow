@@ -52,7 +52,15 @@ export function CheckoutReview({ lines, subtotal, fee, feeDetail, shellPicker, d
         </div>
         <div>
           <dt>Phí giao</dt>
-          <dd>{fee === null ? 'Chưa có báo phí' : fee === 0 ? 'Miễn phí' : <span className="af-money">{currency(fee)}</span>}</dd>
+          <dd>
+            {fee === null ? (
+              'Chưa có báo phí'
+            ) : fee === 0 ? (
+              <span className="af-checkout-free">Miễn phí</span>
+            ) : (
+              <span className="af-money">{currency(fee)}</span>
+            )}
+          </dd>
         </div>
         {feeDetail}
         {deposit && deposit.status !== 'none' && (

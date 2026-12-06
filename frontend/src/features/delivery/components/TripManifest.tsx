@@ -1,5 +1,5 @@
 import { PrintHeader } from '@/shared/print/PrintHeader'
-import { currency, printDate } from '@/shared/utils/format'
+import { currency, printDate, formatPhone } from '@/shared/utils/format'
 import { jugCount, knownAmountDue, type Order } from '@/features/orders/types'
 import type { StoreSettings } from '@/features/settings/types'
 import type { Trip } from '../types'
@@ -22,7 +22,12 @@ export function TripManifest({ trip, stops, settings }: { trip: Trip; stops: Ord
           Số điểm giao: <strong>{stops.length}</strong>
         </span>
         <span>
-          Tổng cần thu: <strong>{hasUnknownDue ? 'từ ' : ''}{currency(totalDue)}</strong> · Bình: <strong>{totalJugs}</strong>
+          Tổng cần thu:{' '}
+          <strong>
+            {hasUnknownDue ? 'từ ' : ''}
+            {currency(totalDue)}
+          </strong>{' '}
+          · Bình: <strong>{totalJugs}</strong>
         </span>
       </section>
       <table className="af-doc-table">
@@ -46,7 +51,7 @@ export function TripManifest({ trip, stops, settings }: { trip: Trip; stops: Ord
                 <br />
                 {order.customer}
                 <br />
-                {order.phone}
+                {formatPhone(order.phone)}
               </td>
               <td>
                 {order.address}

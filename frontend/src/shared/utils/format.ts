@@ -33,3 +33,16 @@ export const relativeDateTime = (iso: string, now = new Date()) => {
   const day = `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`
   return date.getFullYear() === now.getFullYear() ? `${day} ${timeOf(date)}` : `${day}/${date.getFullYear()}`
 }
+
+/**
+ * Số điện thoại để hiển thị: di động 10 số tách 4-3-3 (0378 786 152), số bàn 11 số tách 3-4-4 (028 3456 7890).
+ * Chỉ đổi cách hiển thị; số đã che (có *), số lạ hoặc rỗng giữ nguyên. Link tel: vẫn dùng số gốc.
+ */
+export function formatPhone(phone?: string | null): string {
+  const raw = phone?.trim() ?? ''
+  if (!raw || /[^\d\s().+-]/.test(raw)) return raw
+  const digits = raw.replace(/\D/g, '').replace(/^84(?=\d{9,10}$)/, '0')
+  if (/^0\d{9}$/.test(digits)) return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`
+  if (/^02\d{9}$/.test(digits)) return `${digits.slice(0, 3)} ${digits.slice(3, 7)} ${digits.slice(7)}`
+  return raw
+}

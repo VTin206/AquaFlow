@@ -15,9 +15,10 @@ import {
 import { Link } from 'react-router'
 import { articleDate } from '@/features/articles/articleApi'
 import { usePublishedArticles } from '@/features/articles/useArticles'
-import { ArticleIcon } from '@/features/articles/articleIcons'
+import { DELIVERY_AREA } from '@/shared/address/hcmWards'
 import { productCutoutImage } from '@/features/inventory/productImages'
 import type { ShopProduct } from '../shopService'
+import { formatPhone } from '@/shared/utils/format'
 
 type Props = {
   phone?: string
@@ -44,6 +45,14 @@ export function ShopIntro({ phone, products, onShop }: Props) {
   // Khung tin cạnh banner chỉ đủ chỗ cho vài bài mới nhất.
   const newsItems = (news.data ?? []).slice(0, 5)
 
+  // Số liệu dưới banner lấy từ danh mục thật (không dùng con số quảng cáo).
+  const available = products.filter((product) => product.available !== false)
+  const brandCount = new Set(available.map((product) => product.brand).filter(Boolean)).size
+  const stats = [
+    { value: available.length, label: 'sản phẩm đang bán' },
+    { value: brandCount, label: 'thương hiệu' },
+    { value: 'TP.HCM', label: 'giao tận nơi' },
+  ].filter((stat) => stat.value)
   const promos = [
     { icon: <Truck size={20} />, title: 'Giao tận nơi', text: 'Bình 19L, thùng chai giao tới nhà, văn phòng.' },
     { icon: <UserRoundCheck size={20} />, title: 'Không cần tài khoản', text: 'Chỉ cần tên, số điện thoại và địa chỉ.' },
@@ -67,28 +76,44 @@ export function ShopIntro({ phone, products, onShop }: Props) {
         <div className="af-shop-banner-slider" role="region" aria-label="Banner giới thiệu cửa hàng">
           <section className="af-shop-banner" aria-label="Giới thiệu cửa hàng">
             <div className="af-shop-banner-copy">
+              <span className="af-shop-banner-badge">
+                <span aria-hidden /> Giao tận nơi tại {DELIVERY_AREA}
+              </span>
               <h1>
                 Nước uống sạch
                 <br />
-                giao tận nhà
+                <span className="af-shop-banner-accent">giao tận nhà</span>
               </h1>
-              <p>Bình 19L, nước suối đóng chai, nước khoáng từ các thương hiệu quen thuộc. Đặt vài bước, cửa hàng giao tới tận cửa.</p>
+              <p>
+                Bình 19L, nước suối đóng chai, nước khoáng từ các thương hiệu quen thuộc. Đặt vài bước, cửa hàng{' '}
+                <strong>giao tới tận cửa</strong>.
+              </p>
               <div className="af-shop-banner-actions">
                 <Button type="primary" size="large" icon={<ShoppingCart size={18} />} onClick={onShop}>
                   Đặt nước ngay
                 </Button>
                 {tel ? (
-                  <Button size="large" ghost icon={<Phone size={18} />} href={`tel:${tel}`}>
-                    {phone}
+                  <Button size="large" icon={<Phone size={18} />} href={`tel:${tel}`}>
+                    {formatPhone(phone)}
                   </Button>
                 ) : (
                   <Link to="/track">
-                    <Button size="large" ghost icon={<PackageSearch size={18} />}>
+                    <Button size="large" icon={<PackageSearch size={18} />}>
                       Tra cứu đơn
                     </Button>
                   </Link>
                 )}
               </div>
+              {available.length > 0 && (
+                <dl className="af-shop-banner-stats">
+                  {stats.map((stat) => (
+                    <div key={stat.label}>
+                      <dt>{stat.value}</dt>
+                      <dd>{stat.label}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </div>
             <div className={`af-shop-banner-art ${showcase.length ? '' : 'is-empty'}`}>
               <span className="af-shop-bubble is-a" aria-hidden />
@@ -102,6 +127,7 @@ export function ShopIntro({ phone, products, onShop }: Props) {
                   speed={650}
                   effect="fade"
                   arrows
+                  draggable
                   pauseOnHover={false}
                   pauseOnFocus={false}
                   pauseOnDotsHover={false}
@@ -137,17 +163,13 @@ export function ShopIntro({ phone, products, onShop }: Props) {
           ) : newsItems.length === 0 ? (
             <p className="af-shop-news-empty">Chưa có tin mới.</p>
           ) : null}
-          <ul>
+          {/* Mọi tin cùng một kiểu: ngày nhỏ ở trên, tiêu đề tối đa 2 dòng. */}
+          <ul className="af-shop-news-list">
             {newsItems.map((article) => (
               <li key={article.slug}>
                 <Link to={`/shop/news/${article.slug}`}>
-                  <span className="af-shop-news-thumb" aria-hidden>
-                    <ArticleIcon name={article.icon} size={24} />
-                  </span>
-                  <span className="af-shop-news-text">
-                    <strong>{article.title}</strong>
-                    {article.publishedOn && <small>{articleDate(article.publishedOn)}</small>}
-                  </span>
+                  {article.publishedOn && <small>{articleDate(article.publishedOn)}</small>}
+                  <strong>{article.title}</strong>
                 </Link>
               </li>
             ))}
