@@ -9,6 +9,8 @@ export type LiveTrackedOrder = {
   status: LiveOrder['status']
   fulfillmentType: LiveOrder['fulfillmentType']
   paymentStatus: LiveOrder['paymentStatus']
+  /** Cách khách chọn trả tiền; null/thiếu ở đơn cũ hoặc đơn tại quầy. */
+  paymentMethod?: LiveOrder['paymentMethod']
   deliveryFailed: boolean
   recipientName: string | null
   recipientPhone: string | null
@@ -87,6 +89,7 @@ export const toPublicOrder = (order: LiveTrackedOrder): PublicOrder => ({
   createdAt: order.createdAt,
   deliveredAt: order.deliveredAt ?? undefined,
   trackingToken: order.trackingToken,
+  paymentMethod: order.paymentMethod ?? undefined,
 })
 
 export const toTrackedOrderSummary = (order: LiveTrackedOrderSummary): TrackedOrderSummary => ({
