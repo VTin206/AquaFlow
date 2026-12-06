@@ -3492,3 +3492,39 @@
     white-space: nowrap;
   }
 }
+/* Nhãn nhỏ phía trên tiêu đề banner. */
+.af-shop-banner-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid #bae8fd;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--shop-ink);
+  font-size: var(--af-fs-sm);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(10, 37, 64, 0.05);
+}
+.af-shop-banner-badge > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00b4d8;
+  animation: af-shop-badge-pulse 2s ease-in-out infinite;
+}
+@keyframes af-shop-badge-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .af-shop-banner-badge > span {
+    animation: none;
+  }
+}

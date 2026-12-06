@@ -15,6 +15,7 @@ import {
 import { Link } from 'react-router'
 import { articleDate } from '@/features/articles/articleApi'
 import { usePublishedArticles } from '@/features/articles/useArticles'
+import { DELIVERY_AREA } from '@/shared/address/hcmWards'
 import { productCutoutImage } from '@/features/inventory/productImages'
 import type { ShopProduct } from '../shopService'
 import { formatPhone } from '@/shared/utils/format'
@@ -75,6 +76,9 @@ export function ShopIntro({ phone, products, onShop }: Props) {
         <div className="af-shop-banner-slider" role="region" aria-label="Banner giới thiệu cửa hàng">
           <section className="af-shop-banner" aria-label="Giới thiệu cửa hàng">
             <div className="af-shop-banner-copy">
+              <span className="af-shop-banner-badge">
+                <span aria-hidden /> Giao tận nơi tại {DELIVERY_AREA}
+              </span>
               <h1>
                 Nước uống sạch
                 <br />
