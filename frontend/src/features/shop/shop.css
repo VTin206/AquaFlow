@@ -3606,3 +3606,18 @@
   background: linear-gradient(90deg, #0096c7, #0077b6);
   box-shadow: 0 12px 26px -8px rgba(0, 150, 199, 0.6);
 }
+/* Đầu ngăn giỏ: icon + tiêu đề bên trái, dấu đóng bên phải, nền xanh rất nhạt và đường kẻ dưới. */
+.ant-drawer:has(.af-shop-cart-title) .ant-drawer-header {
+  background: #f0faff;
+  border-bottom: 1px solid #dbeef7;
+}
+.af-shop-cart-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--shop-ink, var(--af-text-strong));
+  font-weight: 700;
+}
+.af-shop-cart-title svg {
+  color: var(--shop-primary);
+}
