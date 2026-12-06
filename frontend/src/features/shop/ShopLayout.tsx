@@ -96,7 +96,7 @@ export function ShopLayout() {
           </Dropdown>
         </div>
       </div>
-      <header ref={header} className={`af-shop-header${atTop ? ' is-at-top' : ''}`}>
+      <header ref={header} className={`af-shop-header${atTop ? ' is-at-top' : ''}${location.pathname === '/shop' ? ' is-home' : ''}`}>
         <div className="af-shop-header-inner">
           <Link to="/shop" className="af-shop-brand" onClick={goHome} aria-label="AquaFlow - Trang chủ cửa hàng">
             <img className="af-brand-logo" src="/images/aquaflow-logo.png" alt="AquaFlow" />

@@ -3429,7 +3429,6 @@
   background:
     radial-gradient(circle at 72% 40%, rgba(54, 179, 220, 0.2), transparent 42%),
     linear-gradient(180deg, #e6f5fc 0%, #f3fafd 60%, var(--shop-surface-muted) 100%);
-  border-bottom: 1px solid #dbeef7;
 }
 .af-shop-intro .af-shop-banner-slider,
 .af-shop-intro .af-shop-banner {
@@ -3452,5 +3451,14 @@
   box-shadow: 0 6px 20px rgba(10, 37, 64, 0.06);
 }
 .af-shop-header.is-at-top {
+  box-shadow: none;
+}
+/* Trang chủ, đầu trang: thanh menu cùng màu mép trên banner, không viền, không bóng, nên menu và banner liền một khối.
+   Cuộn xuống thì trở lại kính mờ; các trang khác không đổi. */
+.af-shop-header.is-home.is-at-top {
+  background: #e6f5fc;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
   box-shadow: none;
 }
