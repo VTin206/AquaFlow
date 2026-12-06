@@ -156,14 +156,13 @@ export function ShopIntro({ phone, products, onShop }: Props) {
           ) : newsItems.length === 0 ? (
             <p className="af-shop-news-empty">Chưa có tin mới.</p>
           ) : null}
-          {/* Tin mới nhất nổi bật kèm tóm tắt; các tin sau chỉ tiêu đề và ngày. */}
+          {/* Mọi tin cùng một kiểu: ngày nhỏ ở trên, tiêu đề tối đa 2 dòng. */}
           <ul className="af-shop-news-list">
-            {newsItems.map((article, index) => (
-              <li key={article.slug} className={index === 0 ? 'is-featured' : undefined}>
+            {newsItems.map((article) => (
+              <li key={article.slug}>
                 <Link to={`/shop/news/${article.slug}`}>
-                  <strong>{article.title}</strong>
-                  {index === 0 && article.summary && <span className="af-shop-news-summary">{article.summary}</span>}
                   {article.publishedOn && <small>{articleDate(article.publishedOn)}</small>}
+                  <strong>{article.title}</strong>
                 </Link>
               </li>
             ))}

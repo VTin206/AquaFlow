@@ -3398,3 +3398,12 @@
   margin-bottom: 16px;
   font-size: var(--af-fs-md);
 }
+/* Tin mới: mọi tin cùng kiểu, ngày nhỏ màu xanh ở trên làm điểm neo khi đọc lướt. */
+.af-shop-news-list small {
+  color: var(--shop-primary);
+  font-size: var(--af-fs-sm);
+  font-weight: 600;
+}
+.af-shop-news-list strong {
+  font-size: var(--af-fs-md);
+}
