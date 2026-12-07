@@ -83,6 +83,50 @@ public class MessageOrderService {
         this.phoneVerification = phoneVerification;
     }
 
+    public Optional<ManualOrderPreview> previewManualOrder(String content) {
+        String text = validateText(content);
+        OrderMessageParser.ParsedMessage parsed;
+        try {
+            parsed = parser.parse(text);
+        } catch (RuntimeException exception) {
+            return Optional.empty();
+        }
+
+        if (!validParserOutput(parsed)) {
+            return Optional.empty();
+        }
+        if (isEmpty(parsed)) {
+            throw new BadRequestException("Không tìm thấy thông tin đặt hàng trong tin nhắn.");
+        }
+
+        List<Product> catalog = products.findByActive(true);
+        List<ManualOrderItem> items = parsed.items().stream()
+                .map(item -> previewItem(catalog, item))
+                .toList();
+        return Optional.of(new ManualOrderPreview(parsed, items));
+    }
+
+    private static ManualOrderItem previewItem(
+            List<Product> catalog, OrderMessageParser.RequestedItem item) {
+        List<Product> matches = matchProducts(catalog, item.productText());
+        if (matches.size() == 1) {
+            Product product = matches.getFirst();
+            return new ManualOrderItem(
+                    item.productText(), item.quantity(), product.getId(), product.getName(), null);
+        }
+
+        String warning = matches.isEmpty()
+                ? "Không tìm thấy sản phẩm trong danh mục."
+                : "Có nhiều sản phẩm phù hợp. Vui lòng chọn lại.";
+        return new ManualOrderItem(item.productText(), item.quantity(), null, null, warning);
+    }
+
+    public record ManualOrderPreview(
+            OrderMessageParser.ParsedMessage parsed, List<ManualOrderItem> items) {}
+
+    public record ManualOrderItem(
+            String productText, int quantity, Long productId, String productName, String warning) {}
+
     @Transactional
     public List<MessageResponse> sendWebsite(Long userId, String content) {
         Conversation conversation = lockWebsite(userId);
@@ -274,29 +318,7 @@ public class MessageOrderService {
         List<String> questions = new ArrayList<>();
         List<Product> catalog = products.findByActive(true);
         for (var item : requested) {
-            String term = normalizeProduct(item.productText());
-            List<Product> exact =
-                    catalog.stream()
-                            .filter(
-                                    product ->
-                                            normalizeProduct(product.getName()).equals(term)
-                                                    || normalize(product.getSku()).equals(term))
-                            .toList();
-            List<Product> matches =
-                    term.isBlank()
-                            ? List.of()
-                            : exact.isEmpty()
-                                    ? catalog.stream()
-                                            .filter(
-                                                    product ->
-                                                            (" "
-                                                                            + normalizeProduct(
-                                                                                    product
-                                                                                            .getName())
-                                                                            + " ")
-                                                                    .contains(" " + term + " "))
-                                            .toList()
-                                    : exact;
+            List<Product> matches = matchProducts(catalog, item.productText());
             if (matches.isEmpty()) {
                 questions.add("Chưa tìm thấy “" + item.productText() + "” trong danh mục.");
             } else if (matches.size() > 1) {
@@ -317,6 +339,26 @@ public class MessageOrderService {
                         .map(entry -> new OrderDraftItem(entry.getKey(), entry.getValue()))
                         .toList());
         draft.setProductQuestions(questions.isEmpty() ? null : String.join("\n", questions));
+    }
+
+    private static List<Product> matchProducts(List<Product> catalog, String productText) {
+        String term = normalizeProduct(productText);
+        if (term.isBlank()) {
+            return List.of();
+        }
+
+        List<Product> exact = catalog.stream()
+                .filter(product -> normalizeProduct(product.getName()).equals(term)
+                        || normalize(product.getSku()).equals(term))
+                .toList();
+        if (!exact.isEmpty()) {
+            return exact;
+        }
+
+        String phrase = " " + term + " ";
+        return catalog.stream()
+                .filter(product -> (" " + normalizeProduct(product.getName()) + " ").contains(phrase))
+                .toList();
     }
 
     private String updateStatusAndSummarize(OrderDraft draft, Conversation conversation) {
