@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, App, AutoComplete, Button, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Segmented, Select } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { useStaff } from '@/features/auth/useStaff'
+import { useMutation } from '@tanstack/react-query'
 import { customerCode, type Customer } from '@/features/customers/types'
 import { useCustomer, useCustomerSearch } from '@/features/customers/useCustomers'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
@@ -10,6 +12,7 @@ import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { focusNextOnEnter } from '@/shared/utils/forms'
 import { currency } from '@/shared/utils/format'
 import { phoneDigits } from '@/shared/utils/search'
+import { manualIntakeValues, previewManualOrder } from '../manualOrderIntake'
 import { useOrderList } from '../orderData'
 import {
   addQuickLine,
@@ -63,7 +66,16 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
   const { data: orders = [] } = useOrderList()
   const submit = useSubmitIntake()
   const saveEdit = useSaveOrderEdit()
+  const staff = useStaff()
+  const canPasteMessage = staff?.role === 'ADMIN' && !editing
+  const [showMessageInput, setShowMessageInput] = useState(false)
+  const [pastedMessage, setPastedMessage] = useState('')
+  const [previewWarnings, setPreviewWarnings] = useState<string[]>([])
+  const [preservePastedContact, setPreservePastedContact] = useState(false)
+  const submitLock = useRef(false)
+  const preview = useMutation({ mutationFn: previewManualOrder })
   const saving = submit.isPending || saveEdit.isPending
+  const busy = saving || preview.isPending
 
   // Khách theo số đang gõ; mở từ hồ sơ thì giữ đúng khách đó cho đến khi nhân viên đổi số.
   const [typedPhone, setTypedPhone] = useState(defaultCustomer?.phone ?? '')
@@ -89,7 +101,11 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
   // Khách quen đã đủ tên và địa chỉ thì thu gọn thành một dòng; đổi khách tự thu gọn lại vì `editingFor` chỉ khớp khách đang sửa.
   const [editingFor, setEditingFor] = useState<string>()
   const contactCollapsed =
-    Boolean(customer) && editingFor !== customer?.id && Boolean(recipient.trim()) && (!delivery || Boolean(address.trim()))
+    !preservePastedContact &&
+    Boolean(customer) &&
+    editingFor !== customer?.id &&
+    Boolean(recipient.trim()) &&
+    (!delivery || Boolean(address.trim()))
 
   const productOf = (id?: string) => products.find((product) => product.id === id)
   const hasJugs = lines.some((line) => productOf(line?.productId)?.unit === 'Bình')
@@ -126,11 +142,11 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
     const hadCustomer = filledFor.current !== undefined
     filledFor.current = customer?.id
     addressFilledFor.current = undefined
-    if (customer || hadCustomer) form.setFieldsValue({ customer: customer?.name ?? '', address: '', area: '' })
+    if (!preservePastedContact && (customer || hadCustomer)) form.setFieldsValue({ customer: customer?.name ?? '', address: '', area: '' })
   })
   // Tự điền địa chỉ mặc định, mỗi khách một lần để không đè phần nhân viên đã sửa.
   useEffect(() => {
-    if (editing || !delivery || !customer || !addresses || addressFilledFor.current === customer.id) return
+    if (editing || preservePastedContact || !delivery || !customer || !addresses || addressFilledFor.current === customer.id) return
     addressFilledFor.current = customer.id
     const saved = addresses.find((item) => item.isDefault)
     if (saved) applyAddress(saved)
@@ -145,6 +161,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
     if (key === orderFilledFor.current) return
     const hadOrder = orderFilledFor.current !== undefined
     orderFilledFor.current = key
+    if (preservePastedContact) return
     if (contactOrder) {
       const { customer: name, address: line, area: place } = form.getFieldsValue(['customer', 'address', 'area'])
       form.setFieldsValue({
@@ -170,15 +187,35 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
     else message.success(`Đã điền theo đơn ${order.code ?? order.id}. Kiểm tra lại rồi tạo đơn.`)
   }
 
+  const fillFromMessage = () => {
+    const content = pastedMessage.trim()
+    if (!content || busy || !canPasteMessage) return
+
+    preview.mutate(content, {
+      onSuccess: (result) => {
+        const { values, warnings } = manualIntakeValues(result, products)
+        setPreservePastedContact(true)
+        if (values.phone) {
+          setPinned(undefined)
+          setTypedPhone(values.phone)
+        }
+        form.setFieldsValue(values)
+        setPreviewWarnings(warnings)
+        setShowMessageInput(false)
+        message.success('Đã điền thông tin từ tin nhắn. Kiểm tra lại trước khi tạo đơn.')
+      },
+    })
+  }
+
   const suggestions = !customer && typed.length >= 2 ? contactSuggestions(customers, orders, typed) : []
   const isNewPhone = !customer && !lastOrder && phoneDigits(typed).length >= 10
   const customerFacts = customer
     ? [
-        customerCode(customer),
-        `${customer.orders} đơn`,
-        `đang giữ ${customer.bottlesHeld} vỏ`,
-        ...(customer.debt > 0 ? [`còn nợ ${currency(customer.debt)}`] : []),
-      ].join(' · ')
+      customerCode(customer),
+      `${customer.orders} đơn`,
+      `đang giữ ${customer.bottlesHeld} vỏ`,
+      ...(customer.debt > 0 ? [`còn nợ ${currency(customer.debt)}`] : []),
+    ].join(' · ')
     : ''
 
   return (
@@ -189,11 +226,11 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
       styles={modalScrollBody}
       okText={editing ? 'Lưu thay đổi' : 'Tạo đơn chờ xác nhận'}
       cancelText="Hủy"
-      okButtonProps={{ disabled: loadingProducts || Boolean(productsError) }}
+      okButtonProps={{ disabled: loadingProducts || Boolean(productsError) || preview.isPending }}
       confirmLoading={saving}
       onOk={() => form.submit()}
-      onCancel={saving ? undefined : cancel}
-      mask={{ closable: !saving }}
+      onCancel={busy ? undefined : cancel}
+      mask={{ closable: !busy }}
       footer={(_, { OkBtn, CancelBtn }) => (
         <ModalTotalFooter label="Tiền hàng dự kiến" value={currency(goods)}>
           <CancelBtn />
@@ -208,47 +245,99 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
           name="order-intake"
           form={form}
           layout="vertical"
-          disabled={saving}
+          disabled={busy}
           scrollToFirstError={{ block: 'center', focus: true }}
           onKeyDown={focusNextOnEnter}
           initialValues={
             editing
               ? intakeValuesOf(editing)
               : {
-                  phone: defaultCustomer?.phone,
-                  customer: defaultCustomer?.name,
-                  method: 'Giao tận nơi',
-                  channel: 'Điện thoại',
-                  lines: [{ quantity: 1 }],
-                }
+                phone: defaultCustomer?.phone,
+                customer: defaultCustomer?.name,
+                method: 'Giao tận nơi',
+                channel: 'Điện thoại',
+                lines: [{ quantity: 1 }],
+              }
           }
           // Lỗi nằm ở phần đang thu gọn thì mở ra để nhân viên thấy.
           onFinishFailed={() => setEditingFor(customer?.id)}
-          onFinish={(values) =>
-            editing
-              ? saveEdit.mutate(
-                  { id: editing.id, values },
-                  {
-                    onSuccess: () => {
-                      message.success(`Đã lưu đơn ${editing.orderCode}.`)
-                      onClose()
-                    },
-                    onError: (error) => message.error(error.message),
+          onFinish={(values) => {
+            if (busy || submitLock.current) return
+            if (editing) {
+              saveEdit.mutate(
+                { id: editing.id, values },
+                {
+                  onSuccess: () => {
+                    message.success(`Đã lưu đơn ${editing.orderCode}.`)
+                    onClose()
                   },
-                )
-              : submit.mutate(
-                  { values, customerId: customer?.id },
-                  {
-                    onSuccess: ({ id, code }) => {
-                      message.success(`Đã tạo đơn ${code}. Đơn đang chờ xác nhận.`)
-                      onClose()
-                      onCreated?.(id)
-                    },
-                    onError: (error) => message.error(error.message),
-                  },
-                )
-          }
+                  onError: (error) => message.error(error.message),
+                },
+              )
+              return
+            }
+
+            submitLock.current = true
+            submit.mutate(
+              { values, customerId: customer?.id },
+              {
+                onSuccess: ({ id, code }) => {
+                  message.success(`Đã tạo đơn ${code}. Đơn đang chờ xác nhận.`)
+                  onClose()
+                  onCreated?.(id)
+                },
+                onError: (error) => message.error(error.message),
+                onSettled: () => {
+                  submitLock.current = false
+                },
+              },
+            )
+          }}
         >
+          {canPasteMessage && (
+            <FormSection title="Nhập từ tin nhắn">
+              {!showMessageInput ? (
+                <Button onClick={() => setShowMessageInput(true)}>Dán tin nhắn</Button>
+              ) : (
+                <>
+                  <Form.Item label="Tin nhắn đặt hàng" htmlFor="manual-order-message" style={{ marginBottom: 12 }}>
+                    <TextArea
+                      id="manual-order-message"
+                      value={pastedMessage}
+                      onChange={(event) => setPastedMessage(event.target.value)}
+                      placeholder="Dán nội dung đặt hàng của khách"
+                      maxLength={2000}
+                      rows={3}
+                    />
+                  </Form.Item>
+                  {preview.error && <Alert type="error" showIcon title={preview.error.message} style={{ marginBottom: 12 }} />}
+                  <Button
+                    type="primary"
+                    loading={preview.isPending}
+                    disabled={!pastedMessage.trim() || loadingProducts}
+                    onClick={fillFromMessage}
+                  >
+                    Phân tích và điền form
+                  </Button>
+                </>
+              )}
+              {previewWarnings.length > 0 && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  title="Cần kiểm tra trước khi tạo đơn"
+                  description={
+                    <ul>
+                      {previewWarnings.map((warning, index) => (
+                        <li key={index}>{warning}</li>
+                      ))}
+                    </ul>
+                  }
+                  style={{ marginTop: 12 }}
+                />
+              )}
+            </FormSection>
+          )}
           {customersQuery.isError && (
             <Alert
               type="warning"
@@ -278,6 +367,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                     options={suggestions}
                     placeholder="Nhập số điện thoại hoặc tên để tìm khách quen"
                     onChange={(value: string) => {
+                      setPreservePastedContact(false)
                       setTypedPhone(value ?? '')
                       setPinned(undefined)
                       // Đang gõ dở thì chưa báo lỗi; rời ô hoặc tạo đơn mới kiểm tra.
@@ -436,11 +526,11 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                                   options={[
                                     ...(keepLegacy
                                       ? [
-                                          {
-                                            value: 'legacy',
-                                            label: `Giữ giờ cũ ${withWindowEnd(legacy.format('HH:mm'), legacyUntil?.toISOString())}`,
-                                          },
-                                        ]
+                                        {
+                                          value: 'legacy',
+                                          label: `Giữ giờ cũ ${withWindowEnd(legacy.format('HH:mm'), legacyUntil?.toISOString())}`,
+                                        },
+                                      ]
                                       : []),
                                     ...DELIVERY_SLOTS.map((slot) => ({
                                       value: slot.key,
@@ -495,7 +585,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                                 {
                                   validator: (_, value) =>
                                     value === undefined ||
-                                    lines.filter((line, other) => other !== field.name && line?.productId === value).length === 0
+                                      lines.filter((line, other) => other !== field.name && line?.productId === value).length === 0
                                       ? Promise.resolve()
                                       : Promise.reject(new Error('Sản phẩm đã có ở dòng khác; tăng số lượng thay vì thêm dòng.')),
                                 },
