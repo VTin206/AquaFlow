@@ -63,6 +63,8 @@ class ListSearchPostgresIntegrationTest {
     private long deliveredRecent;
     private long cancelledOld;
     private String pendingPhone;
+    /** Đơn riêng của từng test, xóa cùng các đơn dựng sẵn trong tearDown. */
+    private final List<Long> extraOrders = new java.util.ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -90,7 +92,9 @@ class ListSearchPostgresIntegrationTest {
 
     @AfterEach
     void tearDown() {
-        List<Long> orders = List.of(completedOld, pendingToday, deliveredRecent, cancelledOld);
+        List<Long> orders = new java.util.ArrayList<>(List.of(completedOld, pendingToday, deliveredRecent, cancelledOld));
+        orders.addAll(extraOrders);
+        extraOrders.clear();
         for (Long order : orders) {
             jdbc.update("DELETE FROM payment_allocations WHERE payment_id IN (SELECT id FROM payments WHERE order_id = ?)", order);
             jdbc.update("DELETE FROM payments WHERE order_id = ?", order);
@@ -155,6 +159,22 @@ class ListSearchPostgresIntegrationTest {
         assertThat(ids).contains(pendingToday, deliveredRecent).doesNotContain(completedOld, cancelledOld);
         assertThat(orderService.customerOrders(duc)).extracting(item -> item.order().id())
                 .containsExactly(pendingToday, deliveredRecent, completedOld, cancelledOld);
+    }
+
+    @Test
+    void workingSetDropsOldDeliveredOrdersOnlyOnceFullyPaid() {
+        OffsetDateTime old = OffsetDateTime.now().minusDays(40);
+        long paidOff = order(tran, "DELIVERED", "DELIVERY", "Trần Thị Hoa " + tag, phone(), "1 Hai Bà Trưng " + tag, 60000, old);
+        long stillDue = order(tran, "DELIVERED", "DELIVERY", "Trần Thị Hoa " + tag, phone(), "2 Hai Bà Trưng " + tag, 60000, old);
+        long stillOut = order(tran, "OUT_FOR_DELIVERY", "DELIVERY", "Trần Thị Hoa " + tag, phone(), "3 Hai Bà Trưng " + tag, 60000, old);
+        extraOrders.addAll(List.of(paidOff, stillDue, stillOut));
+        pay(paidOff, "60000");
+        pay(stillDue, "10000");
+
+        List<Long> ids = orderService.workingSet(30).stream().map(item -> item.order().id()).toList();
+
+        // Đã giao và đã thu đủ thì xong việc; còn nợ hoặc chưa giao xong thì vẫn cần xử lý dù tạo đã lâu.
+        assertThat(ids).contains(stillDue, stillOut).doesNotContain(paidOff);
     }
 
     @Test

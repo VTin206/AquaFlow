@@ -53,8 +53,9 @@ nên không cần gọi `/sales/order-balances` để ghép công nợ. `lastAtt
 
 ### `GET /api/v1/sales/orders/working-set?days=30`
 
-Không phân trang: đơn còn việc phải làm (chưa `COMPLETED`, chưa `CANCELLED`) cộng đơn tạo trong `days` ngày gần nhất
-(1–90, mặc định 30). Dùng cho các màn hình vận hành: đếm đơn chờ xác nhận, Tổng quan, giao hàng, gợi ý khi nhận đơn.
+Không phân trang: đơn còn việc phải làm (chưa giao xong và chưa hủy, hoặc `DELIVERED`/`COMPLETED` nhưng còn tiền phải thu
+hoặc phải hoàn) cộng đơn tạo trong `days` ngày gần nhất (1–90, mặc định 30). Đơn đã giao và đã thu đủ, tạo trước `days`
+ngày, không còn trong danh sách; chúng vẫn có ở trang Đơn hàng nhóm "Đã xong" (phân trang ở BE). Dùng cho các màn hình vận hành: đếm đơn chờ xác nhận, Tổng quan, giao hàng, gợi ý khi nhận đơn.
 Kích thước không tăng theo số đơn lịch sử. Mỗi dòng có dạng như `items` ở trên.
 
 ### `GET /api/v1/sales/customers/{id}/orders`
