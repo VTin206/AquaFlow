@@ -69,6 +69,16 @@ class WebOrderAutoConfirmPostgresIntegrationTest {
         assertThat(reserved()).isEqualTo(4);
     }
 
+    @Test void largeGuestOrderWaitsForTheStoreEvenWithEnoughStock() {
+        jdbc.update("UPDATE inventory_balances SET on_hand = 100 WHERE batch_id = ?", batchId);
+        long big = place(OrderService.GUEST_AUTO_CONFIRM_MAX_UNITS + 1);
+        long atLimit = place(OrderService.GUEST_AUTO_CONFIRM_MAX_UNITS);
+        assertThat(status(big)).isEqualTo(OrderStatus.PENDING);
+        assertThat(status(atLimit)).isEqualTo(OrderStatus.CONFIRMED);
+        // Chỉ đơn trong ngưỡng được giữ hàng; đơn lớn chờ nhân viên gọi khách xác nhận.
+        assertThat(reserved()).isEqualTo(OrderService.GUEST_AUTO_CONFIRM_MAX_UNITS);
+    }
+
     @Test void editingAConfirmedOrderMovesTheReservationAndRollsBackWhenShort() {
         long id = place(2);
         var edit = (java.util.function.IntFunction<OrderUpdateRequest>) quantity -> new OrderUpdateRequest("Khách", "0901234567",

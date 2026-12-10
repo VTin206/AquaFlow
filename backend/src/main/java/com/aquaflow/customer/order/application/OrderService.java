@@ -115,9 +115,16 @@ public class OrderService {
                 .orElseThrow(() -> new NotFoundException("Order not found: " + created.id()));
     }
 
+    /**
+     * Đơn vãng lai (không đăng nhập) chỉ tự giữ hàng khi tổng số lượng nhỏ. Đơn lớn hơn ở lại "Chờ xác nhận" để
+     * nhân viên gọi khách trước khi giữ hàng, tránh một đơn giả khóa cả kho.
+     */
+    public static final int GUEST_AUTO_CONFIRM_MAX_UNITS = 20;
+
     @Transactional
     public OrderResponse createForGuest(GuestOrderCreateRequest request) {
-        return autoConfirm(createOrder(
+        long units = request.items().stream().mapToLong(OrderItemRequest::quantity).sum();
+        OrderResponse created = createOrder(
                 request.recipientName(),
                 request.recipientPhone(),
                 request.deliveryAddress(),
@@ -129,7 +136,8 @@ public class OrderService {
                 null,
                 OrderChannel.WEB,
                 FulfillmentType.DELIVERY, request.stairFloor(), request.expectedTotal(),
-                request.requestedDeliveryUntil(), request.paymentMethod()));
+                request.requestedDeliveryUntil(), request.paymentMethod());
+        return units <= GUEST_AUTO_CONFIRM_MAX_UNITS ? autoConfirm(created) : created;
     }
 
     /**

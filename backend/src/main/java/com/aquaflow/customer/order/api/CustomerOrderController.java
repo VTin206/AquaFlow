@@ -20,6 +20,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import com.aquaflow.shared.api.RateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -37,20 +42,29 @@ public class CustomerOrderController {
 
     private static final Logger log = LoggerFactory.getLogger(CustomerOrderController.class);
 
+    /**
+     * Đơn vãng lai không cần đăng nhập: mỗi IP và mỗi số điện thoại chỉ đặt được ít đơn trong 15 phút,
+     * để không ai gửi hàng loạt đơn giả giữ hết hàng trong kho.
+     */
+    static final int GUEST_ORDER_LIMIT = 5;
+
     private final OrderService orderService;
     private final CustomerService customerService;
     private final CustomerAccountService accountService;
     private final com.aquaflow.customer.order.repository.OrderQueryRepository orderQueries;
+    private final RateLimiter guestLimiter;
 
     public CustomerOrderController(
             OrderService orderService,
             CustomerService customerService,
             CustomerAccountService accountService,
-            com.aquaflow.customer.order.repository.OrderQueryRepository orderQueries) {
+            com.aquaflow.customer.order.repository.OrderQueryRepository orderQueries,
+            Clock clock) {
         this.orderService = orderService;
         this.customerService = customerService;
         this.accountService = accountService;
         this.orderQueries = orderQueries;
+        this.guestLimiter = new RateLimiter(clock, Duration.ofMinutes(15), 10_000);
     }
 
     /** Thêm số đã trả/còn phải trả (view order_payment_balances) vào chi tiết đơn của khách. */
@@ -162,10 +176,24 @@ public class CustomerOrderController {
             @ApiResponse(responseCode = "400", description = "Invalid guest order request", content =
                     @Content(schema = @Schema(ref = "#/components/schemas/ApiError"))),
             @ApiResponse(responseCode = "404", description = "Active product not found", content =
-                    @Content(schema = @Schema(ref = "#/components/schemas/ApiError")))
+                    @Content(schema = @Schema(ref = "#/components/schemas/ApiError"))),
+            @ApiResponse(responseCode = "429", description = "Too many guest orders from this address or phone")
     })
-    public ResponseEntity<OrderResponse> createGuest(
-            @Valid @RequestBody GuestOrderCreateRequest request) {
+    public ResponseEntity<?> createGuest(
+            @Valid @RequestBody GuestOrderCreateRequest request,
+            HttpServletRequest http) {
+
+        String phone = request.recipientPhone().replaceAll("\\D", "").replaceFirst("^84", "0");
+        // Kiểm cả hai trước khi tính lượt, để một yêu cầu bị chặn không làm hao lượt của khóa còn lại.
+        if (guestLimiter.isLimited("guest-ip:" + http.getRemoteAddr(), GUEST_ORDER_LIMIT)
+                || guestLimiter.isLimited("guest-phone:" + phone, GUEST_ORDER_LIMIT)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header("Retry-After", String.valueOf(guestLimiter.windowSeconds()))
+                    .body(Map.of("message", "Bạn vừa đặt nhiều đơn liên tiếp. Vui lòng thử lại sau 15 phút "
+                            + "hoặc gọi cửa hàng để đặt thêm."));
+        }
+        guestLimiter.record("guest-ip:" + http.getRemoteAddr());
+        guestLimiter.record("guest-phone:" + phone);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
