@@ -12,6 +12,8 @@ Existing `SALES_STAFF` and `DELIVERY_STAFF` accounts retain their current sign-i
 
 An authenticated admin receives HTTP 405 when calling `POST /api/v1/admin/staff`. The profile update changes `fullName`, phone and status (`ACTIVE`/`INACTIVE`). Email and role are fixed. The password subresource returns 204 and accepts passwords of 12–72 characters and at most 72 UTF-8 bytes. Passwords are BCrypt hashed and omitted from responses and audit payloads. Changing the password or status invalidates existing access tokens even if the account is later re-enabled.
 
+Setting `INACTIVE` on a staff member who still runs an unsettled delivery trip (`CREATED` or `IN_PROGRESS`, as driver or, for old trips without a driver, as creator) returns HTTP 409 with the trip id. Settling a trip requires its operator to be active, so deactivating first would leave the trip unsettleable. Settle the trip, or reassign the driver while the trip is still `CREATED`, then deactivate. Editing name or phone without changing the status is not blocked.
+
 The legacy resources return 400 for invalid input, 404 for a missing staff account or a non-staff ID, 401 for unauthenticated requests, and 403 for requests from other roles.
 
 ## Delivery collections

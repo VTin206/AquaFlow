@@ -820,4 +820,34 @@ class DeliveryPostgresIntegrationTest {
                 new com.aquaflow.bottle.BottleLedgerDtos.Void(UUID.randomUUID(), "Ghi nhầm"));
         assertThat(bottleLedger.ledger(ids[0]).balance().depositHeld()).isEqualByComparingTo("50000");
     }
+
+    @Autowired com.aquaflow.auth.application.StaffAccountService staffAccounts;
+
+    private com.aquaflow.auth.api.dto.StaffRequests.Update staffStatus(com.aquaflow.auth.domain.UserStatus status) {
+        return new com.aquaflow.auth.api.dto.StaffRequests.Update("Delivery test", null, status);
+    }
+
+    @Test
+    void driverOnAnUnsettledTripCannotBeDeactivatedUntilTheTripIsSettled() {
+        long trip = failedTrip(); // chuyến đang giao, đơn đã có kết quả nhưng chưa chốt
+        assertThatThrownBy(() -> staffAccounts.update(driverId, staffStatus(com.aquaflow.auth.domain.UserStatus.INACTIVE)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("chuyến #" + trip);
+        assertThat(jdbc.queryForObject("SELECT status FROM users WHERE id = ?", String.class, driverId)).isEqualTo("ACTIVE");
+        // Sửa tên/số điện thoại mà không đổi trạng thái vẫn được.
+        staffAccounts.update(driverId, staffStatus(com.aquaflow.auth.domain.UserStatus.ACTIVE));
+
+        service.settle(trip, new SettleTripRequest(BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, null), ownerId, true);
+        assertThat(staffAccounts.update(driverId, staffStatus(com.aquaflow.auth.domain.UserStatus.INACTIVE)).status())
+                .isEqualTo("INACTIVE");
+    }
+
+    @Test
+    void driverOfATripWaitingToLeaveCanBeDeactivatedOnceReplaced() {
+        long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
+        assertThatThrownBy(() -> staffAccounts.update(driverId, staffStatus(com.aquaflow.auth.domain.UserStatus.INACTIVE)))
+                .isInstanceOf(ConflictException.class);
+        service.assignDriver(trip, new AssignDriverRequest(otherDriverId), ownerId, true);
+        assertThat(staffAccounts.update(driverId, staffStatus(com.aquaflow.auth.domain.UserStatus.INACTIVE)).status())
+                .isEqualTo("INACTIVE");
+    }
 }
