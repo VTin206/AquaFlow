@@ -409,6 +409,13 @@ public class OrderService {
         if (order.getStatus() != OrderStatus.PENDING && !reserved) {
             throw new ConflictException("Cửa hàng đã chuẩn bị đơn, vui lòng gọi cửa hàng để hủy.");
         }
+        // Đơn đã có tiền thì hủy xong cửa hàng phải hoàn tiền, nên khách gọi cửa hàng thay vì tự hủy. Đọc số đã trả
+        // sau khi khóa đơn: phiếu thu (kể cả SePay) cũng khóa đơn, nên tiền vào đúng lúc bấm hủy vẫn bị thấy.
+        BigDecimal paid = orderQueryRepository.balances(List.of(id))
+                .getOrDefault(id, OrderQueryRepository.Balance.ZERO).paid();
+        if (paid.signum() > 0) {
+            throw new ConflictException("Đơn đã thanh toán, vui lòng gọi cửa hàng để hủy và nhận lại tiền.");
+        }
         order.transitionTo(OrderStatus.CANCELLED);
         if (reserved) stockReservationService.release(orderItemRepository.findAllByOrder_Id(id).stream()
                 .map(OrderItem::getId).toList());

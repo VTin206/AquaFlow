@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional
 class WebOrderAutoConfirmPostgresIntegrationTest {
     @Autowired OrderService orders;
+    @Autowired com.aquaflow.payment.PaymentService payments;
     @Autowired JdbcTemplate jdbc;
     @Autowired jakarta.persistence.EntityManager entities;
     long productId, batchId;
@@ -79,6 +80,25 @@ class WebOrderAutoConfirmPostgresIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT SUM(quantity) FROM order_items WHERE order_id = ?", Integer.class, id)).isEqualTo(4);
 
         assertThatThrownBy(() -> orders.updatePending(id, edit.apply(9))).isInstanceOf(ConflictException.class);
+    }
+
+    @Test void customerCannotCancelAPaidOrderAndTheStockStaysReserved() {
+        long customer = jdbc.queryForObject("INSERT INTO customers(full_name) VALUES ('Khách') RETURNING id", Long.class);
+        long cashier = jdbc.queryForObject("INSERT INTO users(role_id,full_name,email,password_hash) VALUES "
+                + "((SELECT id FROM roles WHERE code='SALES_STAFF'),'Thu ngân',?,'unused') RETURNING id",
+                Long.class, "cashier-" + UUID.randomUUID() + "@test");
+        long id = place(3);
+        entities.flush();
+        jdbc.update("UPDATE orders SET customer_id = ? WHERE id = ?", customer, id);
+        entities.clear();
+        payments.create(id, cashier, new com.aquaflow.payment.PaymentDtos.Create(UUID.randomUUID(),
+                new java.math.BigDecimal("50000"), "IN", "BANK_TRANSFER", null, null));
+
+        assertThatThrownBy(() -> orders.cancelForCustomer(id, customer))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("gọi cửa hàng");
+        assertThat(status(id)).isEqualTo(OrderStatus.CONFIRMED);
+        assertThat(reserved()).isEqualTo(3);
     }
 
     @Test void customerCancellingAConfirmedOrderReleasesTheStock() {
