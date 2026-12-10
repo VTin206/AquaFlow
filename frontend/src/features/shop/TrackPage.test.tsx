@@ -19,10 +19,11 @@ vi.mock('@/features/auth/useAuth', () => ({
   useAuth: () => auth,
 }))
 
-const lookup = vi.hoisted(() => ({ byPhone: vi.fn() }))
+const lookup = vi.hoisted(() => ({ byPhone: vi.fn(), byCode: vi.fn() }))
 
 vi.mock('./shopService', () => ({
   useLookupOrdersByPhone: () => lookup.byPhone,
+  useLookupOrderByCode: () => lookup.byCode,
   useTrackedOrder: vi.fn(),
   useTrackedPaymentRequest: () => ({ data: undefined }),
   useShopContact: () => ({ phone: '0283 456 7890' }),
@@ -108,6 +109,7 @@ afterEach(() => {
   auth.user = null
   vi.mocked(useTrackedOrder).mockReset()
   lookup.byPhone.mockReset()
+  lookup.byCode.mockReset()
 })
 
 test('hiện form tra cứu dùng được và lối đăng nhập', () => {
@@ -171,15 +173,14 @@ test('khách chọn chuyển khoản hoặc đơn chưa có trường này thì 
   expect(screen.getByText('Chuyển khoản')).toBeTruthy()
 })
 
-const summary = (id: string, token: string, status: PublicOrder['status'] = 'Đang giao') => ({
-  id,
+const summary = (maskedId: string, status: PublicOrder['status'] = 'Đang giao', createdAt = '2026-11-20T10:00:00Z') => ({
+  maskedId,
   status,
   method: 'Giao tận nơi' as const,
   total: 70000,
   paid: 0,
   due: 70000,
-  createdAt: '2026-11-20T10:00:00Z',
-  trackingToken: token,
+  createdAt,
 })
 
 function OpenedOrder() {
@@ -203,25 +204,51 @@ const searchPhone = (phone: string) => {
   fireEvent.click(screen.getByRole('button', { name: /Tra cứu/ }))
 }
 
-test('chỉ có một đơn thì mở luôn trang theo dõi đơn đó', async () => {
-  lookup.byPhone.mockResolvedValueOnce([summary('AF-000001', 'token-one')])
-  renderLookup()
+const openWithCode = (code: string) => {
+  fireEvent.change(screen.getByLabelText('Xem chi tiết đơn'), { target: { value: code } })
+  fireEvent.click(screen.getByRole('button', { name: /Xem đơn/ }))
+}
 
-  searchPhone('0901 234 567')
-
-  expect(await screen.findByText('Đã mở đơn token-one')).toBeTruthy()
-  expect(lookup.byPhone).toHaveBeenCalledWith('0901 234 567')
-})
-
-test('nhiều đơn thì liệt kê để khách chọn đơn cần xem', async () => {
-  lookup.byPhone.mockResolvedValueOnce([summary('AF-000002', 'token-two'), summary('AF-000001', 'token-one', 'Đã giao')])
+test('tra bằng số điện thoại chỉ hiện trạng thái với mã đã che, không mở được chi tiết', async () => {
+  lookup.byPhone.mockResolvedValueOnce([summary('AF-••••02'), summary('AF-••••01', 'Đã giao', '2026-11-19T10:00:00Z')])
   renderLookup()
 
   searchPhone('0901234567')
 
   expect(await screen.findByText('2 đơn gần nhất')).toBeTruthy()
-  expect(screen.getByRole('link', { name: /AF-000002/ }).getAttribute('href')).toBe('/track/token-two')
-  expect(screen.getByRole('link', { name: /AF-000001/ }).getAttribute('href')).toBe('/track/token-one')
+  expect(lookup.byPhone).toHaveBeenCalledWith('0901234567')
+  expect(screen.getByText('AF-••••02')).toBeTruthy()
+  expect(screen.getByText('AF-••••01')).toBeTruthy()
+  expect(screen.queryByRole('link', { name: /AF-/ })).toBeNull()
+  expect(lookup.byCode).not.toHaveBeenCalled()
+})
+
+test('chỉ một đơn cũng không tự mở chi tiết; nhập đúng mã đơn mới mở', async () => {
+  lookup.byPhone.mockResolvedValueOnce([summary('AF-••••QX')])
+  lookup.byCode.mockResolvedValueOnce({ id: 'AF-7K2MQX', trackingToken: 'token-one' })
+  renderLookup()
+
+  searchPhone('0901 234 567')
+  expect(await screen.findByText('1 đơn gần nhất')).toBeTruthy()
+  expect(screen.queryByText(/Đã mở đơn/)).toBeNull()
+
+  openWithCode('af-7k2mqx')
+
+  expect(await screen.findByText('Đã mở đơn token-one')).toBeTruthy()
+  expect(lookup.byCode).toHaveBeenCalledWith('af-7k2mqx', '0901 234 567')
+})
+
+test('nhập sai mã đơn thì báo lỗi và ở lại danh sách', async () => {
+  lookup.byPhone.mockResolvedValueOnce([summary('AF-••••QX')])
+  lookup.byCode.mockRejectedValueOnce(new Error('Không tìm thấy đơn. Kiểm tra lại mã đơn và số điện thoại.'))
+  renderLookup()
+
+  searchPhone('0901234567')
+  await screen.findByText('1 đơn gần nhất')
+  openWithCode('AF-AAAAAA')
+
+  expect(await screen.findByText('Không tìm thấy đơn. Kiểm tra lại mã đơn và số điện thoại.')).toBeTruthy()
+  expect(screen.getByText('AF-••••QX')).toBeTruthy()
 })
 
 test('báo lỗi khi số điện thoại chưa có đơn hoặc nhập sai', async () => {

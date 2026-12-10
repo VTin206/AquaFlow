@@ -33,32 +33,24 @@ export type LiveTrackedOrder = {
   items: { productId: number; productName: string; unit: string; quantity: number; unitPrice: number; lineTotal: number }[]
 }
 
-/** Theo TrackedOrderSummary: một dòng khi tra bằng số điện thoại, không có tên, địa chỉ hay sản phẩm. */
+/**
+ * Theo TrackedOrderSummary: một dòng khi tra bằng số điện thoại. Không có tên, địa chỉ, sản phẩm hay liên kết riêng,
+ * mã đơn đã che (AF-••••QX); muốn xem chi tiết phải nhập đúng mã đơn (orderTrackingApi.lookup).
+ */
 export type LiveTrackedOrderSummary = Pick<
   LiveTrackedOrder,
-  | 'orderCode'
-  | 'status'
-  | 'fulfillmentType'
-  | 'paymentStatus'
-  | 'deliveryFailed'
-  | 'total'
-  | 'paid'
-  | 'due'
-  | 'createdAt'
-  | 'deliveredAt'
-  | 'cancelledAt'
-  | 'trackingToken'
->
+  'status' | 'fulfillmentType' | 'paymentStatus' | 'deliveryFailed' | 'total' | 'paid' | 'due' | 'createdAt' | 'deliveredAt' | 'cancelledAt'
+> & { maskedOrderCode: string }
 
 export type TrackedOrderSummary = {
-  id: string
+  /** Mã đơn đã che, chỉ để khách nhận ra đơn của mình. */
+  maskedId: string
   status: OrderStatus
   method: PublicOrder['method']
   total: number
   paid: number
   due: number
   createdAt: string
-  trackingToken: string
 }
 
 /** Giao thất bại chưa có bước riêng ở BE: đơn vẫn ở trạng thái cũ, kèm cờ deliveryFailed. */
@@ -93,20 +85,24 @@ export const toPublicOrder = (order: LiveTrackedOrder): PublicOrder => ({
 })
 
 export const toTrackedOrderSummary = (order: LiveTrackedOrderSummary): TrackedOrderSummary => ({
-  id: order.orderCode,
+  maskedId: order.maskedOrderCode,
   status: statusOf(order),
   method: order.fulfillmentType === 'COUNTER' ? 'Tại quầy' : 'Giao tận nơi',
   total: order.total,
   paid: order.paid,
   due: order.due,
   createdAt: order.createdAt,
-  trackingToken: order.trackingToken,
 })
 
 export const orderTrackingApi = {
-  /** Các đơn gần nhất đặt bằng số điện thoại này, mới nhất trước. */
+  /** Các đơn gần nhất đặt bằng số điện thoại này, mới nhất trước; chỉ có trạng thái, không có chi tiết. */
   lookupByPhone: async (phone: string) =>
     (await api.post<LiveTrackedOrderSummary[]>('/order-tracking/phone-lookups', { phone: phone.trim() })).map(toTrackedOrderSummary),
+  /** Mã đơn + số điện thoại đặt hàng: trả đơn đầy đủ kèm liên kết riêng trackingToken. */
+  lookup: async (orderCode: string, phone: string) =>
+    toPublicOrder(
+      await api.post<LiveTrackedOrder>('/order-tracking/lookups', { orderCode: orderCode.trim().toUpperCase(), phone: phone.trim() }),
+    ),
   byToken: async (token: string) => toPublicOrder(await api.get<LiveTrackedOrder>(`/order-tracking/${encodeURIComponent(token)}`)),
   /** Mã thanh toán SePay của đơn cho khách vãng lai (cùng dạng với trang đơn của khách đăng nhập). */
   paymentRequest: (token: string) => api.get<PaymentRequest>(`/order-tracking/${encodeURIComponent(token)}/payment-request`),

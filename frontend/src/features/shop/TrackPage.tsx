@@ -13,7 +13,14 @@ import { OrderStatusTag } from '@/features/orders/components/OrderStatusTag'
 import type { PublicOrder } from '@/features/orders/types'
 import { useSettings } from '@/features/settings/settingsService'
 import { CopyOrderCode } from './components/CopyOrderCode'
-import { useLookupOrdersByPhone, useShopContact, useTrackedOrder, useTrackedPaymentRequest, useTransferAccount } from './shopService'
+import {
+  useLookupOrderByCode,
+  useLookupOrdersByPhone,
+  useShopContact,
+  useTrackedOrder,
+  useTrackedPaymentRequest,
+  useTransferAccount,
+} from './shopService'
 import { formatDeliveryWindowShort } from '@/shared/utils/deliveryWindow'
 
 const stepOf: Record<PublicOrder['status'], number> = {
@@ -30,19 +37,40 @@ const stepOf: Record<PublicOrder['status'], number> = {
 const placedAt = (value: string) =>
   new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
 
-/** Tra cứu đơn không cần tài khoản (bố cục như trang tài khoản): chỉ cần số điện thoại đặt hàng. */
+/**
+ * Tra cứu đơn không cần tài khoản (bố cục như trang tài khoản). Số điện thoại chỉ cho xem trạng thái các đơn gần nhất
+ * (mã đơn đã che), vì người khác có thể biết số của khách; xem chi tiết (tên, địa chỉ, sản phẩm) phải nhập đúng mã đơn.
+ */
 function LookupForm() {
   const navigate = useNavigate()
   const lookupOrders = useLookupOrdersByPhone()
+  const lookupByCode = useLookupOrderByCode()
   const { user } = useAuth()
   const [error, setError] = useState<string>()
   const [loading, setLoading] = useState(false)
   const [orders, setOrders] = useState<TrackedOrderSummary[]>()
+  // Số điện thoại vừa tra, dùng kèm mã đơn khi khách mở chi tiết.
+  const [phone, setPhone] = useState('')
+  const [codeError, setCodeError] = useState<string>()
+  const [opening, setOpening] = useState(false)
+  const openByCode = async ({ orderCode }: { orderCode: string }) => {
+    setOpening(true)
+    setCodeError(undefined)
+    try {
+      const order = await lookupByCode(orderCode, phone)
+      if (order.trackingToken) navigate(`/track/${order.trackingToken}`)
+      else setCodeError('Không mở được đơn. Vui lòng thử lại.')
+    } catch (caught) {
+      setCodeError(caught instanceof Error ? caught.message : 'Không tìm thấy đơn.')
+    } finally {
+      setOpening(false)
+    }
+  }
   return (
     <div className="af-shop-page af-shop-account-page">
       <header>
         <h1>Tra cứu đơn không cần tài khoản</h1>
-        <p>Nhập số điện thoại bạn đã dùng khi đặt hàng để xem các đơn gần nhất.</p>
+        <p>Nhập số điện thoại bạn đã dùng khi đặt hàng để xem trạng thái các đơn gần nhất.</p>
       </header>
       <div className="af-shop-account-grid">
         <section aria-label="Tra cứu đơn">
@@ -52,12 +80,12 @@ function LookupForm() {
             onFinish={async ({ phone }: { phone: string }) => {
               setLoading(true)
               setError(undefined)
+              setCodeError(undefined)
               setOrders(undefined)
               try {
                 const found = await lookupOrders(phone)
-                // Chỉ một đơn thì mở luôn; nhiều đơn thì để khách chọn.
-                if (found.length === 1) navigate(`/track/${found[0].trackingToken}`)
-                else setOrders(found)
+                setPhone(phone)
+                setOrders(found)
               } catch (caught) {
                 setError(caught instanceof Error ? caught.message : 'Không tra cứu được đơn.')
               } finally {
@@ -99,10 +127,10 @@ function LookupForm() {
               <h2>{orders.length} đơn gần nhất</h2>
               <ul className="af-shop-orders">
                 {orders.map((order) => (
-                  <li key={order.id}>
-                    <Link to={`/track/${order.trackingToken}`} className="af-shop-order-row">
+                  <li key={`${order.maskedId}-${order.createdAt}`}>
+                    <div className="af-shop-order-row af-shop-order-row-static">
                       <span className="af-shop-order-main">
-                        <strong>{order.id}</strong>
+                        <strong>{order.maskedId}</strong>
                         <small>
                           {placedAt(order.createdAt)}
                           {order.status !== 'Đã hủy' && order.due > 0 ? ` · Còn phải trả ${currency(order.due)}` : ''}
@@ -110,11 +138,24 @@ function LookupForm() {
                       </span>
                       <Money value={order.total} />
                       <OrderStatusTag status={order.status} method={order.method} />
-                      <ChevronRight size={18} aria-hidden />
-                    </Link>
+                    </div>
                   </li>
                 ))}
               </ul>
+              <Form layout="vertical" requiredMark={false} onFinish={openByCode} className="af-shop-track-code">
+                <Form.Item
+                  name="orderCode"
+                  label="Xem chi tiết đơn"
+                  extra="Để bảo vệ địa chỉ của bạn, nhập mã đơn đầy đủ (có trên trang xác nhận sau khi đặt hàng)."
+                  rules={[{ required: true, whitespace: true, message: 'Nhập mã đơn, ví dụ AF-7K2MQX.' }]}
+                >
+                  <Input size="large" placeholder="AF-7K2MQX" autoCapitalize="characters" spellCheck={false} />
+                </Form.Item>
+                {codeError && <Alert type="error" showIcon title={codeError} style={{ marginBottom: 16 }} />}
+                <Button htmlType="submit" size="large" loading={opening} icon={<ChevronRight size={18} />}>
+                  Xem đơn
+                </Button>
+              </Form>
             </div>
           )}
         </section>
