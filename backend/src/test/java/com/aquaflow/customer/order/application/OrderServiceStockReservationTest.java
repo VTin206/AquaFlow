@@ -40,6 +40,9 @@ class OrderServiceStockReservationTest {
     @Mock
     private StockReservationService stockReservationService;
 
+    @Mock
+    private com.aquaflow.delivery.repository.DeliveryRepository deliveryRepository;
+
     @InjectMocks
     private OrderService orderService;
 

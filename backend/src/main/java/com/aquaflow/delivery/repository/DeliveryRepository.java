@@ -185,6 +185,21 @@ public class DeliveryRepository {
         return assignment(assignmentId);
     }
 
+    /** Chuyến đang giữ phân công hiệu lực của đơn, nếu có. Đọc không khóa: người gọi khóa chuyến sau. */
+    public Optional<Long> activeTripOf(long orderId) {
+        return jdbc.query("SELECT trip_id FROM delivery_assignments WHERE order_id = ? AND active",
+                (rs, i) -> rs.getLong(1), orderId).stream().findFirst();
+    }
+
+    /** Gỡ đơn khỏi chuyến chưa khởi hành (nếu có); chuyến đã khởi hành giữ nguyên phân công. */
+    public void removeFromPendingTrip(long orderId) {
+        jdbc.update("""
+                DELETE FROM delivery_assignments a
+                USING delivery_trips t
+                WHERE t.id = a.trip_id AND a.order_id = ? AND a.active AND t.status = 'CREATED'
+                """, orderId);
+    }
+
     public boolean isAssigned(long orderId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS(SELECT 1 FROM delivery_assignments WHERE order_id = ? AND active)",

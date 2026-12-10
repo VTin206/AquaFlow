@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import com.aquaflow.delivery.repository.DeliveryRepository;
+import com.aquaflow.inventory.application.RedeliveryReservationService;
 import com.aquaflow.inventory.application.ReservationLine;
 import com.aquaflow.inventory.application.StockReservationService;
 import com.aquaflow.inventory.domain.Product;
@@ -51,6 +53,8 @@ public class OrderService {
     private final ProductRepository productRepository;
     private final OrderQueryRepository orderQueryRepository;
     private final com.aquaflow.workspace.repository.StoreSettingsRepository storeSettings;
+    private final DeliveryRepository deliveryRepository;
+    private final RedeliveryReservationService redeliveryReservations;
     private final Clock clock;
 
     public OrderService(
@@ -60,6 +64,8 @@ public class OrderService {
             ProductRepository productRepository,
             OrderQueryRepository orderQueryRepository,
             com.aquaflow.workspace.repository.StoreSettingsRepository storeSettings,
+            DeliveryRepository deliveryRepository,
+            RedeliveryReservationService redeliveryReservations,
             Clock clock) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
@@ -67,6 +73,8 @@ public class OrderService {
         this.productRepository = productRepository;
         this.orderQueryRepository = orderQueryRepository;
         this.storeSettings = storeSettings;
+        this.deliveryRepository = deliveryRepository;
+        this.redeliveryReservations = redeliveryReservations;
         this.clock = clock;
     }
 
@@ -326,10 +334,22 @@ public class OrderService {
             Long id,
             OrderStatus nextStatus) {
 
+        // Hủy đơn đang nằm trong chuyến: khóa chuyến trước đơn, đúng thứ tự khóa của luồng chuyến giao.
+        if (nextStatus == OrderStatus.CANCELLED) {
+            deliveryRepository.activeTripOf(id).ifPresent(deliveryRepository::lockTrip);
+        }
+
         return orderRepository.findForUpdateById(id)
                 .map(order -> {
                     OrderStatus previousStatus = order.getStatus();
+                    if (nextStatus == OrderStatus.CANCELLED && isPreparedRedelivery(order)) {
+                        return toResponse(cancelPreparedRedelivery(order));
+                    }
                     order.transitionTo(nextStatus);
+                    if (nextStatus == OrderStatus.CANCELLED) {
+                        // Đơn hủy không còn đi chuyến nào; để lại sẽ chặn xuất kho và khởi hành cả chuyến.
+                        deliveryRepository.removeFromPendingTrip(id);
+                    }
 
                     if (nextStatus == OrderStatus.CONFIRMED) {
                         stockReservationService.reserve(
@@ -354,6 +374,28 @@ public class OrderService {
                     Order savedOrder = orderRepository.save(order);
                     return toResponse(savedOrder);
                 });
+    }
+
+    /** Đơn giao thất bại đã được đưa vào chuyến giao lại nhưng chưa xuất kho lần mới. */
+    private boolean isPreparedRedelivery(Order order) {
+        return order.getStatus() == OrderStatus.PREPARING
+                && order.getFulfillmentType() == FulfillmentType.DELIVERY
+                && order.isDeliveryFailed()
+                && deliveryRepository.hasDispatch(order.getId());
+    }
+
+    /**
+     * Hủy lần giao lại đã chuẩn bị: chỉ nhả phần hàng giữ cho lần giao lại (giữ nguyên lịch sử xuất kho lần trước),
+     * gỡ đơn khỏi chuyến và đưa đơn về trạng thái đã hủy do giao thất bại, như khi bỏ đơn khỏi chuyến.
+     */
+    private Order cancelPreparedRedelivery(Order order) {
+        var lines = orderItemRepository.findAllByOrder_Id(order.getId()).stream()
+                .map(item -> new ReservationLine(item.getId(), item.getProductId(), item.getQuantity()))
+                .toList();
+        redeliveryReservations.releaseBeforeDispatch(lines);
+        deliveryRepository.removeFromPendingTrip(order.getId());
+        order.cancelPreparedRedelivery();
+        return orderRepository.save(order);
     }
 
     /**
