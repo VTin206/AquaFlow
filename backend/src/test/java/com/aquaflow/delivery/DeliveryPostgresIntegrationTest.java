@@ -790,4 +790,34 @@ class DeliveryPostgresIntegrationTest {
         service.addOrder(retry, new AddOrderRequest(orderId, true), ownerId, true);
         assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo("PREPARING");
     }
+
+    @Test
+    void bottleLedgerRowsWrittenByADeliveryCannotBeVoidedButManualRowsCan() {
+        var ids = bottleCustomer();
+        long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
+        long assignment = service.addOrder(trip, new AddOrderRequest(orderId), ownerId, true).orders().getFirst().id();
+        startTrip(trip, driverId);
+        service.recordResult(trip, orderId, new DeliveryResultRequest(Outcome.SUCCESS, "Recipient", null, null), driverId, false);
+        deliveryBottles.receive(assignment, driverId, false, bottleReturn(ids[1], 1));
+        service.collect(trip, orderId, new CollectionRequest(UUID.randomUUID(), BigDecimal.ZERO, "CASH", 0, new BigDecimal("50000")), driverId, false);
+
+        var entries = bottleLedger.ledger(ids[0]).entries();
+        assertThat(entries).filteredOn(e -> List.of("GIVE", "RECEIVE", "COLLECT").contains(e.kind())).hasSize(3)
+                .allMatch(com.aquaflow.bottle.BottleLedgerDtos.Entry::fromDelivery);
+        for (var entry : entries) {
+            assertThatThrownBy(() -> bottleLedger.voidEntry(ids[0], UUID.fromString(entry.id()), ownerId,
+                    new com.aquaflow.bottle.BottleLedgerDtos.Void(UUID.randomUUID(), "Ghi nhầm")))
+                    .isInstanceOf(ConflictException.class).hasMessageContaining("chuyến giao");
+        }
+        assertThat(bottleLedger.ledger(ids[0]).balance().bottlesHeld()).isEqualTo(1);
+        assertThat(bottleLedger.ledger(ids[0]).balance().depositHeld()).isEqualByComparingTo("50000");
+
+        // Dòng nhân viên ghi tay vẫn hủy được như trước.
+        var manual = bottleLedger.create(ids[0], ownerId, true, new com.aquaflow.bottle.BottleLedgerDtos.Create(
+                UUID.randomUUID(), "COLLECT", null, null, new BigDecimal("10000"), null));
+        assertThat(manual.fromDelivery()).isFalse();
+        bottleLedger.voidEntry(ids[0], UUID.fromString(manual.id()), ownerId,
+                new com.aquaflow.bottle.BottleLedgerDtos.Void(UUID.randomUUID(), "Ghi nhầm"));
+        assertThat(bottleLedger.ledger(ids[0]).balance().depositHeld()).isEqualByComparingTo("50000");
+    }
 }

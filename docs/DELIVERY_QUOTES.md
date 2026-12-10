@@ -25,4 +25,12 @@ Chỉ áp dụng cho đơn WEB/DELIVERY mới. Không sửa phí của đơn cũ
 - Nhân viên sửa đơn chờ xác nhận/đã xác nhận (`PUT /sales/orders/{id}`): đơn WEB/DELIVERY có số tầng thì phí giao được tính lại theo dòng hàng mới, số tầng đã lưu và mức phí hiện hành; tổng mới vẫn không được nhỏ hơn số khách đã trả. Đơn không phải web, hoặc đơn web cũ không đọc được số tầng (cột NULL), giữ nguyên phí giao cũ.
 - Sửa ghi chú không làm mất số tầng, vì phí tính theo cột chứ không theo ghi chú.
 
+## Đơn đặt qua chat (V44)
+
+- Đơn MESSAGE giao tận nơi tính phí giao như đơn WEB (cùng công thức, mức phí trong cài đặt cửa hàng), lưu `orders.stair_floor` và ghi số tầng vào ghi chú. Sửa đơn chat sau đó cũng tính lại phí như đơn web. Đơn chat tạo trước bản này có `stair_floor` NULL nên giữ phí cũ (0).
+- V44 thêm `order_drafts.stair_floor` (0–30, mặc định 0). `PUT /message-orders/drafts/{id}` nhận thêm `stairFloor` (không gửi thì giữ số đang lưu). Bản nháp trả thêm `stairFloor`, `deliveryFee`, `total`.
+- `POST /message-orders/drafts/{id}/confirm` nhận thêm `total` (không bắt buộc); khác tổng hiện tại thì 409 để khách tải lại. Trang chat hiện phí giao và tổng, có ô số tầng.
+- Zalo không có ô số tầng: phí tính cho tầng 0, tin tóm tắt ghi rõ phí giao, tổng tiền và nhắc nhà đi thang bộ báo cửa hàng.
+- Xác nhận đơn chat dùng cùng quy tắc tự giữ hàng với đơn web: đủ hàng thì "Đã xác nhận", thiếu hàng thì đơn vẫn được tạo ở "Chờ xác nhận" để cửa hàng xử lý, thay vì từ chối khách.
+
 Kiểm tra tại `/shop`: thêm 2 bình, mở checkout: phí 15.000đ; nhập 2 tầng: 23.000đ. Thêm bình thứ ba: phí cơ bản 0, phụ thu 12.000đ. Tắt API: hiển thị lỗi/thử lại, không cho đặt đến khi có báo phí hợp lệ.

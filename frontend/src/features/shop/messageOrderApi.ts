@@ -21,18 +21,22 @@ export type OrderDraft = {
   subtotal: number
   missingInformation: string[]
   productQuestions: string[]
+  /** Số tầng đi thang bộ (0 = không đi thang bộ), dùng tính phí giao như đơn đặt trên web. */
+  stairFloor: number
+  deliveryFee: number
+  total: number
 }
 export type DraftUpdate = Pick<
   OrderDraft,
   'recipientName' | 'recipientPhone' | 'deliveryAddress' | 'deliveryArea' | 'requestedDeliveryAt' | 'requestedDeliveryUntil' | 'note'
-> & { items: { productId: number; quantity: number }[] }
+> & { items: { productId: number; quantity: number }[]; stairFloor: number }
 export const messageOrderApi = {
   history: () => api.get<ChatMessage[]>('/message-orders/messages'),
   send: (content: string) => api.post<ChatMessage[]>('/message-orders/messages', { content }),
   drafts: () => api.get<OrderDraft[]>('/message-orders/drafts'),
   draft: (id: number) => api.get<OrderDraft>(`/message-orders/drafts/${id}`),
   update: (id: number, body: DraftUpdate) => api.put<OrderDraft>(`/message-orders/drafts/${id}`, body),
-  confirm: (id: number, review: Pick<OrderDraft, 'updatedAt' | 'subtotal'>) =>
-    api.post<{ draft: OrderDraft; order: { orderCode: string } }>(`/message-orders/drafts/${id}/confirm`, review),
+  confirm: (id: number, review: Pick<OrderDraft, 'updatedAt' | 'subtotal' | 'total'>) =>
+    api.post<{ draft: OrderDraft; order: { orderCode: string; status: string } }>(`/message-orders/drafts/${id}/confirm`, review),
   cancel: (id: number) => api.post<OrderDraft>(`/message-orders/drafts/${id}/cancel`),
 }

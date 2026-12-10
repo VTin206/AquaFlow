@@ -25,10 +25,12 @@ public class BottleLedgerRepository {
             r.getLong("held"),r.getBigDecimal("deposit"),r.getBigDecimal("liability"),r.getBigDecimal("deposit").subtract(r.getBigDecimal("liability")).max(BigDecimal.ZERO));
     private static final RowMapper<Entry> ENTRY = (r,n) -> new Entry(r.getString("id"),r.getString("kind"),r.getString("type_name"),
             r.getLong("bottles"),r.getBigDecimal("deposit"),r.getString("note"),r.getString("actor"),r.getObject("at",OffsetDateTime.class),
-            r.getBoolean("voided"),r.getString("voids_id"));
+            r.getBoolean("voided"),r.getString("voids_id"),r.getBoolean("from_delivery"));
     private static final String ENTRIES = """
         SELECT q.id::text id,q.kind,t.name type_name,q.bottles_delta bottles,q.deposit_delta deposit,q.note,u.full_name actor,q.created_at at,
-            EXISTS(SELECT 1 FROM bottle_ledger_requests v WHERE v.voids_request_id=q.id) voided,q.voids_request_id::text voids_id
+            EXISTS(SELECT 1 FROM bottle_ledger_requests v WHERE v.voids_request_id=q.id) voided,q.voids_request_id::text voids_id,
+            (EXISTS(SELECT 1 FROM bottle_transactions fb WHERE fb.ledger_request_id=q.id AND fb.order_id IS NOT NULL)
+                OR EXISTS(SELECT 1 FROM deposit_transactions fd WHERE fd.ledger_request_id=q.id AND fd.order_id IS NOT NULL)) from_delivery
         FROM bottle_ledger_requests q LEFT JOIN bottle_types t ON t.id=q.bottle_type_id JOIN users u ON u.id=q.actor_id
         """;
     public void lockCustomer(long id) {
@@ -56,11 +58,11 @@ public class BottleLedgerRepository {
     public List<Entry> entries(long id) {
         return jdbc.query(ENTRIES+" WHERE q.customer_id=? UNION ALL "+"""
             SELECT 'b-'||b.id,COALESCE(b.entry_kind,b.movement),t.name,
-                CASE WHEN b.movement IN ('GIVE','ADJUST_GIVE') THEN b.quantity ELSE -b.quantity END,0,b.condition_note,u.full_name,b.occurred_at,false,NULL
+                CASE WHEN b.movement IN ('GIVE','ADJUST_GIVE') THEN b.quantity ELSE -b.quantity END,0,b.condition_note,u.full_name,b.occurred_at,false,NULL,b.order_id IS NOT NULL
             FROM bottle_transactions b JOIN bottle_types t ON t.id=b.bottle_type_id JOIN users u ON u.id=b.performed_by
             WHERE b.customer_id=? AND b.ledger_request_id IS NULL
             UNION ALL SELECT 'd-'||d.id,COALESCE(d.entry_kind,d.direction),NULL,0,
-                CASE WHEN d.direction IN ('COLLECT','ADJUST_COLLECT') THEN d.amount ELSE -d.amount END,d.note,u.full_name,d.created_at,false,NULL
+                CASE WHEN d.direction IN ('COLLECT','ADJUST_COLLECT') THEN d.amount ELSE -d.amount END,d.note,u.full_name,d.created_at,false,NULL,d.order_id IS NOT NULL
             FROM deposit_transactions d JOIN users u ON u.id=d.created_by WHERE d.customer_id=? AND d.ledger_request_id IS NULL
             ORDER BY at DESC,id DESC
             """,ENTRY,id,id,id);
@@ -79,15 +81,17 @@ public class BottleLedgerRepository {
         return detail(customer,input.requestId());
     }
     /** Dòng gốc cần hủy (khóa để không hủy hai lần cùng lúc). */
-    public record Original(String kind,Long bottleTypeId,int bottles,BigDecimal deposit,BigDecimal liability,boolean voided) {}
+    public record Original(String kind,Long bottleTypeId,int bottles,BigDecimal deposit,BigDecimal liability,boolean voided,boolean fromDelivery) {}
     public Original original(long customer,UUID id) {
         return jdbc.query("""
             SELECT q.kind,q.bottle_type_id,q.bottles_delta,q.deposit_delta,
                 COALESCE((SELECT SUM(b.liability_delta) FROM bottle_transactions b WHERE b.ledger_request_id=q.id),0) liability,
-                EXISTS(SELECT 1 FROM bottle_ledger_requests v WHERE v.voids_request_id=q.id) voided
+                EXISTS(SELECT 1 FROM bottle_ledger_requests v WHERE v.voids_request_id=q.id) voided,
+                (EXISTS(SELECT 1 FROM bottle_transactions fb WHERE fb.ledger_request_id=q.id AND fb.order_id IS NOT NULL)
+                OR EXISTS(SELECT 1 FROM deposit_transactions fd WHERE fd.ledger_request_id=q.id AND fd.order_id IS NOT NULL)) from_delivery
             FROM bottle_ledger_requests q WHERE q.customer_id=? AND q.id=? FOR UPDATE OF q
             """,(r,n)->new Original(r.getString("kind"),r.getObject("bottle_type_id",Long.class),r.getInt("bottles_delta"),
-                r.getBigDecimal("deposit_delta"),r.getBigDecimal("liability"),r.getBoolean("voided")),customer,id)
+                r.getBigDecimal("deposit_delta"),r.getBigDecimal("liability"),r.getBoolean("voided"),r.getBoolean("from_delivery")),customer,id)
             .stream().findFirst().orElseThrow(()->new NotFoundException("Không tìm thấy giao dịch"));
     }
     /** Lần gửi lại cùng requestId hủy cùng dòng gốc: trả dòng VOID đã ghi. */

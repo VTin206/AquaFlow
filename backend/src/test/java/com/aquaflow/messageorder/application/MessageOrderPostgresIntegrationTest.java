@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -152,8 +153,56 @@ class MessageOrderPostgresIntegrationTest {
         assertThat(reserved()).isEqualTo(3);
     }
 
+    @Autowired com.aquaflow.workspace.repository.StoreSettingsRepository storeSettings;
+
     @Test
-    void keepsDraftAndStockIntactWhenConfirmationFailsAndRejectsExpiredDrafts() {
+    void chatOrderPaysTheSameDeliveryFeeAsTheWebCheckoutForTheSavedFloor() {
+        jdbc.update("UPDATE products SET unit = 'binh' WHERE id = ?", productId);
+        service.sendWebsite(userId, "Đặt 3 " + productName);
+        var initial = service.websiteDrafts(userId).getFirst();
+        var from = OffsetDateTime.now(MessageOrderService.SHOP_OFFSET).plusDays(1).withHour(9);
+        var draft =
+                service.updateWebsiteDraft(
+                        initial.id(),
+                        userId,
+                        new UpdateDraftRequest(
+                                "Lan",
+                                "0901234567",
+                                "12 Lê Lợi",
+                                "Phường Bến Thành",
+                                from,
+                                from.plusHours(2),
+                                null,
+                                List.of(new DraftItemUpdate(productId, 3)),
+                                2));
+        BigDecimal expectedFee =
+                com.aquaflow.customer.order.application.DeliveryPricing.calculate(
+                                BigDecimal.ZERO, 3, 3, 2, storeSettings.deliveryFees())
+                        .deliveryFee();
+        assertThat(draft.stairFloor()).isEqualTo(2);
+        assertThat(draft.deliveryFee()).isEqualByComparingTo(expectedFee);
+        assertThat(draft.total()).isEqualByComparingTo(draft.subtotal().add(expectedFee));
+
+        var wrongTotal =
+                new ConfirmDraftRequest(draft.updatedAt(), draft.subtotal(), draft.subtotal());
+        if (expectedFee.signum() > 0)
+            assertThatThrownBy(() -> service.confirmWebsiteDraft(draft.id(), userId, wrongTotal))
+                    .isInstanceOf(ConflictException.class);
+
+        var order =
+                service.confirmWebsiteDraft(
+                                draft.id(),
+                                userId,
+                                new ConfirmDraftRequest(draft.updatedAt(), draft.subtotal(), draft.total()))
+                        .order();
+        assertThat(jdbc.queryForObject("SELECT delivery_fee FROM orders WHERE id = ?", BigDecimal.class, order.id()))
+                .isEqualByComparingTo(expectedFee);
+        assertThat(jdbc.queryForObject("SELECT stair_floor FROM orders WHERE id = ?", Integer.class, order.id()))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void shortStockLeavesTheChatOrderWaitingForTheStoreAndExpiredDraftsAreRejected() {
         service.sendWebsite(userId, "Đặt 21 " + productName);
         var draft = service.websiteDrafts(userId).getFirst();
         var from = OffsetDateTime.now(MessageOrderService.SHOP_OFFSET).plusDays(1).withHour(9);
@@ -169,16 +218,21 @@ class MessageOrderPostgresIntegrationTest {
                         from.plusHours(2),
                         null,
                         List.of(new DraftItemUpdate(productId, 21))));
-        assertThatThrownBy(() -> service.confirmWebsiteDraft(draft.id(), userId, null))
-                .isInstanceOf(ConflictException.class);
-        assertThat(orderCount()).isZero();
+        // Kho chỉ còn 20: đơn vẫn được tạo nhưng chờ cửa hàng xác nhận, không giữ hàng.
+        var order = service.confirmWebsiteDraft(draft.id(), userId, null).order();
+        assertThat(order.status().name()).isEqualTo("PENDING");
+        assertThat(orderCount()).isEqualTo(1);
         assertThat(reserved()).isZero();
-        assertThat(service.getWebsiteDraft(draft.id(), userId).status()).isEqualTo("READY");
+        assertThat(service.getWebsiteDraft(draft.id(), userId).status()).isEqualTo("CONFIRMED");
+
+        service.sendWebsite(userId, "Đặt 2 " + productName);
+        var next = service.websiteDrafts(userId).getFirst();
+        assertThat(next.id()).isNotEqualTo(draft.id());
         jdbc.update(
                 "UPDATE order_drafts SET expires_at = now() - INTERVAL '1 minute' WHERE id = ?",
-                draft.id());
+                next.id());
         assertThat(service.websiteDrafts(userId).getFirst().status()).isEqualTo("EXPIRED");
-        assertThatThrownBy(() -> service.confirmWebsiteDraft(draft.id(), userId, null))
+        assertThatThrownBy(() -> service.confirmWebsiteDraft(next.id(), userId, null))
                 .isInstanceOf(ConflictException.class);
     }
 

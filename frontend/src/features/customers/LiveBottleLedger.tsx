@@ -308,7 +308,7 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
           { title: 'Vỏ (+/−)', dataIndex: 'bottles', align: 'right' },
           { title: 'Cọc (+/−)', dataIndex: 'deposit', render: currency, align: 'right' },
           { title: 'Người ghi', dataIndex: 'actor' },
-          // Chỉ dòng ghi qua sổ (id dạng UUID) mới hủy được; dòng đã hủy hoặc dòng hủy thì không.
+          // Chỉ dòng ghi qua sổ (id dạng UUID) mới hủy được; dòng đã hủy, dòng hủy và dòng do chuyến giao ghi thì không.
           ...(canVoid
             ? [
                 {
@@ -318,6 +318,8 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
                   render: (_: unknown, entry: BottleLedgerEntry) =>
                     entry.voided ? (
                       <Tag>Đã hủy</Tag>
+                    ) : entry.fromDelivery ? (
+                      <Tag>Từ chuyến giao</Tag>
                     ) : entry.kind === 'VOID' || !/^[0-9a-f-]{36}$/.test(entry.id) ? null : (
                       <Button size="small" type="text" danger onClick={() => setVoiding(entry)}>
                         Hủy

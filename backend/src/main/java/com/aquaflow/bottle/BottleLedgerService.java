@@ -27,6 +27,8 @@ public class BottleLedgerService {
         var o=repository.original(customer,original);
         if("VOID".equals(o.kind())) throw new ConflictException("Không hủy được dòng hủy");
         if(o.voided()) throw new ConflictException("Giao dịch này đã được hủy");
+        // Chuyến giao giữ số vỏ đã giao/thu và cọc đã thu để đối soát; hủy ở đây sẽ làm sổ và chuyến lệch nhau.
+        if(o.fromDelivery()) throw new ConflictException("Dòng này do chuyến giao ghi tự động nên không hủy được; nếu sai, hãy ghi giao dịch bù.");
         if(o.bottles()>0) {
             long held=repository.types(customer).stream().filter(t->o.bottleTypeId()!=null && t.bottleTypeId()==o.bottleTypeId())
                     .mapToLong(TypeBalance::held).findFirst().orElse(0);

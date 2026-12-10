@@ -54,6 +54,10 @@ public class OrderDraft {
     @Column(name = "phone_verified", nullable = false)
     private boolean phoneVerified;
 
+    /** Số tầng đi thang bộ để tính phí giao như đơn web; 0 khi không đi thang bộ hoặc khách chưa nhập. */
+    @Column(name = "stair_floor", nullable = false)
+    private int stairFloor;
+
     @Column(name = "confirmed_order_id", unique = true)
     private Long confirmedOrderId;
 
@@ -216,6 +220,17 @@ public class OrderDraft {
 
     public boolean isPhoneVerified() {
         return phoneVerified;
+    }
+
+    public int getStairFloor() {
+        return stairFloor;
+    }
+
+    public void setStairFloor(int floor) {
+        if (floor < 0 || floor > 30) throw new IllegalArgumentException("Số tầng phải từ 0 đến 30");
+        if (floor == stairFloor) return;
+        stairFloor = floor;
+        touch();
     }
 
     public Long getConfirmedOrderId() {

@@ -29,6 +29,9 @@ const readyDraft: OrderDraft = {
   expiresAt: '2026-12-17T00:00:00Z',
   updatedAt: '2026-12-16T00:00:00Z',
   subtotal: 20000,
+  stairFloor: 0,
+  deliveryFee: 15000,
+  total: 35000,
   missingInformation: [],
   productQuestions: [],
   items: [{ productId: 1, productName: 'Aquafina', quantity: 2, unitPrice: 10000, lineTotal: 20000 }],
@@ -97,6 +100,9 @@ test('saves an edited delivery time in Vietnam time before confirming', async ()
     expiresAt: '2026-12-17T00:00:00Z',
     updatedAt: '2026-12-16T00:00:00Z',
     subtotal: 10000,
+    stairFloor: 0,
+    deliveryFee: 15000,
+    total: 25000,
     missingInformation: [],
     productQuestions: [],
     items: [{ productId: 1, productName: 'Aquafina', quantity: 1, unitPrice: 10000, lineTotal: 10000 }],
@@ -105,7 +111,7 @@ test('saves an edited delivery time in Vietnam time before confirming', async ()
   vi.mocked(messageOrderApi.update).mockResolvedValue({ ...draft, requestedDeliveryAt: '2026-12-17T03:00:00Z' })
   vi.mocked(messageOrderApi.confirm).mockResolvedValue({
     draft: { ...draft, status: 'CONFIRMED', confirmedOrderId: 22 },
-    order: { orderCode: 'AF123' },
+    order: { orderCode: 'AF123', status: 'CONFIRMED' },
   })
   showChat()
   const from = await screen.findByLabelText<HTMLInputElement>('Giao từ')
@@ -173,11 +179,14 @@ test('shows a stale-draft conflict, keeps the draft editable, then confirms once
   vi.mocked(messageOrderApi.drafts).mockResolvedValue([readyDraft])
   vi.mocked(messageOrderApi.confirm)
     .mockRejectedValueOnce(new ApiError(409, 'Bản nháp hoặc giá đã thay đổi. Vui lòng tải lại và kiểm tra trước khi xác nhận.'))
-    .mockResolvedValueOnce({ draft: { ...readyDraft, status: 'CONFIRMED', confirmedOrderId: 22 }, order: { orderCode: 'AF22' } })
+    .mockResolvedValueOnce({
+      draft: { ...readyDraft, status: 'CONFIRMED', confirmedOrderId: 22 },
+      order: { orderCode: 'AF22', status: 'CONFIRMED' },
+    })
   showChat()
   fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đặt hàng' }))
   expect(await screen.findByText(/Bản nháp hoặc giá đã thay đổi/)).toBeTruthy()
-  expect(messageOrderApi.confirm).toHaveBeenCalledWith(8, { updatedAt: readyDraft.updatedAt, subtotal: 20000 })
+  expect(messageOrderApi.confirm).toHaveBeenCalledWith(8, { updatedAt: readyDraft.updatedAt, subtotal: 20000, total: 35000 })
   // Hết trạng thái đang gửi thì nút xác nhận dùng lại được với bản nháp đang có.
   const confirm = screen.getByRole<HTMLButtonElement>('button', { name: /Xác nhận đặt hàng/ })
   await waitFor(() => expect(confirm.disabled || confirm.classList.contains('ant-btn-loading')).toBe(false))
@@ -198,4 +207,25 @@ test('keeps confirmation locked while the draft still needs information', async 
   expect(await screen.findByText('Cần bổ sung thông tin')).toBeTruthy()
   expect(screen.getByText('Địa chỉ giao hàng', { selector: '.ant-alert-description, .ant-alert-description *' })).toBeTruthy()
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Xác nhận đặt hàng' }).disabled).toBe(true)
+})
+
+test('saves the stair floor, shows the delivery fee and tells the customer when the store must confirm', async () => {
+  vi.mocked(messageOrderApi.drafts).mockResolvedValue([readyDraft])
+  vi.mocked(messageOrderApi.update).mockResolvedValue({ ...readyDraft, stairFloor: 3, deliveryFee: 27000, total: 47000 })
+  vi.mocked(messageOrderApi.confirm).mockResolvedValue({
+    draft: { ...readyDraft, status: 'CONFIRMED', confirmedOrderId: 23 },
+    order: { orderCode: 'AF23', status: 'PENDING' },
+  })
+  showChat()
+  expect(await screen.findByText('35.000 ₫')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText(/Số tầng đi thang bộ/), { target: { value: '3' } })
+  expect(screen.getByText('Lưu chỉnh sửa để tính lại')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu chỉnh sửa' }))
+  await waitFor(() => expect(messageOrderApi.update).toHaveBeenCalledWith(8, expect.objectContaining({ stairFloor: 3 })))
+  expect(await screen.findByText('47.000 ₫')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }))
+  await waitFor(() =>
+    expect(messageOrderApi.confirm).toHaveBeenCalledWith(8, { updatedAt: readyDraft.updatedAt, subtotal: 20000, total: 47000 }),
+  )
+  expect(await screen.findByText('Đã tạo đơn AF23. Cửa hàng sẽ kiểm tra hàng và xác nhận lại với bạn.')).toBeTruthy()
 })
