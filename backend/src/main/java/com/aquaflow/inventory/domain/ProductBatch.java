@@ -50,6 +50,15 @@ public class ProductBatch {
         this.createdAt = Instant.now();
     }
 
+    /** Sửa ngày của lô chưa từng có hàng (chỉ nằm trong phiếu nhập nháp), ví dụ khi nhân viên gõ nhầm hạn dùng. */
+    public void redate(LocalDate manufacturedOn, LocalDate expiresOn) {
+        if (manufacturedOn != null && !expiresOn.isAfter(manufacturedOn)) {
+            throw new IllegalArgumentException("Hạn sử dụng phải sau ngày sản xuất");
+        }
+        this.manufacturedOn = manufacturedOn;
+        this.expiresOn = expiresOn;
+    }
+
     /** Lô còn bán được khi hạn sử dụng sau ngày hôm nay. */
     public boolean isSellableOn(LocalDate today) {
         return expiresOn.isAfter(today);

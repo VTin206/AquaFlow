@@ -141,12 +141,28 @@ class PurchaseReceiptServiceTest {
     @Test
     void createRejectsExistingLotWithDifferentExpiry() {
         stubSupplierAndProduct();
-        ProductBatch existing = new ProductBatch(product, "L1", null, LocalDate.of(2027, 6, 1));
+        ProductBatch existing = withId(new ProductBatch(product, "L1", null, LocalDate.of(2027, 6, 1)), 100L);
         when(batchRepository.findByProductIdAndLotCode(10L, "L1")).thenReturn(Optional.of(existing));
+        // Lô đã có hàng trong kho: ngày của lô không được đổi.
+        when(batchRepository.hasStockHistory(100L)).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(request(item("L1", EXPIRES_ON, 5, 5)), 5L))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("đã tồn tại");
+        assertThat(existing.getExpiresOn()).isEqualTo(LocalDate.of(2027, 6, 1));
+    }
+
+    @Test
+    void createRedatesALotThatHasNeverHeldStock() {
+        stubSupplierAndProduct();
+        ProductBatch existing = withId(new ProductBatch(product, "L1", null, LocalDate.of(2027, 6, 1)), 100L);
+        when(batchRepository.findByProductIdAndLotCode(10L, "L1")).thenReturn(Optional.of(existing));
+        when(batchRepository.hasStockHistory(100L)).thenReturn(false);
+        when(receiptRepository.save(any(PurchaseReceipt.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(service.create(request(item("L1", EXPIRES_ON, 5, 5)), 5L).items())
+                .singleElement().satisfies(i -> assertThat(i.expiresOn()).isEqualTo(EXPIRES_ON));
+        assertThat(existing.getExpiresOn()).isEqualTo(EXPIRES_ON);
     }
 
     @Test
