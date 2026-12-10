@@ -24,6 +24,8 @@ export type BottleLedgerEntry = {
   voided?: boolean
   /** Dòng VOID: id dòng bị hủy. */
   voidsId?: string | null
+  /** Dòng do chuyến giao ghi tự động (giao/thu vỏ, thu cọc): không hủy ở sổ vỏ. */
+  fromDelivery?: boolean
 }
 export type BottleLedger = { balance: BottleBalance; types: BottleTypeBalance[]; entries: BottleLedgerEntry[] }
 export type BottleInput = {

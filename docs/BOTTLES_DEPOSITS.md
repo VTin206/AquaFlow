@@ -17,6 +17,7 @@ Trang đặt hàng lấy `bottleTypeId` của sản phẩm và giá cọc từ `
 - Mất/vỡ bắt buộc lý do; giảm vỏ và cấn trừ cọc tương ứng, tối đa cọc đang giữ. Phần chưa đủ không tự tạo công nợ mua nước. Báo cáo tách tiền cấn trừ khỏi tiền hoàn khách.
 - Thu/hoàn cọc ghi sau khi đã thực tế trao tiền, không thực hiện chuyển khoản ngân hàng. Tiền cọc không ghi vào payments/SALE, không làm đơn hàng được thanh toán và không thay đổi tồn kho nước.
 - Không sửa/xóa lịch sử. API khóa khách trong transaction, kiểm tra số dư và UUID chống ghi trùng. Retry cùng UUID phải giữ nguyên nội dung và người ghi.
+- Hủy dòng ghi nhầm chỉ áp dụng cho dòng nhân viên ghi tay. Dòng do chuyến giao tự ghi (giao vỏ, thu vỏ, thu cọc khi giao; nhận biết qua liên kết đơn hàng) trả `fromDelivery=true` trong lịch sử, không có nút Hủy, và API hủy trả 409: chuyến vẫn giữ số vỏ/cọc này để đối soát, hủy ở sổ sẽ làm hai bên lệch nhau. Nếu số liệu chuyến sai, ghi một giao dịch bù.
 
 ## REST API
 
