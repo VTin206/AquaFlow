@@ -53,6 +53,7 @@ class MessageOrderServiceTest {
                         orders,
                         zalo,
                         verification);
+        lenient().when(orders.deliveryFeeFor(any(), anyInt())).thenReturn(new BigDecimal("15000"));
         customer = new Customer(7L, "Test Customer", "0901234567");
         ReflectionTestUtils.setField(customer, "id", 11L);
         aquafina =

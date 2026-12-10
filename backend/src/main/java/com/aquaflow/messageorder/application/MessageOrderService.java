@@ -242,7 +242,12 @@ public class MessageOrderService {
                 if (draft.getStatus() != Status.READY || !missing(draft, conversation).isEmpty()) {
                     yield updateStatusAndSummarize(draft, conversation);
                 }
-                yield "Đã tạo đơn " + confirm(draft, conversation, null).order().orderCode() + ".";
+                var order = confirm(draft, conversation, null).order();
+                yield "Đã tạo đơn "
+                        + order.orderCode()
+                        + (order.status() == com.aquaflow.customer.order.domain.OrderStatus.PENDING
+                                ? ". Cửa hàng sẽ kiểm tra hàng và xác nhận lại với bạn."
+                                : ".");
             }
             default -> updateStatusAndSummarize(draft, conversation);
         };
@@ -395,7 +400,11 @@ public class MessageOrderService {
                 + lines
                 + ". Tạm tính "
                 + summary.subtotal().toPlainString()
-                + " ₫. Giao cho "
+                + " ₫, phí giao "
+                + summary.deliveryFee().toPlainString()
+                + " ₫, tổng "
+                + summary.total().toPlainString()
+                + " ₫ (phí giao chưa gồm thang bộ, nhà đi thang bộ vui lòng báo cửa hàng). Giao cho "
                 + draft.getRecipientName()
                 + " tại "
                 + draft.getDeliveryAddress()
@@ -445,6 +454,7 @@ public class MessageOrderService {
             items.add(new OrderDraftItem(product.getId(), item.quantity()));
         }
         draft.replaceItems(items);
+        if (request.stairFloor() != null) draft.setStairFloor(request.stairFloor());
         draft.setProductQuestions(null);
         draft.updateDetails(
                 trim(request.recipientName()),
@@ -492,13 +502,16 @@ public class MessageOrderService {
                         "Số điện thoại liên kết đã thay đổi. Vui lòng xác minh lại.");
             }
         }
-        BigDecimal subtotal = draftDto(draft).subtotal();
+        DraftResponse priced = draftDto(draft);
+        BigDecimal subtotal = priced.subtotal();
+        BigDecimal total = priced.total();
         if (review != null
                 && (!review.updatedAt().isEqual(draft.getUpdatedAt())
-                        || review.subtotal().compareTo(subtotal) != 0)) {
+                        || review.subtotal().compareTo(subtotal) != 0
+                        || (review.total() != null && review.total().compareTo(total) != 0))) {
             throw new ConflictException(
-                    "Bản nháp hoặc giá đã thay đổi. Vui lòng tải lại và kiểm tra trước khi xác"
-                        + " nhận.");
+                    "Bản nháp, giá hoặc phí giao đã thay đổi. Vui lòng tải lại và kiểm tra trước khi"
+                        + " xác nhận.");
         }
         var request =
                 new OrderCreateRequest(
@@ -512,8 +525,8 @@ public class MessageOrderService {
                         draft.getRequestedDeliveryAt(),
                         items,
                         draft.getNote(),
-                        0,
-                        subtotal,
+                        draft.getStairFloor(),
+                        total,
                         draft.getRequestedDeliveryUntil(),
                         null);
         var order =
@@ -610,6 +623,13 @@ public class MessageOrderService {
         }
         BigDecimal subtotal =
                 lines.stream().map(DraftItem::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Đơn chat giao tận nơi tính phí như đơn web: theo số bình, số bình phải vác và số tầng.
+        BigDecimal deliveryFee =
+                orders.deliveryFeeFor(
+                        draft.getItems().stream()
+                                .map(item -> new OrderItemRequest(item.getProductId(), item.getQuantity()))
+                                .toList(),
+                        draft.getStairFloor());
         Status status = draft.getStatus();
         if ((status == Status.READY || status == Status.NEEDS_INFO)
                 && !draft.getExpiresAt().isAfter(now())) status = Status.EXPIRED;
@@ -642,7 +662,10 @@ public class MessageOrderService {
                 lines,
                 subtotal,
                 missing(draft, conversation),
-                questions);
+                questions,
+                draft.getStairFloor(),
+                deliveryFee,
+                subtotal.add(deliveryFee));
     }
 
     private List<MessageResponse> history(Long customerId) {

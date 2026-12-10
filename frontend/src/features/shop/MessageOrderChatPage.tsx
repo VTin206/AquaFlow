@@ -96,6 +96,7 @@ export function MessageOrderChatPage() {
         productId: item.productId,
         quantity: Number(form.get(`qty-${item.productId}`) || item.quantity),
       })),
+      stairFloor: Math.min(30, Math.max(0, Math.trunc(Number(form.get('stairFloor') || 0)) || 0)),
     }
     setSaving(true)
     setError('')
@@ -116,9 +117,17 @@ export function MessageOrderChatPage() {
     setSaving(true)
     setError('')
     try {
-      const result = await messageOrderApi.confirm(selected.id, { updatedAt: selected.updatedAt, subtotal: selected.subtotal })
+      const result = await messageOrderApi.confirm(selected.id, {
+        updatedAt: selected.updatedAt,
+        subtotal: selected.subtotal,
+        total: selected.total,
+      })
       setSelected(result.draft)
-      setNotice(`Đã tạo đơn ${result.order.orderCode}.`)
+      setNotice(
+        result.order.status === 'PENDING'
+          ? `Đã tạo đơn ${result.order.orderCode}. Cửa hàng sẽ kiểm tra hàng và xác nhận lại với bạn.`
+          : `Đã tạo đơn ${result.order.orderCode}.`,
+      )
     } catch (error) {
       setError(error instanceof ApiError ? error.message : 'Chưa thể xác nhận đơn nháp.')
     } finally {
@@ -361,6 +370,16 @@ export function MessageOrderChatPage() {
                         {selected.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0).toLocaleString('vi-VN')} ₫
                       </strong>
                     </div>
+                    <div className="draft-total">
+                      <span>Phí giao</span>
+                      <strong>{dirty ? 'Lưu chỉnh sửa để tính lại' : `${selected.deliveryFee.toLocaleString('vi-VN')} ₫`}</strong>
+                    </div>
+                    {!dirty && (
+                      <div className="draft-total">
+                        <span>Tổng cộng</span>
+                        <strong>{selected.total.toLocaleString('vi-VN')} ₫</strong>
+                      </div>
+                    )}
                   </div>
                   <label>
                     Tên người nhận
@@ -384,6 +403,10 @@ export function MessageOrderChatPage() {
                   <label>
                     Địa chỉ giao hàng
                     <Input name="deliveryAddress" defaultValue={selected.deliveryAddress ?? ''} maxLength={1000} />
+                  </label>
+                  <label>
+                    Số tầng đi thang bộ (0 nếu có thang máy hoặc nhà mặt đất)
+                    <Input name="stairFloor" type="number" min={0} max={30} defaultValue={selected.stairFloor ?? 0} />
                   </label>
                   <div className="draft-form-row">
                     <label>

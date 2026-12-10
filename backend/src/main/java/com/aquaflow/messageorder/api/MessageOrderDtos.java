@@ -39,7 +39,10 @@ public final class MessageOrderDtos {
             List<DraftItem> items,
             java.math.BigDecimal subtotal,
             List<String> missingInformation,
-            List<String> productQuestions) {}
+            List<String> productQuestions,
+            int stairFloor,
+            java.math.BigDecimal deliveryFee,
+            java.math.BigDecimal total) {}
 
     public record DraftItemUpdate(
             @NotNull @Positive Long productId, @NotNull @Positive @Max(1000) Integer quantity) {}
@@ -52,14 +55,29 @@ public final class MessageOrderDtos {
             OffsetDateTime requestedDeliveryAt,
             OffsetDateTime requestedDeliveryUntil,
             @Size(max = 500) String note,
-            @NotNull @Size(max = 20) List<@NotNull @Valid DraftItemUpdate> items) {}
+            @NotNull @Size(max = 20) List<@NotNull @Valid DraftItemUpdate> items,
+            /** Số tầng đi thang bộ (0–30); null: giữ số đang lưu. */
+            @Min(0) @Max(30) Integer stairFloor) {
+        public UpdateDraftRequest(String recipientName, String recipientPhone, String deliveryAddress,
+                String deliveryArea, OffsetDateTime requestedDeliveryAt, OffsetDateTime requestedDeliveryUntil,
+                String note, List<DraftItemUpdate> items) {
+            this(recipientName, recipientPhone, deliveryAddress, deliveryArea, requestedDeliveryAt,
+                    requestedDeliveryUntil, note, items, null);
+        }
+    }
 
     public record ConfirmResponse(
             DraftResponse draft, com.aquaflow.customer.order.api.dto.OrderResponse order) {}
 
+    /** {@code total}: tổng tiền khách đã xem (hàng + phí giao); client cũ không gửi thì chỉ so tạm tính. */
     public record ConfirmDraftRequest(
             @NotNull OffsetDateTime updatedAt,
-            @NotNull @PositiveOrZero java.math.BigDecimal subtotal) {}
+            @NotNull @PositiveOrZero java.math.BigDecimal subtotal,
+            @PositiveOrZero java.math.BigDecimal total) {
+        public ConfirmDraftRequest(OffsetDateTime updatedAt, java.math.BigDecimal subtotal) {
+            this(updatedAt, subtotal, null);
+        }
+    }
 
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
     public record ZaloWebhook(String event_name, ZaloSender sender, ZaloMessage message) {}

@@ -118,9 +118,31 @@ public class OrderService {
         if (request.channel() != OrderChannel.MESSAGE) {
             throw new BadRequestException("Expected a message order");
         }
-        OrderResponse created = createOrder(request, customerId, userId, OrderChannel.MESSAGE);
-        return transitionStatus(created.id(), OrderStatus.CONFIRMED)
-                .orElseThrow(() -> new NotFoundException("Order not found: " + created.id()));
+        // Như đơn web: đủ hàng thì giữ hàng và xác nhận ngay, thiếu thì đơn chờ cửa hàng xử lý thay vì từ chối khách.
+        return autoConfirm(createOrder(request, customerId, userId, OrderChannel.MESSAGE));
+    }
+
+    /** Đơn khách tự đặt giao tận nơi (web hoặc chat) có phí giao tính theo số bình và số tầng. */
+    static boolean quotesDeliveryFee(OrderChannel channel, FulfillmentType fulfillmentType) {
+        return (channel == OrderChannel.WEB || channel == OrderChannel.MESSAGE)
+                && fulfillmentType == FulfillmentType.DELIVERY;
+    }
+
+    /**
+     * Phí giao cho các dòng hàng và số tầng, cùng cách tính lúc tạo đơn web/chat. Sản phẩm không còn bán bị bỏ qua
+     * (lúc tạo đơn sẽ bị từ chối); không còn dòng hàng nào thì phí 0.
+     */
+    public BigDecimal deliveryFeeFor(List<OrderItemRequest> itemRequests, int stairFloor) {
+        long units = 0, stairsUnits = 0;
+        for (OrderItemRequest item : itemRequests) {
+            var product = productRepository.findById(item.productId()).filter(Product::isActive);
+            if (product.isEmpty()) continue;
+            units += item.quantity();
+            if (DeliveryPricing.carriesStairsFee(product.get().getUnit())) stairsUnits += item.quantity();
+        }
+        if (units == 0) return BigDecimal.ZERO;
+        return DeliveryPricing.calculate(BigDecimal.ZERO, units, stairsUnits, stairFloor, storeSettings.deliveryFees())
+                .deliveryFee();
     }
 
     /**
@@ -212,10 +234,10 @@ public class OrderService {
                 deliveryArea,
                 requestedDeliveryAt,
                 BigDecimal.ZERO,
-                channel == OrderChannel.WEB && fulfillmentType == FulfillmentType.DELIVERY
+                quotesDeliveryFee(channel, fulfillmentType)
                         ? (note == null ? "" : note + "\n") + "Số tầng đi thang bộ: " + stairFloor : note);
         order.scheduleDeliveryUntil(requestedDeliveryUntil);
-        if (channel == OrderChannel.WEB && fulfillmentType == FulfillmentType.DELIVERY) order.recordStairFloor(stairFloor);
+        if (quotesDeliveryFee(channel, fulfillmentType)) order.recordStairFloor(stairFloor);
         order.choosePaymentMethod(chosenPayment);
 
         BigDecimal subtotal = BigDecimal.ZERO;
@@ -242,7 +264,7 @@ public class OrderService {
             subtotal = subtotal.add(item.getLineTotal());
         }
 
-        BigDecimal fee = channel == OrderChannel.WEB && fulfillmentType == FulfillmentType.DELIVERY
+        BigDecimal fee = quotesDeliveryFee(channel, fulfillmentType)
                 ? DeliveryPricing.calculate(subtotal, units, stairsUnits, stairFloor, storeSettings.deliveryFees()).deliveryFee() : BigDecimal.ZERO;
         if (expectedTotal != null && expectedTotal.compareTo(subtotal.add(fee)) != 0)
             throw new ConflictException("Giá hoặc phí giao đã thay đổi. Vui lòng tải lại phí giao và kiểm tra tổng tiền.");
@@ -451,12 +473,12 @@ public class OrderService {
     }
 
     /**
-     * Phí giao sau khi sửa dòng hàng. Đơn web giao tận nơi tính lại như lúc đặt (số bình, số bình phải vác và số tầng
-     * đã lưu, theo mức phí hiện hành). Đơn khác chưa từng tính phí giao tự động, và đơn web cũ không rõ số tầng, thì
+     * Phí giao sau khi sửa dòng hàng. Đơn web/chat giao tận nơi tính lại như lúc đặt (số bình, số bình phải vác và số
+     * tầng đã lưu, theo mức phí hiện hành). Đơn khác chưa từng tính phí giao tự động, và đơn cũ không rõ số tầng, thì
      * giữ nguyên phí đang có.
      */
     private BigDecimal editedDeliveryFee(Order order, long units, long stairsUnits) {
-        if (order.getChannel() != OrderChannel.WEB || order.getFulfillmentType() != FulfillmentType.DELIVERY
+        if (!quotesDeliveryFee(order.getChannel(), order.getFulfillmentType())
                 || order.getStairFloor() == null) {
             return order.getDeliveryFee();
         }
