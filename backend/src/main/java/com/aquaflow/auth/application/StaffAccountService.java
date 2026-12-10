@@ -25,7 +25,15 @@ public class StaffAccountService {
     public UserResponse get(long id) { return view(staff(id)); }
     @Transactional
     public UserResponse update(long id, StaffRequests.Update request) {
-        User account = staff(id);
+        User account = users.findForUpdateById(id).filter(u -> STAFF.contains(u.getRole().getCode()))
+                .orElseThrow(() -> new NotFoundException("Staff account not found"));
+        // Như xe: người đang phụ trách chuyến chưa chốt thì chưa khóa được, vì chốt chuyến cần người phụ trách còn hoạt động.
+        if (account.isActive() && request.status() != UserStatus.ACTIVE) {
+            users.openTripOf(id).ifPresent(trip -> {
+                throw new ConflictException("Nhân viên đang phụ trách chuyến #" + trip
+                        + "; hãy chốt chuyến hoặc đổi người phụ trách trước khi ngừng hoạt động.");
+            });
+        }
         account.updateStaffProfile(request.fullName().trim(), clean(request.phone()), request.status());
         return view(account);
     }
