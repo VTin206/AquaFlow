@@ -4,6 +4,7 @@ import com.aquaflow.auth.application.JwtService;
 import com.aquaflow.auth.domain.User;
 import com.aquaflow.auth.security.AuthUserDetails;
 import com.aquaflow.customer.api.dto.CustomerResponse;
+import com.aquaflow.customer.application.CustomerAccountService;
 import com.aquaflow.customer.application.CustomerService;
 import com.aquaflow.customer.order.api.dto.OrderCreateRequest;
 import com.aquaflow.customer.order.api.dto.OrderResponse;
@@ -70,6 +71,50 @@ class CustomerOrderControllerTest {
 
     @MockBean
     private com.aquaflow.customer.order.repository.OrderQueryRepository orderQueries;
+
+    @MockBean
+    private CustomerAccountService accountService;
+
+    private static final String CUSTOMER_ORDER_BODY = """
+            {
+                "channel": "WEB",
+                "fulfillmentType": "DELIVERY",
+                "recipientName": "Nguyen Van An",
+                "recipientPhone": "0901234567",
+                "deliveryAddress": "123 Nguyen Trai",
+                "deliveryArea": "Phường Chợ Quán",
+                "items": [{ "productId": 101, "quantity": 2 }]
+            }
+            """;
+
+    @Test
+    void createOrderSavesRecipientPhoneToProfileWithoutPhone() throws Exception {
+        when(customerService.findOrCreateForUser(7L, "Nguyen Van An", "0901234567")).thenReturn(sampleCustomer());
+        when(orderService.createForCustomer(any(OrderCreateRequest.class), eq(5L), eq(7L))).thenReturn(sampleOrder());
+
+        mockMvc.perform(post(ORDERS_URL)
+                        .with(authentication(customerAuthentication()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CUSTOMER_ORDER_BODY))
+                .andExpect(status().isCreated());
+
+        verify(accountService).rememberPhoneIfMissing(7L, "0901234567");
+    }
+
+    @Test
+    void createOrderStillSucceedsWhenSavingPhoneToProfileFails() throws Exception {
+        when(customerService.findOrCreateForUser(7L, "Nguyen Van An", "0901234567")).thenReturn(sampleCustomer());
+        when(orderService.createForCustomer(any(OrderCreateRequest.class), eq(5L), eq(7L))).thenReturn(sampleOrder());
+        when(accountService.rememberPhoneIfMissing(7L, "0901234567"))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("uq_customers_active_phone"));
+
+        mockMvc.perform(post(ORDERS_URL)
+                        .with(authentication(customerAuthentication()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CUSTOMER_ORDER_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.customerId").value(5));
+    }
 
     @Test
     void createOrderReturns201ForAuthenticatedCustomer() throws Exception {
