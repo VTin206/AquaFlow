@@ -17,6 +17,12 @@ Chính sách (mức mặc định, cửa hàng đổi được ở trang Cài đ
 
 Tạo đơn khách vãng lai hoặc CUSTOMER gửi thêm `stairFloor` và `expectedTotal`. Backend tính lại bằng cùng công thức, lưu `delivery_fee`, ghi số tầng trong ghi chú đơn để nhân viên xem. Nếu tổng tiền khác báo giá, trả HTTP 409 trước khi lưu; checkout tải lại báo phí để khách kiểm tra và đặt lại. Client cũ không gửi `expectedTotal` vẫn dùng phí do BE tính, tầng mặc định 0.
 
-Chỉ áp dụng cho đơn WEB/DELIVERY mới. Không sửa phí của đơn cũ hoặc đơn do nhân viên tạo. Không cần migration mới.
+Chỉ áp dụng cho đơn WEB/DELIVERY mới. Không sửa phí của đơn cũ hoặc đơn do nhân viên tạo.
+
+## Sửa đơn (V43)
+
+- V43 thêm cột `orders.stair_floor` (0–30, NULL được) và điền cho đơn web cũ từ dòng ghi chú "Số tầng đi thang bộ: N". Đơn mới WEB/DELIVERY lưu số tầng vào cột này (vẫn ghi thêm vào ghi chú như trước).
+- Nhân viên sửa đơn chờ xác nhận/đã xác nhận (`PUT /sales/orders/{id}`): đơn WEB/DELIVERY có số tầng thì phí giao được tính lại theo dòng hàng mới, số tầng đã lưu và mức phí hiện hành; tổng mới vẫn không được nhỏ hơn số khách đã trả. Đơn không phải web, hoặc đơn web cũ không đọc được số tầng (cột NULL), giữ nguyên phí giao cũ.
+- Sửa ghi chú không làm mất số tầng, vì phí tính theo cột chứ không theo ghi chú.
 
 Kiểm tra tại `/shop`: thêm 2 bình, mở checkout: phí 15.000đ; nhập 2 tầng: 23.000đ. Thêm bình thứ ba: phí cơ bản 0, phụ thu 12.000đ. Tắt API: hiển thị lỗi/thử lại, không cho đặt đến khi có báo phí hợp lệ.

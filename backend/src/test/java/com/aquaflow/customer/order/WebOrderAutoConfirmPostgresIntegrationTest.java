@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional
 class WebOrderAutoConfirmPostgresIntegrationTest {
     @Autowired OrderService orders;
+    @Autowired com.aquaflow.workspace.repository.StoreSettingsRepository storeSettings;
     @Autowired com.aquaflow.payment.PaymentService payments;
     @Autowired JdbcTemplate jdbc;
     @Autowired jakarta.persistence.EntityManager entities;
@@ -78,6 +79,48 @@ class WebOrderAutoConfirmPostgresIntegrationTest {
         assertThat(status(atLimit)).isEqualTo(OrderStatus.CONFIRMED);
         // Chỉ đơn trong ngưỡng được giữ hàng; đơn lớn chờ nhân viên gọi khách xác nhận.
         assertThat(reserved()).isEqualTo(OrderService.GUEST_AUTO_CONFIRM_MAX_UNITS);
+    }
+
+    private java.math.BigDecimal fee(long units, int floor) {
+        return com.aquaflow.customer.order.application.DeliveryPricing.calculate(java.math.BigDecimal.ZERO, units, units, floor,
+                storeSettings.deliveryFees()).deliveryFee();
+    }
+
+    private OrderUpdateRequest edit(int quantity) {
+        return new OrderUpdateRequest("Khách", "0901234567", "12 Lê Lợi", "Phường Bến Thành", null,
+                List.of(new OrderItemRequest(productId, quantity)), "đổi số lượng");
+    }
+
+    private java.math.BigDecimal storedFee(long id) {
+        entities.flush();
+        return jdbc.queryForObject("SELECT delivery_fee FROM orders WHERE id = ?", java.math.BigDecimal.class, id);
+    }
+
+    @Test void editingAWebDeliveryOrderRecalculatesTheDeliveryFeeFromTheSavedFloor() {
+        jdbc.update("UPDATE inventory_balances SET on_hand = 100 WHERE batch_id = ?", batchId);
+        long id = orders.createForGuest(new GuestOrderCreateRequest("Khách", "0901234567", "12 Lê Lợi", "Phường Bến Thành",
+                null, List.of(new OrderItemRequest(productId, 1)), null, 3, null)).id();
+        entities.flush();
+        assertThat(jdbc.queryForObject("SELECT stair_floor FROM orders WHERE id = ?", Integer.class, id)).isEqualTo(3);
+        assertThat(storedFee(id)).isEqualByComparingTo(fee(1, 3));
+
+        // Thêm bình: phí thang bộ tăng theo số bình, và đủ số bình thì không còn phí đơn nhỏ.
+        int many = Math.max(4, storeSettings.deliveryFees().freeFromUnits());
+        orders.updatePending(id, edit(many));
+        assertThat(storedFee(id)).isEqualByComparingTo(fee(many, 3));
+        assertThat(jdbc.queryForObject("SELECT subtotal FROM orders WHERE id = ?", java.math.BigDecimal.class, id))
+                .isEqualByComparingTo(java.math.BigDecimal.valueOf(50000L * many));
+    }
+
+    @Test void editingAnOldWebOrderWithoutAFloorKeepsItsDeliveryFee() {
+        long id = place(2);
+        entities.flush();
+        jdbc.update("UPDATE orders SET stair_floor = NULL, delivery_fee = 12345 WHERE id = ?", id);
+        entities.clear();
+
+        orders.updatePending(id, edit(3));
+
+        assertThat(storedFee(id)).isEqualByComparingTo("12345");
     }
 
     @Test void editingAConfirmedOrderMovesTheReservationAndRollsBackWhenShort() {
