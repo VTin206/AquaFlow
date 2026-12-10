@@ -207,6 +207,7 @@ public class OrderService {
                 channel == OrderChannel.WEB && fulfillmentType == FulfillmentType.DELIVERY
                         ? (note == null ? "" : note + "\n") + "Số tầng đi thang bộ: " + stairFloor : note);
         order.scheduleDeliveryUntil(requestedDeliveryUntil);
+        if (channel == OrderChannel.WEB && fulfillmentType == FulfillmentType.DELIVERY) order.recordStairFloor(stairFloor);
         order.choosePaymentMethod(chosenPayment);
 
         BigDecimal subtotal = BigDecimal.ZERO;
@@ -374,24 +375,28 @@ public class OrderService {
         }
 
         BigDecimal subtotal = BigDecimal.ZERO;
+        long units = 0, stairsUnits = 0;
         List<OrderItem> items = new java.util.ArrayList<>();
         for (OrderItemRequest itemRequest : request.items()) {
             Product product = productRepository.findById(itemRequest.productId())
                     .filter(Product::isActive)
                     .orElseThrow(() -> new NotFoundException("Active product not found: " + itemRequest.productId()));
             OrderItem item = new OrderItem(order, product.getId(), itemRequest.quantity(), product.getSalePrice());
+            units += itemRequest.quantity();
+            if (DeliveryPricing.carriesStairsFee(product.getUnit())) stairsUnits += itemRequest.quantity();
             items.add(item);
             subtotal = subtotal.add(item.getLineTotal());
         }
+        BigDecimal fee = editedDeliveryFee(order, units, stairsUnits);
         BigDecimal paid = orderQueryRepository.balances(List.of(id))
                 .getOrDefault(id, OrderQueryRepository.Balance.ZERO).paid();
-        if (subtotal.add(order.getDeliveryFee()).compareTo(paid) < 0) {
+        if (subtotal.add(fee).compareTo(paid) < 0) {
             throw new ConflictException("Tổng đơn mới nhỏ hơn số khách đã trả; hãy hoàn tiền trước khi bớt hàng.");
         }
 
         order.updateDetails(request.recipientName(), request.recipientPhone(), request.deliveryAddress(),
                 request.deliveryArea(), request.requestedDeliveryAt(), request.requestedDeliveryUntil(), request.note());
-        order.updateAmounts(subtotal, BigDecimal.ZERO, order.getDeliveryFee());
+        order.updateAmounts(subtotal, BigDecimal.ZERO, fee);
         List<OrderItem> oldItems = orderItemRepository.findAllByOrder_Id(id);
         if (reserved) stockReservationService.discardForEdit(oldItems.stream().map(OrderItem::getId).toList());
         orderItemRepository.deleteAll(oldItems);
@@ -401,6 +406,20 @@ public class OrderService {
         if (reserved) stockReservationService.reserve(saved.stream()
                 .map(item -> new ReservationLine(item.getId(), item.getProductId(), item.getQuantity())).toList());
         return toResponse(orderRepository.save(order));
+    }
+
+    /**
+     * Phí giao sau khi sửa dòng hàng. Đơn web giao tận nơi tính lại như lúc đặt (số bình, số bình phải vác và số tầng
+     * đã lưu, theo mức phí hiện hành). Đơn khác chưa từng tính phí giao tự động, và đơn web cũ không rõ số tầng, thì
+     * giữ nguyên phí đang có.
+     */
+    private BigDecimal editedDeliveryFee(Order order, long units, long stairsUnits) {
+        if (order.getChannel() != OrderChannel.WEB || order.getFulfillmentType() != FulfillmentType.DELIVERY
+                || order.getStairFloor() == null) {
+            return order.getDeliveryFee();
+        }
+        return DeliveryPricing.calculate(BigDecimal.ZERO, units, stairsUnits, order.getStairFloor(),
+                storeSettings.deliveryFees()).deliveryFee();
     }
 
     private static boolean isBlank(String value) {

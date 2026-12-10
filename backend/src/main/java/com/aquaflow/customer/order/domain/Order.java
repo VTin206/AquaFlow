@@ -99,6 +99,10 @@ public class Order {
     @Column(name = "tracking_token", length = 64, unique = true, updatable = false)
     private String trackingToken;
 
+    /** Số tầng đi thang bộ khách khai khi đặt đơn web giao tận nơi; null với đơn khác hoặc đơn cũ không rõ số tầng. */
+    @Column(name = "stair_floor")
+    private Integer stairFloor;
+
     protected Order() {
     }
 
@@ -161,8 +165,8 @@ public class Order {
     }
 
     /**
-     * Sửa thông tin nhận hàng khi cửa hàng chưa chuẩn bị hàng (chờ xác nhận hoặc đã xác nhận); kênh, hình thức nhận
-     * và phí giao giữ nguyên.
+     * Sửa thông tin nhận hàng khi cửa hàng chưa chuẩn bị hàng (chờ xác nhận hoặc đã xác nhận); kênh và hình thức nhận
+     * giữ nguyên. Phí giao do {@link #updateAmounts} đặt lại.
      */
     public void updateDetails(String recipientName, String recipientPhone, String deliveryAddress, String deliveryArea,
                               OffsetDateTime requestedDeliveryAt, OffsetDateTime requestedDeliveryUntil, String note) {
@@ -176,6 +180,16 @@ public class Order {
         this.requestedDeliveryAt = requestedDeliveryAt;
         scheduleDeliveryUntil(requestedDeliveryUntil);
         this.note = note;
+    }
+
+    /** Lưu số tầng đi thang bộ để tính lại phí giao khi sửa đơn. */
+    public void recordStairFloor(int floor) {
+        if (floor < 0 || floor > 30) throw new IllegalArgumentException("Stair floor must be between 0 and 30");
+        this.stairFloor = floor;
+    }
+
+    public Integer getStairFloor() {
+        return stairFloor;
     }
 
     /** Đặt cuối khung giờ giao (null: hẹn một mốc giờ); khung phải hợp lệ với giờ bắt đầu đang có. */
