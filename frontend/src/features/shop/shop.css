@@ -2486,6 +2486,16 @@
 .af-shop-track-results {
   margin-top: 24px;
 }
+/* Kết quả tra bằng số điện thoại chỉ để xem trạng thái: không bấm được, không có mũi tên. */
+.af-shop-order-row-static {
+  grid-template-columns: minmax(0, 1fr) auto 132px;
+}
+.af-shop-order-row-static:hover {
+  background: none;
+}
+.af-shop-track-code {
+  margin-top: 20px;
+}
 .af-shop-track-results h2 {
   margin: 0 0 4px;
   font-size: var(--af-fs-md);
@@ -2516,6 +2526,9 @@
   }
   .af-shop-order-row .ant-tag {
     justify-self: end;
+  }
+  .af-shop-order-row-static {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .af-shop-orders-bar .ant-select {
     flex: 1 1 100%;

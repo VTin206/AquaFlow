@@ -131,9 +131,9 @@ class OrderTrackingControllerTest {
     @Test
     void phoneLookupIsPublicAndListsOrders() throws Exception {
         when(service.lookupByPhone("0901 234 567")).thenReturn(List.of(new TrackedOrderSummary(
-                "AF-001070", OrderStatus.OUT_FOR_DELIVERY, FulfillmentType.DELIVERY, PaymentStatus.UNPAID, false,
+                "AF-••••70", OrderStatus.OUT_FOR_DELIVERY, FulfillmentType.DELIVERY, PaymentStatus.UNPAID, false,
                 new BigDecimal("70000"), BigDecimal.ZERO, new BigDecimal("70000"),
-                OffsetDateTime.parse("2026-11-10T08:00:00+07:00"), null, null, TOKEN)));
+                OffsetDateTime.parse("2026-11-10T08:00:00+07:00"), null, null)));
 
         mockMvc.perform(post("/api/v1/order-tracking/phone-lookups")
                         .with(request -> { request.setRemoteAddr("10.0.0.5"); return request; })
@@ -142,8 +142,9 @@ class OrderTrackingControllerTest {
                                 {"phone": "0901 234 567"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].orderCode").value("AF-001070"))
-                .andExpect(jsonPath("$[0].trackingToken").value(TOKEN))
+                .andExpect(jsonPath("$[0].maskedOrderCode").value("AF-••••70"))
+                .andExpect(jsonPath("$[0].orderCode").doesNotExist())
+                .andExpect(jsonPath("$[0].trackingToken").doesNotExist())
                 .andExpect(jsonPath("$[0].recipientName").doesNotExist())
                 .andExpect(jsonPath("$[0].deliveryAddress").doesNotExist());
     }

@@ -153,7 +153,12 @@ export function useTrackedPaymentRequest(token: string, enabled: boolean) {
   })
 }
 
-/** Tra cứu chỉ bằng số điện thoại đặt hàng: trả các đơn gần nhất. */
+/** Tra cứu chỉ bằng số điện thoại đặt hàng: trả trạng thái các đơn gần nhất, mã đơn đã che. */
 export function useLookupOrdersByPhone() {
   return (phone: string): Promise<TrackedOrderSummary[]> => orderTrackingApi.lookupByPhone(phone)
+}
+
+/** Mã đơn + số điện thoại: trả đơn đầy đủ kèm liên kết riêng để mở trang theo dõi. */
+export function useLookupOrderByCode() {
+  return (orderCode: string, phone: string): Promise<PublicOrder> => orderTrackingApi.lookup(orderCode, phone)
 }

@@ -39,8 +39,12 @@ public class OrderTrackingService {
         return toResponse(row, token);
     }
 
-    /** Tra theo số điện thoại đặt hàng: trả các đơn gần nhất (tối đa PHONE_LOOKUP_LIMIT), mới nhất trước. */
-    @Transactional
+    /**
+     * Tra theo số điện thoại đặt hàng: trả các đơn gần nhất (tối đa PHONE_LOOKUP_LIMIT), mới nhất trước. Chỉ có
+     * trạng thái và mã đơn đã che, không có liên kết riêng: số điện thoại dễ bị người khác biết, nên muốn xem tên,
+     * địa chỉ và sản phẩm thì phải nhập thêm đúng mã đơn ({@link #lookup}).
+     */
+    @Transactional(readOnly = true)
     public List<TrackedOrderSummary> lookupByPhone(String phone) {
         String wanted = normalizePhone(phone);
         if (wanted.length() < 9 || wanted.length() > 11) throw new NotFoundException(PHONE_NOT_FOUND);
@@ -48,12 +52,21 @@ public class OrderTrackingService {
         var rows = repository.findByPhone(wanted, international, PHONE_LOOKUP_LIMIT);
         if (rows.isEmpty()) throw new NotFoundException(PHONE_NOT_FOUND);
         return rows.stream().map(row -> new TrackedOrderSummary(
-                row.orderCode(), row.status(), row.fulfillmentType(), row.paymentStatus(), row.deliveryFailed(),
-                row.total(), row.paid(), row.due(), row.createdAt(), row.deliveredAt(), row.cancelledAt(),
-                row.trackingToken() != null
-                        ? row.trackingToken()
-                        : repository.issueTrackingToken(row.id(), TrackingTokens.generate())))
+                maskOrderCode(row.orderCode()), row.status(), row.fulfillmentType(), row.paymentStatus(),
+                row.deliveryFailed(), row.total(), row.paid(), row.due(), row.createdAt(), row.deliveredAt(),
+                row.cancelledAt()))
                 .toList();
+    }
+
+    /**
+     * "AF-7K2MQX" thành "AF-••••QX": đủ để khách nhận ra đơn của mình, còn người lạ phải đoán 4 ký tự
+     * (gần một triệu khả năng) trong khi tra theo mã chỉ được vài lần mỗi 15 phút.
+     */
+    static String maskOrderCode(String code) {
+        if (code == null) return "";
+        int dash = code.indexOf('-') + 1;
+        if (code.length() - dash <= 2) return code.substring(0, dash) + "••";
+        return code.substring(0, dash) + "•".repeat(code.length() - dash - 2) + code.substring(code.length() - 2);
     }
 
     @Transactional(readOnly = true)

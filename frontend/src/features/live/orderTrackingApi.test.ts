@@ -51,9 +51,9 @@ test('đơn đang giao bị báo giao thất bại thì hiện "Giao thất bạ
 })
 
 test('chuyển dòng tra theo số điện thoại sang danh sách đơn, giữ cờ giao thất bại', () => {
-  const { orderCode, status, fulfillmentType, paymentStatus, total, paid, due, createdAt, deliveredAt, cancelledAt, trackingToken } = base
+  const { status, fulfillmentType, paymentStatus, total, paid, due, createdAt, deliveredAt, cancelledAt } = base
   const summary = {
-    orderCode,
+    maskedOrderCode: 'AF-••••70',
     status,
     fulfillmentType,
     paymentStatus,
@@ -63,17 +63,15 @@ test('chuyển dòng tra theo số điện thoại sang danh sách đơn, giữ 
     createdAt,
     deliveredAt,
     cancelledAt,
-    trackingToken,
   }
   expect(toTrackedOrderSummary({ ...summary, deliveryFailed: false })).toEqual({
-    id: 'AF-001070',
+    maskedId: 'AF-••••70',
     status: 'Đang giao',
     method: 'Giao tận nơi',
     total: 70000,
     paid: 20000,
     due: 50000,
     createdAt: '2026-11-10T08:00:00+07:00',
-    trackingToken: 'token-1234567890abcdef',
   })
   expect(toTrackedOrderSummary({ ...summary, deliveryFailed: true }).status).toBe('Giao thất bại')
 })

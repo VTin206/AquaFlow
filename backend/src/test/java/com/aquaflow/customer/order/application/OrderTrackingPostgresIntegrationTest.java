@@ -101,13 +101,16 @@ class OrderTrackingPostgresIntegrationTest {
 
         var orders = trackingService.lookupByPhone(phone.substring(0, 4) + " " + phone.substring(4));
 
-        assertThat(orders).extracting(order -> order.orderCode())
-                .containsExactly(newer.orderCode(), older.orderCode());
-        assertThat(orders.get(0).trackingToken()).isEqualTo(newer.trackingToken());
+        // Chỉ có mã đã che, không có liên kết riêng; đơn cũ chưa có liên kết cũng không được cấp thêm.
+        assertThat(orders).extracting(order -> order.maskedOrderCode())
+                .containsExactly(OrderTrackingService.maskOrderCode(newer.orderCode()),
+                        OrderTrackingService.maskOrderCode(older.orderCode()));
         assertThat(orders.get(0).total()).isEqualByComparingTo(newer.total());
-        assertThat(orders.get(1).trackingToken()).isNotBlank()
-                .isEqualTo(jdbc.queryForObject("SELECT tracking_token FROM orders WHERE id = ?", String.class, older.id()));
-        assertThat(trackingService.byToken(orders.get(1).trackingToken()).orderCode()).isEqualTo(older.orderCode());
+        assertThat(jdbc.queryForObject("SELECT tracking_token FROM orders WHERE id = ?", String.class, older.id())).isNull();
+        // Xem chi tiết phải có đúng mã đơn; khi đó mới cấp liên kết riêng.
+        var detail = trackingService.lookup(older.orderCode(), phone);
+        assertThat(detail.deliveryAddress()).isEqualTo("1 Lê Lợi");
+        assertThat(detail.trackingToken()).isNotBlank();
 
         assertThatThrownBy(() -> trackingService.lookupByPhone("0700000001"))
                 .isInstanceOf(NotFoundException.class)

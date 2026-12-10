@@ -99,22 +99,37 @@ class OrderTrackingServiceTest {
         var orders = service.lookupByPhone("+84 901-234-567");
 
         assertThat(orders).singleElement().satisfies(order -> {
-            assertThat(order.orderCode()).isEqualTo("AF-001070");
+            assertThat(order.maskedOrderCode()).isEqualTo("AF-••••70");
             assertThat(order.status()).isEqualTo(OrderStatus.CONFIRMED);
             assertThat(order.due()).isEqualByComparingTo("70000");
-            assertThat(order.trackingToken()).isEqualTo("token-1234567890abcd");
         });
         verify(repository, never()).issueTrackingToken(anyLong(), anyString());
     }
 
     @Test
-    void phoneLookupIssuesATokenForOlderOrders() {
+    void phoneLookupNeverHandsOutTheFullCodeOrAPrivateLink() {
         when(repository.findByPhone("0901234567", "84901234567", OrderTrackingService.PHONE_LOOKUP_LIMIT))
-                .thenReturn(List.of(row("0901234567", null)));
-        when(repository.issueTrackingToken(eq(42L), anyString())).thenReturn("issued-token-123456789");
+                .thenReturn(List.of(row("0901234567", null), row("0901234567", "token-1234567890abcd")));
 
-        assertThat(service.lookupByPhone("0901234567")).singleElement()
-                .satisfies(order -> assertThat(order.trackingToken()).isEqualTo("issued-token-123456789"));
+        var orders = service.lookupByPhone("0901234567");
+
+        assertThat(orders).hasSize(2).allSatisfy(order -> assertThat(order.maskedOrderCode()).doesNotContain("0010"));
+        assertThat(java.util.Arrays.stream(TrackedOrderSummaryFields.NAMES)).doesNotContain("trackingToken", "orderCode");
+        verify(repository, never()).issueTrackingToken(anyLong(), anyString());
+    }
+
+    @Test
+    void maskKeepsPrefixAndLastTwoCharacters() {
+        assertThat(OrderTrackingService.maskOrderCode("AF-7K2MQX")).isEqualTo("AF-••••QX");
+        assertThat(OrderTrackingService.maskOrderCode("AF-Q")).isEqualTo("AF-••");
+        assertThat(OrderTrackingService.maskOrderCode(null)).isEmpty();
+    }
+
+    /** Tên các trường JSON của TrackedOrderSummary, để test chắc chắn không còn mã đầy đủ hay liên kết riêng. */
+    private static final class TrackedOrderSummaryFields {
+        static final String[] NAMES = java.util.Arrays.stream(
+                        com.aquaflow.customer.order.api.dto.TrackedOrderSummary.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName).toArray(String[]::new);
     }
 
     @Test
