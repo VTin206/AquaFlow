@@ -313,6 +313,10 @@ public class Order {
         return fulfillmentType;
     }
 
+    public boolean isDeliveryFailed() {
+        return deliveryFailed;
+    }
+
     public OrderStatus getStatus() {
         return status;
     }

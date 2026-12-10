@@ -20,6 +20,8 @@ Inspection supports actual received quantities and multiple receipts; see [Parti
 
 `GET /api/v1/inventory/returns/pending` now includes `attemptId`. The warehouse UI uses it to submit inspection. After inspection the order is CANCELLED; `POST /delivery/trips/{id}/orders` with `{ "orderId": 123, "redelivery": true }` checks completed returns, creates new reservations and a new assignment, and prepares the order. Dispatch again uses the new assignment. Prior receipts, assignments and attempts remain readable.
 
+Cancelling an order through `PATCH /api/v1/orders/{id}/status` (`CANCELLED`) while it sits on a trip that has not left (`CREATED`, not yet dispatched) also removes its assignment, so the remaining orders can still be dispatched and the trip can start. The trip row is locked before the order, the same lock order as the trip endpoints. A prepared redelivery (PREPARING after a failed delivery) is cancelled the same way as removing it from the trip: only the new redelivery reservation is released, earlier dispatch history is kept, and the order returns to CANCELLED with `deliveryFailed` so it can be redelivered later.
+
 The existing trip-wide dispatch and trip/order attempt URLs are retained for compatibility and use the same underlying rules. Trip-wide dispatch processes each active assignment independently, so a committed assignment is not rolled back when a later assignment fails; already dispatched orders are skipped without exporting them twice. FE uses assignment attempt APIs, adds a per-order Dispatch button, and submits inspection through the attempt resource.
 
 ## Verification

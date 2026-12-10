@@ -245,7 +245,11 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
       <Popconfirm
         title={`Hủy đơn ${order.orderCode}?`}
         description={
-          order.status === 'PENDING' ? 'Đơn chưa giữ hàng nên không ảnh hưởng tồn kho.' : 'Hàng đã giữ cho đơn sẽ được trả lại tồn kho.'
+          order.status === 'PENDING'
+            ? 'Đơn chưa giữ hàng nên không ảnh hưởng tồn kho.'
+            : order.status === 'PREPARING'
+              ? 'Hàng đã giữ cho đơn sẽ được trả lại tồn kho, đơn được gỡ khỏi chuyến chưa xuất phát (nếu có).'
+              : 'Hàng đã giữ cho đơn sẽ được trả lại tồn kho.'
         }
         okText="Hủy đơn"
         okButtonProps={{ danger: true }}

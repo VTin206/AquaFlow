@@ -732,4 +732,62 @@ class DeliveryPostgresIntegrationTest {
         mvc.perform(put(base+"/"+trip+"/settlement").with(actor(ownerId,"SALES_STAFF")).contentType("application/json")
             .content("{\"cashReported\":0,\"cashConfirmed\":0,\"bottlesExpected\":0,\"bottlesConfirmed\":0}")).andExpect(status().isOk());
     }
+
+    @Autowired com.aquaflow.customer.order.application.OrderService orders;
+
+    private int activeAssignments(long trip) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM delivery_assignments WHERE trip_id = ? AND active", Integer.class, trip);
+    }
+
+    @Test
+    void cancellingAPreparingOrderTakesItOffItsPendingTripSoTheTripCanStillLeave() {
+        long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
+        service.addOrder(trip, new AddOrderRequest(orderId), ownerId, true);
+
+        orders.transitionStatus(orderId, com.aquaflow.customer.order.domain.OrderStatus.CANCELLED);
+
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT reserved FROM inventory_balances WHERE batch_id = ?", Integer.class, batchId)).isZero();
+        assertThat(activeAssignments(trip)).isZero();
+
+        // Đơn khác trên cùng chuyến vẫn xuất kho và khởi hành bình thường.
+        long other = jdbc.queryForObject("""
+                INSERT INTO orders(order_code, channel, fulfillment_type, status, created_by, recipient_name, delivery_address)
+                VALUES (?, 'PHONE', 'DELIVERY', 'PREPARING', ?, 'Nguyen B', '2 Test St') RETURNING id
+                """, Long.class, UUID.randomUUID().toString(), ownerId);
+        long otherItem = jdbc.queryForObject("""
+                INSERT INTO order_items(order_id, product_id, quantity, unit_price, line_total)
+                VALUES (?, ?, 2, 15000, 30000) RETURNING id
+                """, Long.class, other, productId);
+        jdbc.update("INSERT INTO stock_reservations(order_item_id, batch_id, quantity_reserved) VALUES (?, ?, 2)", otherItem, batchId);
+        jdbc.update("UPDATE inventory_balances SET reserved = 2 WHERE batch_id = ?", batchId);
+        service.addOrder(trip, new AddOrderRequest(other), ownerId, true);
+        startTrip(trip, driverId);
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, other)).isEqualTo("OUT_FOR_DELIVERY");
+    }
+
+    @Test
+    void cancellingAPreparedRedeliveryReleasesOnlyTheNewReservationAndLeavesTheTrip() {
+        long trip = failedTrip();
+        service.settle(trip, new SettleTripRequest(BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, null), ownerId, true);
+        var pending = returns.pending().stream().filter(p -> p.orderId() == orderId).findFirst().orElseThrow();
+        returns.create(new com.aquaflow.inventory.api.ReturnDtos.Create(orderId,
+                List.of(new com.aquaflow.inventory.api.ReturnDtos.LineInput(
+                        pending.lines().getFirst().loadItemId(), 2)), null), ownerId);
+        long retry = service.create(new CreateTripRequest(otherDriverId, null), ownerId, true).id();
+        service.addOrder(retry, new AddOrderRequest(orderId, true), ownerId, true);
+        assertThat(jdbc.queryForObject("SELECT reserved FROM inventory_balances WHERE batch_id = ?", Integer.class, batchId)).isEqualTo(2);
+
+        orders.transitionStatus(orderId, com.aquaflow.customer.order.domain.OrderStatus.CANCELLED);
+
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT delivery_failed FROM orders WHERE id = ?", Boolean.class, orderId)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT reserved FROM inventory_balances WHERE batch_id = ?", Integer.class, batchId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT on_hand FROM inventory_balances WHERE batch_id = ?", Integer.class, batchId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_dispatches WHERE order_id = ?", Integer.class, orderId)).isEqualTo(1);
+        assertThat(activeAssignments(retry)).isZero();
+        // Vẫn giao lại được sau đó.
+        service.addOrder(retry, new AddOrderRequest(orderId, true), ownerId, true);
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo("PREPARING");
+    }
 }
