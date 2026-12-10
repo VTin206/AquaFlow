@@ -49,10 +49,64 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         value = CustomerOrderController.class,
         properties = "app.jwt.secret=test-test-test-test-test-test-test-test"
 )
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, CustomerOrderControllerTest.ClockTestConfig.class})
 class CustomerOrderControllerTest {
 
+    @org.springframework.boot.test.context.TestConfiguration
+    static class ClockTestConfig {
+        @org.springframework.context.annotation.Bean
+        java.time.Clock clock() {
+            return java.time.Clock.systemUTC();
+        }
+    }
+
     private static final String ORDERS_URL = "/api/v1/customer/orders";
+
+    private static String guestOrderBody(String phone) {
+        return """
+                {
+                    "recipientName": "Nguyen Van An",
+                    "recipientPhone": "%s",
+                    "deliveryAddress": "123 Nguyen Trai",
+                    "deliveryArea": "Phường Chợ Quán",
+                    "items": [{ "productId": 101, "quantity": 2 }]
+                }
+                """.formatted(phone);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions postGuest(String ip, String phone) throws Exception {
+        return mockMvc.perform(post(ORDERS_URL + "/guest")
+                .with(request -> { request.setRemoteAddr(ip); return request; })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(guestOrderBody(phone)));
+    }
+
+    @Test
+    void guestOrdersAreLimitedPerAddress() throws Exception {
+        when(orderService.createForGuest(any(GuestOrderCreateRequest.class))).thenReturn(sampleGuestOrder());
+        for (int i = 0; i < CustomerOrderController.GUEST_ORDER_LIMIT; i++) {
+            postGuest("10.1.0.1", "090300000" + i).andExpect(status().isCreated());
+        }
+        postGuest("10.1.0.1", "0903000099")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().exists("Retry-After"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("15 phút")));
+        // Địa chỉ khác vẫn đặt được.
+        postGuest("10.1.0.2", "0903000098").andExpect(status().isCreated());
+        verify(orderService, org.mockito.Mockito.times(CustomerOrderController.GUEST_ORDER_LIMIT + 1))
+                .createForGuest(any(GuestOrderCreateRequest.class));
+    }
+
+    @Test
+    void guestOrdersAreLimitedPerPhoneInAnyFormat() throws Exception {
+        when(orderService.createForGuest(any(GuestOrderCreateRequest.class))).thenReturn(sampleGuestOrder());
+        for (int i = 0; i < CustomerOrderController.GUEST_ORDER_LIMIT; i++) {
+            postGuest("10.2.0." + i, i % 2 == 0 ? "0904111222" : "+84904111222").andExpect(status().isCreated());
+        }
+        postGuest("10.2.0.99", "0904111222").andExpect(status().isTooManyRequests());
+        // Bị chặn theo số điện thoại không làm hao lượt của địa chỉ mới.
+        postGuest("10.2.0.99", "0904111333").andExpect(status().isCreated());
+    }
 
     @Autowired
     private MockMvc mockMvc;
