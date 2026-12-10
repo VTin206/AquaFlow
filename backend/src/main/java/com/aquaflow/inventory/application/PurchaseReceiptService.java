@@ -181,15 +181,19 @@ public class PurchaseReceiptService {
                 request.quantityReceived(), request.quantityAccepted(), request.unitCost());
     }
 
-    // Mã lô là duy nhất theo sản phẩm: nhập thêm cùng lô thì dùng lại lô cũ, nhưng HSD/NSX phải khớp
+    // Mã lô là duy nhất theo sản phẩm: nhập thêm cùng lô thì dùng lại lô cũ, nhưng HSD/NSX phải khớp.
+    // Lô chưa từng có hàng (chỉ nằm trong phiếu nháp/đã hủy) thì nhận ngày mới, để sửa được ngày gõ nhầm.
     private ProductBatch findOrCreateBatch(Product product, PurchaseItemRequest request) {
         return batchRepository.findByProductIdAndLotCode(product.getId(), request.lotCode())
                 .map(existing -> {
                     if (!existing.getExpiresOn().equals(request.expiresOn())
                             || (request.manufacturedOn() != null
                                 && !Objects.equals(existing.getManufacturedOn(), request.manufacturedOn()))) {
-                        throw new BadRequestException(
-                                "Lô " + request.lotCode() + " đã tồn tại với ngày sản xuất/hạn sử dụng khác");
+                        if (batchRepository.hasStockHistory(existing.getId())) {
+                            throw new BadRequestException(
+                                    "Lô " + request.lotCode() + " đã tồn tại với ngày sản xuất/hạn sử dụng khác");
+                        }
+                        existing.redate(request.manufacturedOn(), request.expiresOn());
                     }
                     return existing;
                 })

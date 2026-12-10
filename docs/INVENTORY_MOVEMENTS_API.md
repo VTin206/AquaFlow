@@ -33,6 +33,9 @@ Sản phẩm đã ngừng kinh doanh vẫn xuất hiện trong lịch sử.
 ## Nguồn ghi sổ
 
 - Xác nhận phiếu nhập hiện có ghi `RECEIVE`, chứng từ `PURCHASE_RECEIPT`.
+- Mã lô duy nhất theo sản phẩm; nhập thêm cùng lô phải khớp ngày sản xuất/hạn dùng. Lô chưa từng có hàng (chỉ nằm
+  trong phiếu nháp hoặc phiếu đã hủy, chưa có dòng tồn kho) thì phiếu nháp được sửa ngày của lô, để sửa ngày gõ nhầm;
+  lô đã có hàng thì giữ nguyên ngày và báo lỗi 400 như trước.
 - Dispatch đơn giao ghi `DISPATCH`; giao tại quầy ghi `COUNTER_SALE`, chứng từ `ORDER`.
 - Khởi hành chuyến không xuất kho lần nữa và không tạo thêm giao dịch.
 - Sổ là dữ liệu chỉ đọc: không có POST/PUT/DELETE trực tiếp để tùy ý sửa tồn.
