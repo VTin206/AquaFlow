@@ -38,8 +38,14 @@ public class OrderQueryRepository {
         }
     }
 
-    /** Đơn còn việc phải làm: chưa hoàn tất và chưa hủy (đơn đã giao nhưng chưa thu đủ vẫn thuộc nhóm này). */
-    private static final String ACTIVE = "o.status NOT IN ('COMPLETED', 'CANCELLED')";
+    /**
+     * Đơn còn việc phải làm: chưa giao xong và chưa hủy, hoặc đã giao nhưng còn tiền phải thu/phải hoàn. Đơn đã giao
+     * và đã thu đủ là xong việc (không có bước nào chuyển sang COMPLETED), nên không kéo theo mãi trong tập làm việc.
+     * Cần {@code b} là {@code order_payment_balances} nối theo đơn.
+     */
+    private static final String ACTIVE = """
+            (o.status NOT IN ('DELIVERED', 'COMPLETED', 'CANCELLED')
+             OR (o.status IN ('DELIVERED', 'COMPLETED') AND (COALESCE(b.due, 0) > 0 OR COALESCE(b.refund_due, 0) > 0)))""";
 
     /** Lần giao gần nhất của phân công đang hiệu lực (phân công cũ đã thay thì không tính). */
     private static final String LAST_ATTEMPT_JOIN = """
@@ -118,7 +124,8 @@ public class OrderQueryRepository {
      */
     public List<Long> workingSetIds(OffsetDateTime since) {
         return jdbc.queryForList(
-                "SELECT o.id FROM orders o WHERE " + ACTIVE + " OR o.created_at >= :since ORDER BY o.created_at DESC, o.id DESC",
+                "SELECT o.id FROM orders o LEFT JOIN order_payment_balances b ON b.order_id = o.id WHERE " + ACTIVE
+                        + " OR o.created_at >= :since ORDER BY o.created_at DESC, o.id DESC",
                 new MapSqlParameterSource("since", since), Long.class);
     }
 
