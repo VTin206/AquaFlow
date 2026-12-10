@@ -7,6 +7,7 @@
 - Tiền tài xế thu dùng chung `payments`/`payment_allocations`, không tạo sổ thu thứ hai. Tồn kho và trạng thái giao hàng không thay đổi khi thanh toán; DELIVERED không tự chuyển COMPLETED.
 - Công nợ khách gồm các đơn đã xác nhận và chưa hủy. Đơn chờ xác nhận không tính vào công nợ. Khách đã lưu trữ vẫn hiện trong bảng Công nợ và tiền cần hoàn.
 - Khi hủy đơn, số còn phải thu bằng 0; tiền đang giữ trở thành số cần hoàn. Hoàn tiền bằng phiếu OUT mới, bắt buộc lý do, không vượt số đang giữ. Chỉ cho hoàn sau khi đơn đã hủy (bao gồm hủy sau kiểm nhận hàng hoàn). Không tự hoàn khi báo giao thất bại.
+- Khách tự hủy đơn (`POST /customer/orders/{id}/cancel`) chỉ được khi đơn chưa có tiền; đơn đã thu (kể cả chuyển khoản SePay) trả 409, khách gọi cửa hàng để hủy và được hoàn tiền. Số đã trả đọc sau khi khóa đơn, nên tiền vào đúng lúc khách bấm hủy cũng bị chặn.
 - Không sửa/xóa phiếu đã ghi nhận. Hoàn một phần/đủ tiền giữ nguyên phiếu thu ban đầu. Không bù trừ khoản cần hoàn của đơn này vào nợ của đơn khác.
 - Chỉ tiền SALE tính vào nợ tiền hàng; DEPOSIT thuộc tính năng sổ vỏ/cọc riêng.
 
