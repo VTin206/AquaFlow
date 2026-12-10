@@ -30,6 +30,8 @@ class CustomerAccountIntegrationTest {
     @Autowired AuthService auth;
     @Autowired UserRepository users;
     @Autowired CustomerRepository customers;
+    @Autowired com.aquaflow.auth.repository.RoleRepository roles;
+    @Autowired com.aquaflow.customer.application.CustomerAccountService account;
     private static final String BASE = "/api/v1/customer/account";
     private static final String PASSWORD = "Customer-test-2026";
     private String register(String phone) {
@@ -123,6 +125,34 @@ class CustomerAccountIntegrationTest {
         mvc.perform(get(BASE + "/profile").header("Authorization", token)).andExpect(status().isNotFound());
         mvc.perform(post(BASE + "/addresses").header("Authorization", token).contentType("application/json").content(address(false)))
                 .andExpect(status().isNotFound());
+    }
+    /** Tài khoản như khi tạo bằng Google: không có số điện thoại ở cả người dùng lẫn hồ sơ khách. */
+    private com.aquaflow.auth.domain.User accountWithoutPhone() {
+        var role = roles.findByCodeIgnoreCase("CUSTOMER").orElseThrow();
+        var user = users.saveAndFlush(new com.aquaflow.auth.domain.User(role, "Google Customer",
+                UUID.randomUUID() + "@google.test", null, "not-a-usable-hash", com.aquaflow.auth.domain.UserStatus.ACTIVE));
+        customers.saveAndFlush(new com.aquaflow.customer.domain.Customer(user.getId(), "Google Customer", null));
+        return user;
+    }
+    @Test void firstOrderPhoneIsSavedToProfileWithoutPhone() {
+        var user = accountWithoutPhone();
+        assertThat(account.rememberPhoneIfMissing(user.getId(), "+84 971 111 120")).isTrue();
+        assertThat(customers.findByUserId(user.getId()).orElseThrow().getPhone()).isEqualTo("0971111120");
+        assertThat(users.findById(user.getId()).orElseThrow().getPhone()).isEqualTo("0971111120");
+        assertThat(account.profile(user.getId()).fullName()).isEqualTo("Google Customer");
+    }
+    @Test void orderPhoneNeverReplacesExistingProfilePhone() {
+        register("0971111121");
+        var customer = customers.findAllByActiveTrue().stream().filter(c -> "0971111121".equals(c.getPhone())).findFirst().orElseThrow();
+        assertThat(account.rememberPhoneIfMissing(customer.getUserId(), "0971111122")).isFalse();
+        assertThat(customers.findByUserId(customer.getUserId()).orElseThrow().getPhone()).isEqualTo("0971111121");
+    }
+    @Test void orderPhoneOfAnotherCustomerIsNotClaimed() {
+        register("0971111123");
+        var user = accountWithoutPhone();
+        assertThat(account.rememberPhoneIfMissing(user.getId(), "+84971111123")).isFalse();
+        assertThat(customers.findByUserId(user.getId()).orElseThrow().getPhone()).isNull();
+        assertThat(account.rememberPhoneIfMissing(user.getId(), "  ")).isFalse();
     }
     @Test void onlyAuthenticatedCustomersCanUseAccountEndpoints() throws Exception {
         mvc.perform(get(BASE + "/profile")).andExpect(status().isUnauthorized());

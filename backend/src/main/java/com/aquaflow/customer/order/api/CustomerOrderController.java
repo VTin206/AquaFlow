@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
 import com.aquaflow.auth.security.AuthUserDetails;
 import com.aquaflow.customer.api.dto.CustomerResponse;
+import com.aquaflow.customer.application.CustomerAccountService;
 import com.aquaflow.customer.application.CustomerService;
 import com.aquaflow.customer.order.api.dto.OrderCreateRequest;
 import com.aquaflow.customer.order.api.dto.OrderResponse;
@@ -19,6 +20,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,16 +35,21 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Customer Orders", description = "Online customer orders")
 public class CustomerOrderController {
 
+    private static final Logger log = LoggerFactory.getLogger(CustomerOrderController.class);
+
     private final OrderService orderService;
     private final CustomerService customerService;
+    private final CustomerAccountService accountService;
     private final com.aquaflow.customer.order.repository.OrderQueryRepository orderQueries;
 
     public CustomerOrderController(
             OrderService orderService,
             CustomerService customerService,
+            CustomerAccountService accountService,
             com.aquaflow.customer.order.repository.OrderQueryRepository orderQueries) {
         this.orderService = orderService;
         this.customerService = customerService;
+        this.accountService = accountService;
         this.orderQueries = orderQueries;
     }
 
@@ -106,9 +114,23 @@ public class CustomerOrderController {
                 customer.id(),
                 userId);
 
+        rememberPhone(userId, request.recipientPhone());
+
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(order);
+    }
+
+    /**
+     * Tài khoản chưa có số điện thoại (thường tạo bằng Google) thì lưu số người nhận của đơn vào hồ sơ.
+     * Đơn đã tạo xong, nên lỗi ở bước này chỉ ghi log, không làm hỏng việc đặt hàng.
+     */
+    private void rememberPhone(Long userId, String recipientPhone) {
+        try {
+            accountService.rememberPhoneIfMissing(userId, recipientPhone);
+        } catch (RuntimeException e) {
+            log.warn("Could not save the order phone to the customer profile of user {}", userId, e);
+        }
     }
 
     @PostMapping("/{id}/cancel")

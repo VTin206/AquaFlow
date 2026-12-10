@@ -70,15 +70,43 @@ public class CustomerAccountService {
     public Profile updateProfile(Long userId, MyProfileRequest request) {
         var customer = own(userId);
         customer = customers.lockActiveById(customer.getId()).orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
-        String phone = request.phone().replaceFirst("^\\+84", "0");
-        for (String variant : List.of(phone, "+84" + phone.substring(1), "84" + phone.substring(1))) {
-            if (customers.existsByPhoneAndActiveTrueAndIdNot(variant, customer.getId()))
-                throw new ConflictException("Số điện thoại đã thuộc khách hàng khác. Vui lòng liên hệ cửa hàng.");
-        }
+        String phone = localPhone(request.phone());
+        if (phoneTakenByOther(phone, customer.getId()))
+            throw new ConflictException("Số điện thoại đã thuộc khách hàng khác. Vui lòng liên hệ cửa hàng.");
         var user = users.findById(userId).orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản"));
         customer.updateDetails(request.fullName(), phone);
         user.updateCustomerProfile(request.fullName(), phone);
         return new Profile(customer.getFullName(), user.getEmail(), phone);
+    }
+    /**
+     * Hồ sơ chưa có số điện thoại (thường là tài khoản tạo bằng Google) thì lấy số người nhận của đơn vừa đặt làm
+     * số của hồ sơ, để lần sau không phải nhập lại. Hồ sơ đã có số, hoặc số đã thuộc khách khác, thì giữ nguyên.
+     *
+     * @return true nếu đã lưu số vào hồ sơ
+     */
+    @Transactional
+    public boolean rememberPhoneIfMissing(Long userId, String recipientPhone) {
+        if (recipientPhone == null || recipientPhone.isBlank()) return false;
+        var found = customers.findByUserIdAndActiveTrue(userId);
+        if (found.isEmpty() || found.get().getPhone() != null) return false;
+        var customer = customers.lockActiveById(found.get().getId()).orElse(null);
+        if (customer == null || customer.getPhone() != null) return false;
+        String phone = localPhone(recipientPhone.trim().replaceAll("[\\s().-]", ""));
+        if (phoneTakenByOther(phone, customer.getId())) return false;
+        var user = users.findById(userId).orElse(null);
+        if (user == null) return false;
+        customer.updateDetails(customer.getFullName(), phone);
+        user.updateCustomerProfile(user.getFullName(), phone);
+        return true;
+    }
+    private static String localPhone(String phone) {
+        return phone.replaceFirst("^\\+84", "0");
+    }
+    private boolean phoneTakenByOther(String phone, Long customerId) {
+        for (String variant : List.of(phone, "+84" + phone.substring(1), "84" + phone.substring(1))) {
+            if (customers.existsByPhoneAndActiveTrueAndIdNot(variant, customerId)) return true;
+        }
+        return false;
     }
     public List<CustomerAddressResponse> addresses(Long userId) {
         return addresses.findAllByCustomerId(own(userId).getId()).orElseThrow();

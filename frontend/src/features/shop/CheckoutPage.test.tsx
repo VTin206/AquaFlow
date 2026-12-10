@@ -11,19 +11,20 @@ import { bottleTypeApi } from '@/features/live/bottleTypeApi'
 vi.mock('./deliveryQuoteApi', () => ({ deliveryQuoteApi: { quote: vi.fn() } }))
 vi.mock('./customerAccountApi', async (original) => ({
   ...(await original<typeof import('./customerAccountApi')>()),
-  customerAccountApi: { addresses: vi.fn().mockResolvedValue([]), createAddress: vi.fn().mockResolvedValue({}) },
+  customerAccountApi: { addresses: vi.fn().mockResolvedValue([]), createAddress: vi.fn().mockResolvedValue({}), profile: vi.fn() },
 }))
 
 const mocks = vi.hoisted(() => ({
   user: null as null | { name: string; role: string; email?: string; phone?: string | null },
   profile: null as null | { customer: string; phone: string; address: string; area: string },
   mutateAsync: vi.fn(),
+  updateProfile: vi.fn(),
   clear: vi.fn(),
   bank: undefined as undefined | { bankName: string; bankAccount: string; bankHolder: string },
   bottleTypeId: undefined as number | undefined,
 }))
 
-vi.mock('@/features/auth/useAuth', () => ({ useAuth: () => ({ user: mocks.user }) }))
+vi.mock('@/features/auth/useAuth', () => ({ useAuth: () => ({ user: mocks.user, updateProfile: mocks.updateProfile }) }))
 vi.mock('react-router', async (original) => ({
   ...(await original<typeof import('react-router')>()),
   useOutletContext: () => ({ openCart: vi.fn() }),
@@ -98,6 +99,8 @@ beforeEach(() => {
     .mockResolvedValue({ subtotal: 100000, baseFee: 15000, stairsFee: 0, deliveryFee: 15000, total: 115000 })
   vi.mocked(customerAccountApi.addresses).mockReset().mockResolvedValue([])
   vi.mocked(customerAccountApi.createAddress).mockClear()
+  vi.mocked(customerAccountApi.profile).mockReset()
+  mocks.updateProfile.mockClear()
   mocks.profile = null
   mocks.bottleTypeId = undefined
   mocks.bank = { bankName: 'MB', bankAccount: '123', bankHolder: 'AQUAFLOW' }
@@ -217,6 +220,29 @@ test('địa chỉ mới của khách được lưu vào sổ địa chỉ sau k
   await placeOrder()
   await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1))
   expect(customerAccountApi.createAddress).not.toHaveBeenCalled()
+})
+
+test('tài khoản chưa có số điện thoại (đăng nhập Google) được cập nhật số vừa nhập sau khi đặt đơn', async () => {
+  mocks.user = { name: 'Khách Google', role: 'CUSTOMER', email: 'g@example.com', phone: null }
+  const saved = { fullName: 'Khách Google', email: 'g@example.com', phone: '0912345678' }
+  vi.mocked(customerAccountApi.profile).mockResolvedValue(saved)
+  renderPage()
+  expect((screen.getByLabelText('Số điện thoại') as HTMLInputElement).value).toBe('')
+  type('Số điện thoại', '0912 345 678')
+  await fillDelivery()
+  await placeOrder()
+  await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ phone: '0912345678' })))
+  await waitFor(() => expect(mocks.updateProfile).toHaveBeenCalledWith(saved))
+})
+
+test('tài khoản đã có số điện thoại không tải lại hồ sơ sau khi đặt đơn', async () => {
+  mocks.user = { name: 'Khách Tài Khoản', role: 'CUSTOMER', email: 'k@example.com', phone: '0901234567' }
+  renderPage()
+  await fillDelivery()
+  await placeOrder()
+  await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1))
+  expect(customerAccountApi.profile).not.toHaveBeenCalled()
+  expect(mocks.updateProfile).not.toHaveBeenCalled()
 })
 
 test('giao sớm nhất không gửi giờ hẹn, đơn gửi đúng thông tin đã nhập', async () => {

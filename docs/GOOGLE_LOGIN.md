@@ -6,6 +6,7 @@
 - Đăng nhập lần đầu:
   - Đã có tài khoản khách cùng email (Google đã xác minh email): liên kết tài khoản Google vào tài khoản đó, đơn hàng và sổ địa chỉ giữ nguyên. Khách vẫn đăng nhập được bằng mật khẩu cũ.
   - Chưa có: tạo tài khoản khách mới (tên lấy từ Google, chưa có số điện thoại) và hồ sơ khách hàng đi kèm. Tài khoản này không có mật khẩu dùng được; khách muốn có mật khẩu thì dùng "Quên mật khẩu".
+- Tài khoản chưa có số điện thoại: lần đặt đơn đầu tiên khách nhập số người nhận như thường; sau khi tạo đơn, backend lưu số đó vào hồ sơ (`customers.phone` và `users.phone`) để lần sau điền sẵn. Hồ sơ đã có số thì không đổi; số đã thuộc khách khác thì bỏ qua. Lỗi ở bước lưu số chỉ ghi log, đơn vẫn tạo thành công.
 - Những lần sau tra theo mã tài khoản Google (`sub`, cột `users.google_subject`), nên khách đổi email bên Google vẫn vào đúng tài khoản.
 - Từ chối khi: email Google chưa xác minh, tài khoản đã khóa (401), email đã liên kết với một tài khoản Google khác (409).
 - Phiên giống đăng nhập mật khẩu: access token trong body và refresh token trong cookie HttpOnly `af_refresh`. Token Google sai hoặc hết hạn tính vào giới hạn đăng nhập sai theo IP.

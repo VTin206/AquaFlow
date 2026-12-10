@@ -65,7 +65,7 @@ function handleFormKeys(event: KeyboardEvent<HTMLElement>) {
 }
 
 export function CheckoutPage() {
-  const { user } = useAuth()
+  const { user, updateProfile } = useAuth()
   const storedCart = useCart()
   const actions = useCartActions()
   // "Mua ngay": chỉ đặt sản phẩm vừa chọn, giỏ hàng cũ giữ nguyên.
@@ -227,6 +227,16 @@ export function CheckoutPage() {
             })
             .then(() => queryClient.invalidateQueries({ queryKey: accountKey(user?.email) }))
             .catch(() => message.warning('Đơn đã đặt, nhưng chưa lưu được địa chỉ vào sổ địa chỉ.'))
+        // Tài khoản chưa có số điện thoại (thường tạo bằng Google): máy chủ đã lưu số người nhận vào hồ sơ,
+        // tải lại hồ sơ để lần đặt sau điền sẵn số này.
+        if (customer && !user?.phone)
+          void customerAccountApi
+            .profile()
+            .then((profile) => {
+              updateProfile(profile)
+              return queryClient.invalidateQueries({ queryKey: accountKey(user?.email) })
+            })
+            .catch(() => undefined)
         if (!buyNow) actions.clear()
         // Có mã tra cứu thì sang trang theo dõi đơn, chưa có thì báo thành công tại đây.
         // Khách có tài khoản sang thẳng đơn của mình; khách vãng lai có mã tra cứu thì sang trang theo dõi đơn.
