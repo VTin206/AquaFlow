@@ -414,7 +414,10 @@ test('bình đổi vỏ thì hỏi có vỏ đổi hay cọc vỏ mới; chọn 
   vi.spyOn(bottleTypeApi, 'list').mockResolvedValue([{ id: 7, name: 'Vỏ 19L', depositUnitAmount: 50000, active: true }])
   vi.mocked(deliveryQuoteApi.quote).mockResolvedValue({ subtotal: 100000, baseFee: 0, stairsFee: 0, deliveryFee: 0, total: 100000 })
   renderPage()
-  expect(screen.getByLabelText('Có vỏ đổi')).toHaveProperty('checked', true)
+  expect(screen.getByLabelText('Có vỏ đổi')).toHaveProperty('checked', false)
+  expect(screen.getByLabelText('Chưa có vỏ, cọc vỏ mới')).toHaveProperty('checked', false)
+  expect(screen.getByText('Chọn một phương án vỏ bình để đặt đơn.')).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /Đặt đơn/ }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
   expect(screen.queryByText(/Cọc vỏ \(/)).toBeNull()
   fireEvent.click(screen.getByLabelText('Chưa có vỏ, cọc vỏ mới'))
   expect(await screen.findByText('Cọc vỏ (2 vỏ)')).toBeTruthy()
@@ -426,6 +429,26 @@ test('bình đổi vỏ thì hỏi có vỏ đổi hay cọc vỏ mới; chọn 
   await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1))
   // Tổng gửi backend để đối chiếu giá vẫn không gồm cọc.
   expect(mocks.mutateAsync.mock.calls[0][0]).toMatchObject({ note: 'Giao tận phòng · Chưa có vỏ, cọc vỏ mới', expectedTotal: 100000 })
+})
+
+test('bắt buộc chọn vỏ bình kể cả khi đã nhập đủ thông tin, chọn có vỏ đổi thì đặt được', async () => {
+  mocks.bottleTypeId = 7
+  vi.spyOn(bottleTypeApi, 'list').mockClear()
+  renderPage()
+  type('Tên người nhận', 'Khách Test')
+  type('Số điện thoại', '0901234567')
+  await fillDelivery()
+  await waitFor(() => expect(deliveryQuoteApi.quote).toHaveBeenCalled())
+  expect(screen.getAllByRole('button', { name: /Đặt đơn/ }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+  const form = screen.getByLabelText('Có vỏ đổi').closest('form')!
+  fireEvent.submit(form)
+  await screen.findByText('Vui lòng chọn tình trạng vỏ bình.')
+  expect(mocks.mutateAsync).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByLabelText('Có vỏ đổi'))
+  await placeOrder()
+  await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(1))
+  expect(mocks.mutateAsync.mock.calls[0][0]).toMatchObject({ note: 'Giao tận phòng', expectedTotal: 115000 })
+  expect(bottleTypeApi.list).not.toHaveBeenCalled()
 })
 
 test('giỏ không có sản phẩm đổi vỏ thì không hỏi vỏ bình', () => {

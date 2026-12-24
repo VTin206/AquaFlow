@@ -49,7 +49,7 @@ type CheckoutForm = {
   place: DeliveryPlace
   floor: number
   payment: PaymentChoice
-  shells: ShellChoice
+  shells?: ShellChoice
 }
 
 const nextStepHint = 'Còn hàng thì đơn được xác nhận ngay, cửa hàng chuẩn bị rồi giao cho bạn.'
@@ -81,7 +81,7 @@ export function CheckoutPage() {
   // Giao ở cổng/sảnh thì không đi thang bộ: báo phí và gửi đơn với 0 tầng.
   const floor = stairFloors(place, Form.useWatch('floor', form) ?? 0)
   const payment: PaymentChoice = Form.useWatch('payment', form) ?? 'cod'
-  const shells: ShellChoice = Form.useWatch('shells', form) ?? 'exchange'
+  const shells: ShellChoice | undefined = Form.useWatch('shells', form)
   // Cửa hàng chưa nhập số tài khoản thì chưa nhận chuyển khoản; vẫn hiện lựa chọn nhưng khóa và ghi "chưa hỗ trợ".
   const canTransfer = Boolean(useTransferAccount())
   const [submitError, setSubmitError] = useState<string>()
@@ -150,16 +150,26 @@ export function CheckoutPage() {
   const quotedSubtotal = quoteBlocked ? subtotal : quote.data!.subtotal
   // Chỉ hỏi vỏ bình khi giỏ có sản phẩm đổi vỏ (bình có loại vỏ).
   const hasShells = lines.some((line) => line.product?.bottleTypeId != null)
+  const needsShellChoice = hasShells && shells !== 'exchange' && shells !== 'deposit'
+  useEffect(() => {
+    if (!hasShells && form.getFieldValue('shells') !== undefined) form.setFieldValue('shells', undefined)
+  }, [form, hasShells])
   // Chọn cọc vỏ mới thì cọc thành một dòng tiền và cộng vào tổng hiển thị. `expectedTotal` gửi backend vẫn không gồm cọc.
   const wantsDeposit = hasShells && shells === 'deposit'
   const shellDeposit = useShellDeposit(lines, wantsDeposit)
   const deposit = wantsDeposit ? shellDeposit : undefined
   const depositAmount = deposit?.status === 'ready' ? (deposit.amount ?? 0) : 0
   const total = quotedSubtotal + (fee ?? 0) + depositAmount
-  const totalLabel = fee === null ? 'Tạm tính' : deposit ? 'Tổng dự kiến' : 'Tổng cộng'
+  const totalLabel = fee === null || needsShellChoice ? 'Tạm tính' : deposit ? 'Tổng dự kiến' : 'Tổng cộng'
   const narrow = useNarrow(900)
   const shellPicker = hasShells ? (
-    <Form.Item name="shells" label="Vỏ bình" className="af-checkout-shells">
+    <Form.Item
+      name="shells"
+      label="Vỏ bình"
+      className="af-checkout-shells"
+      rules={[{ required: true, message: 'Vui lòng chọn tình trạng vỏ bình.' }]}
+      extra={needsShellChoice ? 'Chọn một phương án vỏ bình để đặt đơn.' : undefined}
+    >
       <Radio.Group options={SHELL_CHOICES} />
     </Form.Item>
   ) : null
@@ -185,6 +195,10 @@ export function CheckoutPage() {
   const submit = (values: CheckoutForm) => {
     if (submitLock.current || mutation.isPending || invalid || quoteBlocked || !cart.length || products.isError || products.isPending)
       return
+    if (hasShells && values.shells !== 'exchange' && values.shells !== 'deposit') {
+      form.setFields([{ name: 'shells', errors: ['Vui lòng chọn tình trạng vỏ bình.'] }])
+      return
+    }
     setSubmitError(undefined)
     // Ngày và khung đã chọn trước đó vẫn có thể còn trong form, nên chỉ gửi khi khách đang chọn "Chọn khung giờ".
     const chosen =
@@ -356,7 +370,6 @@ export function CheckoutPage() {
               place: 'room',
               floor: 0,
               payment: 'cod',
-              shells: 'exchange',
               remember: Boolean(profile),
               saveAddress: true,
             }}
@@ -538,7 +551,7 @@ export function CheckoutPage() {
             <aside className="af-checkout-aside">
               <Card title={`Đơn hàng (${units} sản phẩm)`} extra={<Button onClick={openCart}>Sửa</Button>}>
                 {review(narrow ? undefined : shellPicker)}
-                <Button type="primary" block size="large" htmlType="submit" disabled={invalid || quoteBlocked} loading={mutation.isPending}>
+                <Button type="primary" block size="large" htmlType="submit" disabled={invalid || quoteBlocked || needsShellChoice} loading={mutation.isPending}>
                   Đặt đơn
                 </Button>
                 <p className="af-form-hint">{nextStepHint}</p>
@@ -549,7 +562,7 @@ export function CheckoutPage() {
                 <small>{totalLabel}</small>
                 <Money value={total} tone="due" />
               </div>
-              <Button type="primary" size="large" htmlType="submit" disabled={invalid || quoteBlocked} loading={mutation.isPending}>
+              <Button type="primary" size="large" htmlType="submit" disabled={invalid || quoteBlocked || needsShellChoice} loading={mutation.isPending}>
                 Đặt đơn
               </Button>
             </div>
