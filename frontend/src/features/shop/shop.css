@@ -2493,8 +2493,12 @@
 .af-shop-order-row-static:hover {
   background: none;
 }
-.af-shop-track-code {
+.af-shop-track-open {
   margin-top: 20px;
+}
+/* Khi báo lỗi, AntD bỏ khoảng cách dưới ô nhập: giữ nút không dính vào dòng chữ. */
+.af-shop-track-open > .ant-btn {
+  margin-top: 12px;
 }
 .af-shop-track-results h2 {
   margin: 0 0 4px;

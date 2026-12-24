@@ -928,6 +928,16 @@ body {
 .ant-input-affix-wrapper > .ant-input-suffix {
   margin-inline-start: 10px;
 }
+/* Nút ẩn/hiện mật khẩu: vùng bấm rộng hơn icon để dễ chạm trên điện thoại, bỏ ô xám khi chạm trên iOS. */
+.ant-input-password .ant-input-password-icon {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+.ant-input-password .ant-input-password-icon::after {
+  content: '';
+  position: absolute;
+  inset: -13px;
+}
 
 /* Dấu * của trường bắt buộc, đặt sau nhãn. */
 .af-required-mark {
