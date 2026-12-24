@@ -142,7 +142,7 @@ function LookupForm() {
                   </li>
                 ))}
               </ul>
-              <Form layout="vertical" requiredMark={false} onFinish={openByCode} className="af-shop-track-code">
+              <Form layout="vertical" requiredMark={false} onFinish={openByCode} className="af-shop-track-open">
                 <Form.Item
                   name="orderCode"
                   label="Xem chi tiết đơn"
@@ -152,7 +152,7 @@ function LookupForm() {
                   <Input size="large" placeholder="AF-7K2MQX" autoCapitalize="characters" spellCheck={false} />
                 </Form.Item>
                 {codeError && <Alert type="error" showIcon title={codeError} style={{ marginBottom: 16 }} />}
-                <Button htmlType="submit" size="large" loading={opening} icon={<ChevronRight size={18} />}>
+                <Button block htmlType="submit" size="large" loading={opening} icon={<ChevronRight size={18} />}>
                   Xem đơn
                 </Button>
               </Form>
