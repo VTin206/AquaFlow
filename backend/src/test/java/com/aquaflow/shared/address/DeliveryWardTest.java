@@ -22,7 +22,7 @@ class DeliveryWardTest {
         assertThat(DeliveryWards.ALL.stream().filter(ward -> ward.startsWith("Phường "))).hasSize(78);
         assertThat(DeliveryWards.ALL.stream().filter(ward -> ward.startsWith("Xã "))).hasSize(24);
         assertThat(DeliveryWards.ALL).contains("Phường Bến Thành", "Xã Thạnh An", "Xã Cần Giờ")
-                .doesNotContain("Phường Thủ Dầu Một", "Phường Dĩ An", "Phường Vũng Tàu", "Xã Thanh An", "Đặc khu Côn Đảo");
+                .doesNotContain("Phường Thủ Dầu Một", "Phường Dĩ An", "Phường Tân Đông Hiệp", "Phường Vũng Tàu", "Xã Thanh An", "Đặc khu Côn Đảo");
     }
 
     @Test

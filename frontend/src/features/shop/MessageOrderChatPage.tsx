@@ -25,6 +25,7 @@ export function MessageOrderChatPage() {
   const [content, setContent] = useState('')
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
+  const [needsRefresh, setNeedsRefresh] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -40,6 +41,7 @@ export function MessageOrderChatPage() {
       .then(([history, orderDrafts]) => {
         if (signal?.aborted) return
         setError('')
+        setNeedsRefresh(false)
         setMessages(history)
         setSelected(orderDrafts.find(isEditable) ?? orderDrafts[0] ?? null)
         setFormVersion((version) => version + 1)
@@ -62,20 +64,27 @@ export function MessageOrderChatPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!content.trim() || sending || saving || dirty) return
+    if (!content.trim() || sending || saving || dirty || needsRefresh) return
     setSending(true)
     setError('')
     setNotice('Đang phân tích tin nhắn…')
     try {
       setMessages(await messageOrderApi.send(content.trim()))
       setContent('')
-      setSelected((await messageOrderApi.drafts()).find(isEditable) ?? null)
-      setFormVersion((version) => version + 1)
-      setNotice('')
+      try {
+        setSelected((await messageOrderApi.drafts()).find(isEditable) ?? null)
+        setFormVersion((version) => version + 1)
+      } catch {
+        setSelected(null)
+        setNeedsRefresh(true)
+        setError('Tin nhắn đã gửi. Tải lại để xem bản nháp mới nhất.')
+      }
     } catch {
-      setError('Gửi tin nhắn chưa thành công. Vui lòng thử lại.')
-      setNotice('')
+      setSelected(null)
+      setNeedsRefresh(true)
+      setError('Chưa xác định được tin nhắn đã gửi hay chưa. Tải lại cuộc trò chuyện trước khi gửi lại.')
     } finally {
+      setNotice('')
       setSending(false)
     }
   }
@@ -217,7 +226,7 @@ export function MessageOrderChatPage() {
           type="error"
           showIcon
           message={error}
-          closable
+          closable={!needsRefresh}
           onClose={() => setError('')}
           action={
             !dirty && (
@@ -239,7 +248,8 @@ export function MessageOrderChatPage() {
               <div className="message-chat-empty">
                 <span>👋</span>
                 <strong>Xin chào!</strong>
-                <p>Bạn có thể nhắn như “Cho tôi 2 thùng nước Aquafina” để bắt đầu.</p>
+                <p>Bạn có thể nhắn “Cho tôi 2 thùng Aquafina 500ml”, sau đó bổ sung địa chỉ, ngày và giờ giao.</p>
+                <p>Để chỉnh đơn, nhắn “Thêm 1 thùng Aquafina 500ml” hoặc “Bỏ Aquafina 500ml”.</p>
               </div>
             )}
             {messages.map((message) => (
@@ -253,13 +263,14 @@ export function MessageOrderChatPage() {
           <form className="message-chat-composer" onSubmit={submit}>
             <Input.TextArea
               value={content}
+              disabled={sending}
               onChange={(event) => setContent(event.target.value)}
               placeholder="Nhập tin nhắn đặt hàng…"
               autoSize={{ minRows: 1, maxRows: 3 }}
               maxLength={2000}
               aria-label="Nội dung tin nhắn"
             />
-            <Button type="primary" htmlType="submit" loading={sending} disabled={!content.trim() || dirty || saving}>
+            <Button type="primary" htmlType="submit" aria-label="Gửi" loading={sending} disabled={!content.trim() || dirty || saving || needsRefresh}>
               Gửi
             </Button>
           </form>

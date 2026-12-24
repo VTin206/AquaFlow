@@ -92,7 +92,9 @@ public class MessageOrderService {
             return Optional.empty();
         }
 
-        if (!validParserOutput(parsed)) {
+        if (!validParserOutput(parsed) || !parsed.itemQuestions().isEmpty()
+                || parsed.items().stream().anyMatch(item -> item.action() == OrderMessageParser.ItemAction.REMOVE
+                        || item.action() == OrderMessageParser.ItemAction.SUBTRACT)) {
             return Optional.empty();
         }
         if (isEmpty(parsed)) {
@@ -115,9 +117,10 @@ public class MessageOrderService {
                     item.productText(), item.quantity(), product.getId(), product.getName(), null);
         }
 
-        String warning = matches.isEmpty()
+        List<Product> suggestions = matches.isEmpty() ? suggestProducts(catalog, item.productText()) : matches;
+        String warning = suggestions.isEmpty()
                 ? "Không tìm thấy sản phẩm trong danh mục."
-                : "Có nhiều sản phẩm phù hợp. Vui lòng chọn lại.";
+                : "Có sản phẩm phù hợp: " + describeProducts(suggestions) + ". Vui lòng chọn lại.";
         return new ManualOrderItem(item.productText(), item.quantity(), null, null, warning);
     }
 
@@ -239,7 +242,8 @@ public class MessageOrderService {
                 yield "Đã hủy bản nháp #" + draft.getId() + ".";
             }
             case "xac nhan" -> {
-                if (draft.getStatus() != Status.READY || !missing(draft, conversation).isEmpty()) {
+                if (draft.getStatus() != Status.READY || draft.getProductQuestions() != null
+                        || !missing(draft, conversation).isEmpty()) {
                     yield updateStatusAndSummarize(draft, conversation);
                 }
                 var order = confirm(draft, conversation, null).order();
@@ -254,6 +258,10 @@ public class MessageOrderService {
     }
 
     private String analyze(Conversation conversation, String text) {
+        String command = normalize(text);
+        if (command.equals("tu van") || command.startsWith("tu van ")) {
+            return consultProducts(command);
+        }
         OrderMessageParser.ParsedMessage parsed;
         try {
             parsed = parser.parse(text);
@@ -273,77 +281,172 @@ public class MessageOrderService {
                                     conversation.externalId(),
                                     now().plusHours(24)));
         }
-        OffsetDateTime at =
-                parsed.requestedAt() == null
-                        ? draft.getRequestedDeliveryAt()
-                        : parsed.requestedAt();
-        OffsetDateTime until =
-                parsed.requestedAt() == null
-                        ? draft.getRequestedDeliveryUntil()
-                        : parsed.requestedUntil();
-        if (parsed.startTime() != null && at != null) {
-            var day = at.withOffsetSameInstant(SHOP_OFFSET).toLocalDate();
-            at = day.atTime(parsed.startTime()).atOffset(SHOP_OFFSET);
-            until =
-                    parsed.endTime() == null
-                            ? null
-                            : day.atTime(parsed.endTime()).atOffset(SHOP_OFFSET);
-        }
-        if (!DeliveryWindow.isValid(at, until))
-            return "Khung giờ giao chưa hợp lệ. Bạn vui lòng gửi lại giờ bắt đầu và kết thúc.";
-        String phone =
-                choose(
-                        parsed.recipientPhone(),
-                        choose(draft.getRecipientPhone(), conversation.verifiedPhone()));
+        DeliverySchedule schedule = deliverySchedule(draft, parsed);
+        String phone = parsed.invalidPhone() || (blank(parsed.recipientPhone())
+                && (command.contains("doi so dien thoai") || command.contains("sua so dien thoai")
+                        || command.contains("doi sdt") || command.contains("sua sdt")))
+                ? null
+                : choose(parsed.recipientPhone(), choose(draft.getRecipientPhone(), conversation.verifiedPhone()));
         phone = phone == null ? null : normalizePhone(phone);
+        String area = canonicalWard(parsed.deliveryArea());
+        if (!DeliveryWards.contains(area)) {
+            String mentioned = wardFromAddress(text);
+            if (mentioned != null) area = mentioned;
+        }
+        if (!DeliveryWards.contains(area) && DeliveryWards.contains(canonicalWard(parsed.deliveryAddress()))) {
+            area = canonicalWard(parsed.deliveryAddress());
+        }
+        String streetAddress = parsed.deliveryAddress();
+        if (DeliveryWards.contains(canonicalWard(streetAddress))) streetAddress = null;
+        String nextArea = choose(area, draft.getDeliveryArea());
+        String previousAddress = Objects.equals(nextArea, draft.getDeliveryArea()) || blank(draft.getDeliveryArea())
+                ? draft.getDeliveryAddress() : null;
         draft.updateDetails(
                 choose(parsed.recipientName(), draft.getRecipientName()),
                 phone,
-                choose(parsed.deliveryAddress(), draft.getDeliveryAddress()),
-                choose(canonicalWard(parsed.deliveryArea()), draft.getDeliveryArea()),
-                at,
-                until,
+                choose(streetAddress, previousAddress),
+                nextArea,
+                schedule.at(),
+                schedule.until(),
                 choose(parsed.note(), draft.getNote()),
                 phone != null && phone.equals(conversation.verifiedPhone()));
 
-        if (!parsed.items().isEmpty()) {
-            resolveItems(draft, parsed.items(), normalize(text).startsWith("sua san pham "));
+        Integer stairFloor = parsed.stairFloor();
+        if (stairFloor == null && (command.contains("thang bo") || command.contains("khong co thang may"))) {
+            var floor = Pattern.compile("\\btang (\\d{1,2})\\b").matcher(command);
+            if (floor.find() && Integer.parseInt(floor.group(1)) <= 30) stairFloor = Integer.parseInt(floor.group(1));
+        }
+        if (stairFloor != null) draft.setStairFloor(stairFloor);
+
+        boolean replace = parsed.replaceItems() || command.startsWith("sua san pham ")
+                || command.contains("chi giu ") || command.startsWith("chi lay ");
+        boolean add = command.startsWith("them ") || command.startsWith("cho them ")
+                || command.startsWith("lay them ") || command.startsWith("mua them ");
+        List<String> questions = new ArrayList<>(parsed.itemQuestions());
+        if (parsed.items().isEmpty() && (replace || add || command.startsWith("bo ") || command.startsWith("bot "))) {
+            questions.add("Bạn vui lòng ghi rõ sản phẩm và số lượng cần thay đổi.");
+        }
+        if (!parsed.items().isEmpty() || !questions.isEmpty()) {
+            boolean hasRetainedItems = parsed.items().stream().anyMatch(
+                    item -> item.action() == OrderMessageParser.ItemAction.SET
+                            || item.action() == OrderMessageParser.ItemAction.ADD);
+            // An explicit product reply can resolve a previous question when the draft has no items yet.
+            boolean answeringEmptyDraft = draft.getItems().isEmpty() && draft.getProductQuestions() != null;
+            resolveItems(draft, parsed.items(), (replace || answeringEmptyDraft) && hasRetainedItems, add, questions);
         }
         String reply = updateStatusAndSummarize(draft, conversation);
         drafts.save(draft);
-        return reply;
+        return schedule.invalid() ? "Khung giờ giao chưa hợp lệ. Bạn vui lòng gửi lại giờ bắt đầu và kết thúc. " + reply : reply;
     }
 
-    private void resolveItems(
-            OrderDraft draft, List<OrderMessageParser.RequestedItem> requested, boolean replace) {
-        Map<Long, Integer> quantities = new LinkedHashMap<>();
-        if (!replace)
-            draft.getItems()
-                    .forEach(item -> quantities.put(item.getProductId(), item.getQuantity()));
-        List<String> questions = new ArrayList<>();
-        List<Product> catalog = products.findByActive(true);
-        for (var item : requested) {
-            List<Product> matches = matchProducts(catalog, item.productText());
-            if (matches.isEmpty()) {
-                questions.add("Chưa tìm thấy “" + item.productText() + "” trong danh mục.");
-            } else if (matches.size() > 1) {
-                questions.add(
-                        "Có nhiều sản phẩm phù hợp với “"
-                                + item.productText()
-                                + "”: "
-                                + String.join(
-                                        ", ",
-                                        matches.stream().limit(5).map(Product::getName).toList())
-                                + ".");
-            } else {
-                quantities.put(matches.getFirst().getId(), item.quantity());
+    /** Retain partial times independently from dates, including across separate chat messages. */
+    private DeliverySchedule deliverySchedule(OrderDraft draft, OrderMessageParser.ParsedMessage parsed) {
+        OffsetDateTime previousAt = draft.getRequestedDeliveryAt();
+        OffsetDateTime at = parsed.requestedAt() == null ? previousAt : parsed.requestedAt();
+        OffsetDateTime until = parsed.requestedAt() == null
+                ? draft.getRequestedDeliveryUntil() : parsed.requestedUntil();
+        LocalTime start = parsed.startTime();
+        LocalTime end = parsed.endTime();
+
+        if (start == null && parsed.requestedAt() != null && parsed.requestedUntil() == null
+                && at.withOffsetSameInstant(SHOP_OFFSET).toLocalTime().equals(LocalTime.MIDNIGHT)) {
+            start = draft.getPendingStartTime();
+            end = draft.getPendingEndTime();
+            if (start == null && previousAt != null
+                    && !previousAt.withOffsetSameInstant(SHOP_OFFSET).toLocalTime().equals(LocalTime.MIDNIGHT)) {
+                start = previousAt.withOffsetSameInstant(SHOP_OFFSET).toLocalTime();
+                end = draft.getRequestedDeliveryUntil() == null ? null
+                        : draft.getRequestedDeliveryUntil().withOffsetSameInstant(SHOP_OFFSET).toLocalTime();
             }
         }
-        draft.replaceItems(
-                quantities.entrySet().stream()
-                        .map(entry -> new OrderDraftItem(entry.getKey(), entry.getValue()))
-                        .toList());
-        draft.setProductQuestions(questions.isEmpty() ? null : String.join("\n", questions));
+
+        if (start != null && at != null) {
+            var day = at.withOffsetSameInstant(SHOP_OFFSET).toLocalDate();
+            at = day.atTime(start).atOffset(SHOP_OFFSET);
+            until = end == null ? null : day.atTime(end).atOffset(SHOP_OFFSET);
+        }
+
+        boolean invalid = parsed.invalidTime()
+                || (end != null && (start == null || !end.isAfter(start)
+                        || Duration.between(start, end).compareTo(DeliveryWindow.MAX_LENGTH) > 0))
+                || !DeliveryWindow.isValid(at, until);
+        if (invalid) {
+            at = at == null ? null : at.withOffsetSameInstant(SHOP_OFFSET).toLocalDate()
+                    .atStartOfDay().atOffset(SHOP_OFFSET);
+            until = null;
+            draft.setPendingDeliveryTimes(null, null);
+        } else if (start != null && at == null) {
+            draft.setPendingDeliveryTimes(start, end);
+        } else if (at != null) {
+            draft.setPendingDeliveryTimes(null, null);
+        }
+        return new DeliverySchedule(at, until, invalid);
+    }
+
+    private record DeliverySchedule(OffsetDateTime at, OffsetDateTime until, boolean invalid) {}
+
+    private void resolveItems(
+            OrderDraft draft, List<OrderMessageParser.RequestedItem> requested,
+            boolean replace, boolean add, List<String> questions) {
+        Map<Long, Integer> quantities = new LinkedHashMap<>();
+        if (!replace) {
+            draft.getItems().forEach(item -> quantities.put(item.getProductId(), item.getQuantity()));
+            if (draft.getProductQuestions() != null) questions.addAll(draft.getProductQuestions().lines().toList());
+        }
+        List<Product> catalog = requested.isEmpty() ? List.of() : products.findByActive(true);
+        Set<Long> touched = new HashSet<>();
+        for (var item : requested) {
+            // An explicit replacement already excludes the products the customer asked to remove.
+            if (replace && item.action() == OrderMessageParser.ItemAction.REMOVE) continue;
+            List<Product> matches = matchProducts(catalog, item.productText());
+            if (matches.isEmpty()) {
+                List<Product> suggestions = suggestProducts(catalog, item.productText());
+                if (suggestions.isEmpty()) {
+                    questions.add("Chưa tìm thấy “" + item.productText() + "” trong danh mục.");
+                } else {
+                    questions.add("Có phải bạn muốn " + item.quantity() + " sản phẩm sau? "
+                            + describeProducts(suggestions) + ". Vui lòng chọn loại và dung tích.");
+                }
+            } else if (matches.size() > 1) {
+                questions.add("Có nhiều sản phẩm phù hợp với “" + item.productText() + "”: "
+                        + describeProducts(matches) + ". Vui lòng chọn loại và dung tích.");
+            } else {
+                Product product = matches.getFirst();
+                Long id = product.getId();
+                var action = item.action();
+                if (add && requested.size() == 1 && action == OrderMessageParser.ItemAction.SET && !replace) {
+                    action = OrderMessageParser.ItemAction.ADD;
+                }
+                int previous = quantities.getOrDefault(id, 0);
+                int quantity = switch (action) {
+                    case SET -> item.quantity();
+                    case ADD -> previous + item.quantity();
+                    case SUBTRACT -> previous - item.quantity();
+                    case REMOVE -> 0;
+                };
+                if (action == OrderMessageParser.ItemAction.SET && touched.contains(id)) {
+                    questions.add("Có nhiều số lượng cho “" + product.getName() + "”. Vui lòng kiểm tra lại.");
+                    continue;
+                }
+                if (quantity < 0 || quantity > 1000
+                        || (previous == 0 && (action == OrderMessageParser.ItemAction.REMOVE
+                                || action == OrderMessageParser.ItemAction.SUBTRACT))) {
+                    questions.add("Số lượng thay đổi của “" + product.getName() + "” chưa hợp lệ.");
+                    continue;
+                }
+                if (quantity == 0) quantities.remove(id);
+                else quantities.put(id, quantity);
+                touched.add(id);
+            }
+        }
+        if (quantities.size() > OrderMessageParser.MAX_ITEMS) {
+            questions.add("Mỗi đơn nháp hỗ trợ tối đa " + OrderMessageParser.MAX_ITEMS + " sản phẩm. Vui lòng chia đơn.");
+        } else {
+            draft.replaceItems(quantities.entrySet().stream()
+                    .map(entry -> new OrderDraftItem(entry.getKey(), entry.getValue()))
+                    .toList());
+        }
+        draft.setProductQuestions(questions.isEmpty() ? null : String.join("\n", new LinkedHashSet<>(questions)));
     }
 
     private static List<Product> matchProducts(List<Product> catalog, String productText) {
@@ -364,6 +467,60 @@ public class MessageOrderService {
         return catalog.stream()
                 .filter(product -> (" " + normalizeProduct(product.getName()) + " ").contains(phrase))
                 .toList();
+    }
+
+    /** Nearby spellings only generate suggestions. The customer must confirm the exact product. */
+    private static List<Product> suggestProducts(List<Product> catalog, String productText) {
+        String term = normalizeProduct(productText);
+        if (term.isBlank()) return List.of();
+        List<String> words = List.of(term.split(" "));
+        return catalog.stream().filter(product -> {
+            String brand = product.getBrand() == null ? "" : normalizeProduct(product.getBrand());
+            Set<String> candidates = new HashSet<>(Arrays.asList(
+                    (normalizeProduct(product.getName()) + " " + brand).split(" ")));
+            return words.stream().allMatch(word -> candidates.contains(word)
+                    || candidates.stream().anyMatch(candidate -> oneEditAway(word, candidate)));
+        }).sorted(Comparator.comparing(Product::getName)).limit(5).toList();
+    }
+
+    private static boolean oneEditAway(String first, String second) {
+        if (Math.min(first.length(), second.length()) < 5
+                || !first.matches("[a-z]+") || !second.matches("[a-z]+")
+                || Math.abs(first.length() - second.length()) > 1) return false;
+        if (first.length() > second.length()) return oneEditAway(second, first);
+        int index = 0;
+        while (index < first.length() && first.charAt(index) == second.charAt(index)) index++;
+        if (index == first.length()) return second.length() == first.length() + 1;
+        if (first.length() == second.length()) {
+            return first.substring(index + 1).equals(second.substring(index + 1))
+                    || (index + 1 < first.length()
+                    && first.charAt(index) == second.charAt(index + 1)
+                    && first.charAt(index + 1) == second.charAt(index)
+                    && first.substring(index + 2).equals(second.substring(index + 2)));
+        }
+        return first.substring(index).equals(second.substring(index + 1));
+    }
+
+    private static String describeProducts(List<Product> products) {
+        var price = java.text.NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
+        return String.join("; ", products.stream().limit(5)
+                .map(product -> product.getName() + " – " + price.format(product.getSalePrice())
+                        + " ₫/" + product.getUnit())
+                .toList());
+    }
+
+    private String consultProducts(String command) {
+        List<Product> catalog = products.findByActive(true);
+        if (catalog.isEmpty()) return "Danh mục hiện chưa có sản phẩm đang bán.";
+        String query = command.equals("tu van") ? "" : command.substring("tu van ".length()).trim();
+        List<Product> suggestions = query.isBlank() || query.equals("san pham") ? catalog
+                : matchProducts(catalog, query);
+        if (suggestions.isEmpty()) suggestions = suggestProducts(catalog, query);
+        if (suggestions.isEmpty()) {
+            return "Bạn muốn tìm nước bình 19–20L hay nước chai/thùng? Hãy cho mình biết thương hiệu hoặc dung tích.";
+        }
+        return "Mình có thể gợi ý theo danh mục hiện tại: " + describeProducts(suggestions)
+                + ". Bạn muốn loại nào và cần bao nhiêu?";
     }
 
     private String updateStatusAndSummarize(OrderDraft draft, Conversation conversation) {
@@ -456,6 +613,9 @@ public class MessageOrderService {
         draft.replaceItems(items);
         if (request.stairFloor() != null) draft.setStairFloor(request.stairFloor());
         draft.setProductQuestions(null);
+        if (request.requestedDeliveryAt() != null || draft.getRequestedDeliveryAt() != null) {
+            draft.setPendingDeliveryTimes(null, null);
+        }
         draft.updateDetails(
                 trim(request.recipientName()),
                 normalizePhone(request.recipientPhone()),
@@ -484,7 +644,8 @@ public class MessageOrderService {
             return new ConfirmResponse(draftDto(draft), existing);
         }
         ensureEditable(draft);
-        if (draft.getStatus() != Status.READY || !missing(draft, conversation).isEmpty()) {
+        if (draft.getStatus() != Status.READY || draft.getProductQuestions() != null
+                        || !missing(draft, conversation).isEmpty()) {
             throw new ConflictException("Đơn nháp cần bổ sung thông tin trước khi xác nhận");
         }
         List<OrderItemRequest> items =
@@ -590,10 +751,15 @@ public class MessageOrderService {
         if (blank(draft.getDeliveryAddress())) missing.add("địa chỉ giao hàng");
         if (!DeliveryWards.contains(draft.getDeliveryArea())) missing.add("phường/xã giao hàng");
         var at = draft.getRequestedDeliveryAt();
-        if (at == null) missing.add("ngày và giờ giao");
-        else if (draft.getRequestedDeliveryUntil() == null
+        if (at == null) {
+            missing.add(draft.getPendingStartTime() == null ? "ngày và giờ giao" : "ngày giao");
+        } else if (!DeliveryWindow.isValid(at, draft.getRequestedDeliveryUntil())) {
+            missing.add("khung giờ giao hợp lệ");
+        } else if (draft.getRequestedDeliveryUntil() == null
                 && at.withOffsetSameInstant(SHOP_OFFSET).toLocalTime().equals(LocalTime.MIDNIGHT)) {
             missing.add("khung giờ giao (chỉ có ngày chưa đủ)");
+        } else if (at.isBefore(now())) {
+            missing.add("ngày và giờ giao trong tương lai");
         }
         if (conversation.channel() == MessageChannel.ZALO
                 && (conversation.verifiedPhone() == null
@@ -644,6 +810,10 @@ public class MessageOrderService {
                         draft.getExternalUserId(),
                         draft.isPhoneVerified() ? draft.getRecipientPhone() : null,
                         null);
+        List<String> missing = missing(draft, conversation);
+        if (status == Status.READY && (!missing.isEmpty() || !questions.isEmpty())) {
+            status = Status.NEEDS_INFO;
+        }
         return new DraftResponse(
                 draft.getId(),
                 draft.getChannel().name(),
@@ -661,7 +831,7 @@ public class MessageOrderService {
                 draft.getUpdatedAt(),
                 lines,
                 subtotal,
-                missing(draft, conversation),
+                missing,
                 questions,
                 draft.getStairFloor(),
                 deliveryFee,
@@ -772,16 +942,21 @@ public class MessageOrderService {
 
     private static String canonicalWard(String input) {
         if (blank(input)) return null;
-        String name = normalize(input);
+        String name = normalize(input)
+                .replaceFirst("\\s+(?:thanh pho ho chi minh|tp ho chi minh|ho chi minh|tp hcm|tphcm|hcm)$", "");
         return DeliveryWards.ALL.stream()
-                .filter(
-                        ward ->
-                                normalize(ward).equals(name)
-                                        || normalize(ward)
-                                                .replaceFirst("^(phuong|xa) ", "")
-                                                .equals(name))
-                .findFirst()
-                .orElse(input);
+                .filter(ward -> normalize(ward).equals(name)
+                        || normalize(ward).replaceFirst("^(phuong|xa) ", "").equals(name))
+                .findFirst().orElse(input);
+    }
+
+    private static String wardFromAddress(String text) {
+        String[] parts = text.split("[,;\\n]");
+        for (int index = parts.length - 1; index >= 0; index--) {
+            String ward = canonicalWard(parts[index]);
+            if (DeliveryWards.contains(ward)) return ward;
+        }
+        return null;
     }
 
     private static String validateText(String input) {
@@ -803,20 +978,30 @@ public class MessageOrderService {
                 && blank(parsed.deliveryArea())
                 && blank(parsed.note())
                 && parsed.requestedAt() == null
-                && parsed.startTime() == null;
+                && parsed.startTime() == null
+                && parsed.endTime() == null
+                && parsed.stairFloor() == null
+                && parsed.itemQuestions().isEmpty()
+                && !parsed.invalidPhone()
+                && !parsed.invalidTime()
+                && !parsed.replaceItems();
     }
 
     private static boolean validParserOutput(OrderMessageParser.ParsedMessage parsed) {
         return parsed != null
                 && parsed.items() != null
-                && parsed.items().size() <= 20
+                && parsed.items().size() <= OrderMessageParser.MAX_ITEMS
+                && parsed.itemQuestions() != null
+                && (parsed.stairFloor() == null || (parsed.stairFloor() >= 0 && parsed.stairFloor() <= 30))
                 && parsed.items().stream()
                         .allMatch(
                                 item ->
                                         item != null
                                                 && !blank(item.productText())
                                                 && bounded(item.productText(), 100)
-                                                && item.quantity() > 0
+                                                && item.action() != null
+                                                && (item.action() == OrderMessageParser.ItemAction.REMOVE
+                                                        ? item.quantity() == 0 : item.quantity() > 0)
                                                 && item.quantity() <= 1000)
                 && bounded(parsed.recipientName(), 150)
                 && bounded(parsed.recipientPhone(), 20)

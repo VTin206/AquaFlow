@@ -46,6 +46,37 @@ class GeminiOrderParserLiveTest {
     }
 
     @Test
+    void understandsAddingToAnExistingDraft() {
+        var parsed = parse("Thêm 3 chai Aquafina 500ml nữa");
+        assertThat(parsed.items()).singleElement().satisfies(item -> {
+            assertThat(item.action()).isEqualTo(OrderMessageParser.ItemAction.ADD);
+            assertThat(item.quantity()).isEqualTo(3);
+        });
+    }
+
+    @Test
+    void understandsRemovingAnItem() {
+        var parsed = parse("Bỏ Aquafina 500ml giúp mình");
+        assertThat(parsed.items()).singleElement().satisfies(item -> {
+            assertThat(item.action()).isEqualTo(OrderMessageParser.ItemAction.REMOVE);
+            assertThat(item.quantity()).isZero();
+        });
+    }
+
+    @Test
+    void flagsInvalidPhoneAndWindow() {
+        var parsed = parse("Đổi số điện thoại người nhận thành 12345, giao ngày mai từ 16h tới 14h");
+        assertThat(parsed.invalidPhone()).isTrue();
+        assertThat(parsed.invalidTime()).isTrue();
+    }
+
+    @Test
+    void extractsStairFloor() {
+        var parsed = parse("Mang 2 bình LaVie 19L lên tầng 3 bằng thang bộ, không có thang máy");
+        assertThat(parsed.stairFloor()).isEqualTo(3);
+    }
+
+    @Test
     void fullOrder() {
         var p =
                 parse(

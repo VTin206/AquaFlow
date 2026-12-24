@@ -97,6 +97,27 @@ class MessageOrderPostgresIntegrationTest {
     }
 
     @Test
+    void remembersDeliveryTimeAcrossSeparateDatabaseTransactions() {
+        service.sendWebsite(userId, "Đặt 2 " + productName);
+        var draft = service.websiteDrafts(userId).getFirst();
+        service.updateWebsiteDraft(draft.id(), userId, new UpdateDraftRequest(
+                "Lan", "0901234567", "12 Lê Lợi", "Phường Bến Thành", null, null, null,
+                List.of(new DraftItemUpdate(productId, 2))));
+        service.sendWebsite(userId, "Giao từ 09:00-11:00");
+        var partial = service.getWebsiteDraft(draft.id(), userId);
+        assertThat(partial.requestedDeliveryAt()).isNull();
+        assertThat(partial.missingInformation()).contains("ngày giao");
+        var date = java.time.LocalDate.now(MessageOrderService.SHOP_OFFSET).plusDays(1);
+        service.sendWebsite(userId, "Giao ngày " + date);
+        var complete = service.getWebsiteDraft(draft.id(), userId);
+        assertThat(complete.status()).isEqualTo("READY");
+        assertThat(complete.requestedDeliveryAt().toInstant())
+                .isEqualTo(date.atTime(9, 0).toInstant(MessageOrderService.SHOP_OFFSET));
+        assertThat(complete.requestedDeliveryUntil().toInstant())
+                .isEqualTo(date.atTime(11, 0).toInstant(MessageOrderService.SHOP_OFFSET));
+    }
+
+    @Test
     void editsTheSameProductAndConfirmsExactlyOnceAcrossConcurrentTransactions() throws Exception {
         service.sendWebsite(userId, "Đặt 2 " + productName);
         var initial = service.websiteDrafts(userId).getFirst();

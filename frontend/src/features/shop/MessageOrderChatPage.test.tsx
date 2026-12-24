@@ -229,3 +229,29 @@ test('saves the stair floor, shows the delivery fee and tells the customer when 
   )
   expect(await screen.findByText('Đã tạo đơn AF23. Cửa hàng sẽ kiểm tra hàng và xác nhận lại với bạn.')).toBeTruthy()
 })
+
+test('clears stale draft and reports sent message when refreshing its draft fails', async () => {
+  vi.mocked(messageOrderApi.drafts).mockResolvedValueOnce([readyDraft]).mockRejectedValueOnce(new Error('network'))
+  showChat()
+  await screen.findByRole('button', { name: 'Xác nhận đặt hàng' })
+  fireEvent.change(screen.getByLabelText('Nội dung tin nhắn'), { target: { value: 'Thêm 2 Aquafina' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+  expect(await screen.findByText('Tin nhắn đã gửi. Tải lại để xem bản nháp mới nhất.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Xác nhận đặt hàng' })).toBeNull()
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Nội dung tin nhắn').value).toBe('')
+  expect(messageOrderApi.send).toHaveBeenCalledTimes(1)
+})
+
+
+test('requires refreshing history before retrying an uncertain send', async () => {
+  vi.mocked(messageOrderApi.send).mockRejectedValueOnce(new Error('timeout'))
+  showChat()
+  await screen.findByText('Trợ lý đặt nước AquaFlow')
+  fireEvent.change(screen.getByLabelText('Nội dung tin nhắn'), { target: { value: 'Thêm 2 Aquafina' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+  expect(await screen.findByText(/Chưa xác định được tin nhắn đã gửi hay chưa/)).toBeTruthy()
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: /Gửi/ }).disabled).toBe(true))
+  fireEvent.click(screen.getByRole('button', { name: 'Tải lại' }))
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Gửi' }).disabled).toBe(false))
+  expect(messageOrderApi.send).toHaveBeenCalledTimes(1)
+})

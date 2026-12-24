@@ -2,7 +2,9 @@ package com.aquaflow.messageorder.domain;
 
 import jakarta.persistence.*;
 
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,6 +46,12 @@ public class OrderDraft {
 
     @Column(name = "requested_delivery_until")
     private OffsetDateTime requestedDeliveryUntil;
+
+    @Column(name = "pending_start_time")
+    private LocalTime pendingStartTime;
+
+    @Column(name = "pending_end_time")
+    private LocalTime pendingEndTime;
 
     @Column(length = 500)
     private String note;
@@ -167,7 +175,7 @@ public class OrderDraft {
     }
 
     private static OffsetDateTime timestamp() {
-        return OffsetDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        return OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     }
 
     public Long getId() {
@@ -212,6 +220,20 @@ public class OrderDraft {
 
     public OffsetDateTime getRequestedDeliveryUntil() {
         return requestedDeliveryUntil;
+    }
+
+    public LocalTime getPendingStartTime() {
+        return pendingStartTime;
+    }
+
+    public LocalTime getPendingEndTime() {
+        return pendingEndTime;
+    }
+
+    public void setPendingDeliveryTimes(LocalTime start, LocalTime end) {
+        pendingStartTime = start;
+        pendingEndTime = end;
+        touch();
     }
 
     public String getNote() {

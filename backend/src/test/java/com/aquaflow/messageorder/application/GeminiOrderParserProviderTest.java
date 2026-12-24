@@ -119,7 +119,7 @@ class GeminiOrderParserProviderTest {
     }
 
     @Test
-    void invalidFieldsAreDroppedInsteadOfFailingWholeMessage() throws Exception {
+    void invalidFieldsAreReportedWhileValidItemsAreRetained() throws Exception {
         server.expect(requestTo(URL))
                 .andRespond(
                         gemini(
@@ -146,11 +146,14 @@ class GeminiOrderParserProviderTest {
         assertThat(parsed.recipientName()).isNull();
         assertThat(parsed.requestedAt()).isNull();
         assertThat(parsed.startTime()).isNull();
-        assertThat(parsed.endTime()).isNull();
+        assertThat(parsed.endTime()).isEqualTo(LocalTime.of(11, 0));
+        assertThat(parsed.invalidPhone()).isTrue();
+        assertThat(parsed.invalidTime()).isTrue();
+        assertThat(parsed.itemQuestions()).hasSize(4);
     }
 
     @Test
-    void endTimeBeforeStartIsDropped() throws Exception {
+    void endTimeBeforeStartIsReported() throws Exception {
         server.expect(requestTo(URL))
                 .andRespond(
                         gemini(Map.of("items", new Object[0], "startTime", "14:00", "endTime", "9:00")));
@@ -158,7 +161,32 @@ class GeminiOrderParserProviderTest {
         var parsed = parser.parse("giao 14:00 - 9:00");
 
         assertThat(parsed.startTime()).isEqualTo(LocalTime.of(14, 0));
-        assertThat(parsed.endTime()).isNull();
+        assertThat(parsed.endTime()).isEqualTo(LocalTime.of(9, 0));
+        assertThat(parsed.invalidTime()).isTrue();
+    }
+
+    @Test
+    void exposesAddRemoveAndStairFloor() throws Exception {
+        server.expect(requestTo(URL)).andRespond(gemini(Map.of(
+                "items", new Object[]{
+                        Map.of("product", "Aquafina", "quantity", 3, "action", "ADD"),
+                        Map.of("product", "LaVie", "quantity", 0, "action", "REMOVE")},
+                "stairFloor", 3)));
+        var parsed = parser.parse("Thêm 3 Aquafina, bỏ LaVie, lên tầng 3 bằng thang bộ");
+        assertThat(parsed.items()).containsExactly(
+                new OrderMessageParser.RequestedItem("Aquafina", 3, OrderMessageParser.ItemAction.ADD),
+                new OrderMessageParser.RequestedItem("LaVie", 0, OrderMessageParser.ItemAction.REMOVE));
+        assertThat(parsed.stairFloor()).isEqualTo(3);
+    }
+
+    @Test
+    void rejectsAnOversizedItemListWithoutSilentlyTruncating() throws Exception {
+        var items = java.util.stream.IntStream.range(0, 21)
+                .mapToObj(index -> Map.of("product", "Water " + index, "quantity", 1)).toList();
+        server.expect(requestTo(URL)).andRespond(gemini(Map.of("items", items)));
+        var parsed = parser.parse("Đặt 21 sản phẩm");
+        assertThat(parsed.items()).isEmpty();
+        assertThat(parsed.itemQuestions()).singleElement().asString().contains("20");
     }
 
     @Test
