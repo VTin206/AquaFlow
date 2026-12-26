@@ -8,6 +8,7 @@ import { QueryError } from '@/shared/components/QueryError'
 import { normalizeSearch } from '../catalogGroups'
 import { brandRows } from '../brandRows'
 import { brandApi, brandsKey, useBrands, useCanManageBrands, type Brand, type BrandInput } from '../brandApi'
+import { LogoInput } from './LogoInput'
 import type { CatalogItem } from '../useProductCatalog'
 
 type Row = { id?: number; name: string; aliases: string[]; logo?: string | null; count: number }
@@ -181,12 +182,8 @@ function BrandForm({ brand, onClose }: { brand?: Brand; onClose: () => void }) {
         >
           <Select mode="tags" tokenSeparators={[',']} open={false} placeholder="Gõ rồi nhấn Enter, ví dụ: lavie, viva" />
         </Form.Item>
-        <Form.Item
-          name="logo"
-          label="Logo"
-          rules={[{ max: 500 }, { pattern: /^(\/|https?:\/\/)/, message: 'Đường dẫn bắt đầu bằng / hoặc http(s)://' }]}
-        >
-          <Input placeholder="/images/brands/ten-thuong-hieu.png" />
+        <Form.Item name="logo" label="Logo">
+          <LogoInput />
         </Form.Item>
         {save.isError && <Alert type="error" showIcon title={save.error.message} />}
       </Form>

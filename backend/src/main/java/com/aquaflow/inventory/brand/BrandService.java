@@ -23,7 +23,8 @@ public class BrandService {
     public record BrandRequest(
             @NotBlank @Size(max = 150) String name,
             @Size(max = 30) List<@NotBlank @Size(max = 150) String> aliases,
-            @Size(max = 500) @Pattern(regexp = "^(/|https?://).*", message = "Logo là đường dẫn bắt đầu bằng / hoặc http(s)://") String logo) {}
+            @Size(max = 500_000, message = "Ảnh logo quá lớn, chọn ảnh nhỏ hơn")
+            @Pattern(regexp = "^(/|https?://|data:image/(png|jpeg|webp|gif);base64,).*", message = "Logo phải là ảnh PNG, JPG, WEBP, GIF hoặc đường dẫn ảnh") String logo) {}
 
     private final JdbcTemplate jdbc;
     public BrandService(JdbcTemplate jdbc) { this.jdbc = jdbc; }

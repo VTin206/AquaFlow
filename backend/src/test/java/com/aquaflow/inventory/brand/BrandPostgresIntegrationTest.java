@@ -36,6 +36,7 @@ class BrandPostgresIntegrationTest {
 
     /** Người dùng thật trong DB: thao tác sản phẩm ghi audit_logs có khóa ngoại tới users. */
     private RequestPostProcessor as(String role) {
+        jdbc.update("INSERT INTO roles(code,name) VALUES ('ADMIN','Owner') ON CONFLICT(code) DO NOTHING");
         long id = jdbc.queryForObject("""
                 INSERT INTO users(role_id, full_name, email, password_hash)
                 VALUES ((SELECT id FROM roles WHERE code = ?), 'Brand test', ?, 'unused') RETURNING id
@@ -91,6 +92,25 @@ class BrandPostgresIntegrationTest {
         mvc.perform(delete("/api/v1/brands/" + id).with(as("ADMIN"))).andExpect(status().isConflict());
         jdbc.update("UPDATE products SET brand_id=NULL WHERE brand_id=?", id);
         mvc.perform(delete("/api/v1/brands/" + id).with(as("ADMIN"))).andExpect(status().isNoContent());
+    }
+
+    @Test void logoAcceptsAnUploadedImageButNotOtherContent() throws Exception {
+        String name = "Logo " + UUID.randomUUID().toString().substring(0, 8);
+        String image = "data:image/webp;base64," + "A".repeat(60_000);
+        var created = mvc.perform(post("/api/v1/brands").with(as("ADMIN")).contentType("application/json")
+                        .content(json.writeValueAsString(java.util.Map.of("name", name, "logo", image))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.logo").value(image)).andReturn();
+        long id = json.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+        assertThat(jdbc.queryForObject("SELECT logo FROM brands WHERE id=?", String.class, id)).isEqualTo(image);
+
+        for (String bad : List.of("data:text/html;base64,AAAA", "javascript:alert(1)", "data:image/png;base64," + "A".repeat(500_000)))
+            mvc.perform(put("/api/v1/brands/" + id).with(as("ADMIN")).contentType("application/json")
+                    .content(json.writeValueAsString(java.util.Map.of("name", name, "logo", bad)))).andExpect(status().isBadRequest());
+
+        // Không gửi logo là xóa logo.
+        mvc.perform(put("/api/v1/brands/" + id).with(as("ADMIN")).contentType("application/json")
+                .content(json.writeValueAsString(java.util.Map.of("name", name)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.logo").doesNotExist());
     }
 
     @Test void migrationSeedsStandardBrands() throws Exception {
