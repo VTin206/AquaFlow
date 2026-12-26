@@ -24,7 +24,8 @@ public class OrderTrackingRepository {
             BigDecimal subtotal, BigDecimal discountAmount, BigDecimal deliveryFee, BigDecimal total,
             BigDecimal paid, BigDecimal due, OffsetDateTime createdAt, OffsetDateTime confirmedAt,
             OffsetDateTime deliveredAt, OffsetDateTime cancelledAt, String trackingToken,
-            OffsetDateTime requestedDeliveryUntil, com.aquaflow.customer.order.domain.PaymentMethod paymentMethod) {
+            OffsetDateTime requestedDeliveryUntil, com.aquaflow.customer.order.domain.PaymentMethod paymentMethod,
+            boolean depositRequested) {
 
         public Row(long id, String orderCode, OrderStatus status, FulfillmentType fulfillmentType,
                 PaymentStatus paymentStatus, boolean deliveryFailed, String recipientName, String recipientPhone,
@@ -36,7 +37,7 @@ public class OrderTrackingRepository {
             this(id, orderCode, status, fulfillmentType, paymentStatus, deliveryFailed, recipientName, recipientPhone,
                     deliveryAddress, deliveryArea, requestedDeliveryAt, subtotal, discountAmount, deliveryFee, total,
                     paid, due, createdAt, confirmedAt, deliveredAt, cancelledAt, trackingToken, requestedDeliveryUntil,
-                    null);
+                    null, false);
         }
 
         public Row(long id, String orderCode, OrderStatus status, FulfillmentType fulfillmentType,
@@ -55,12 +56,17 @@ public class OrderTrackingRepository {
             BigDecimal unitPrice, BigDecimal lineTotal) {
     }
 
+    /**
+     * Khách chọn "Chưa có vỏ, cọc vỏ mới" khi đặt. Đơn chưa có cột riêng nên đọc từ ghi chú do trang đặt hàng ghi
+     * (frontend: checkoutNote trong checkoutChoices.ts); đổi chữ thì đổi cả hai nơi.
+     */
     private static final String SELECT = """
             SELECT o.id, o.order_code, o.status, o.fulfillment_type, o.payment_status, o.delivery_failed,
                    o.recipient_name, o.recipient_phone, o.delivery_address, o.delivery_area,
                    o.requested_delivery_at, o.subtotal, o.discount_amount, o.delivery_fee,
                    b.total, b.paid, b.due, o.created_at, o.confirmed_at, o.delivered_at, o.cancelled_at,
-                   o.tracking_token, o.requested_delivery_until, o.payment_method
+                   o.tracking_token, o.requested_delivery_until, o.payment_method,
+                   COALESCE(o.note, '') LIKE '%Chưa có vỏ, cọc vỏ mới%' AS deposit_requested
             FROM orders o JOIN order_payment_balances b ON b.order_id = o.id
             """;
 
@@ -89,7 +95,8 @@ public class OrderTrackingRepository {
             rs.getString("tracking_token"),
             rs.getObject("requested_delivery_until", OffsetDateTime.class),
             rs.getString("payment_method") == null ? null
-                    : com.aquaflow.customer.order.domain.PaymentMethod.valueOf(rs.getString("payment_method")));
+                    : com.aquaflow.customer.order.domain.PaymentMethod.valueOf(rs.getString("payment_method")),
+            rs.getBoolean("deposit_requested"));
 
     private static final RowMapper<ItemRow> ITEM = (rs, n) -> new ItemRow(
             rs.getLong("product_id"),

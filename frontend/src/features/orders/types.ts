@@ -260,4 +260,6 @@ export type PublicOrder = Pick<
   createdAt?: string
   /** Cách khách chọn trả tiền (đơn web); thiếu thì coi như chưa rõ và vẫn cho chuyển khoản. */
   paymentMethod?: 'COD' | 'TRANSFER'
+  /** Khách báo chưa có vỏ khi đặt: cọc vỏ thu riêng khi giao, không nằm trong tổng đơn. */
+  depositRequested?: boolean
 }

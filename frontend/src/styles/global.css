@@ -1736,7 +1736,8 @@ body {
   object-fit: contain;
   width: 100%;
 }
-.ant-card-cover > .af-product-placeholder {
+.af-product-placeholder {
+  /* Căn giữa ở cả thẻ quản trị lẫn thẻ cửa hàng. */
   align-items: center;
   background: var(--af-primary-soft);
   color: var(--af-primary);
@@ -2095,10 +2096,17 @@ body {
   .af-section-heading > span {
     display: none;
   }
+  /* Điện thoại hẹp: thu logo và bỏ mũi tên để thanh trên không rộng hơn màn hình; bấm ảnh đại diện vẫn mở menu. */
+  .af-topbar-brand .af-brand-logo {
+    width: 112px;
+  }
+  .af-topbar-user > svg {
+    display: none;
+  }
 }
 @media (max-width: 360px) {
   .af-topbar-brand .af-brand-logo {
-    width: 122px;
+    width: 88px;
   }
 }
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { App } from 'antd'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PublicOrder } from '@/features/orders/types'
@@ -25,9 +26,14 @@ vi.mock('./shopService', () => ({
   useLookupOrdersByPhone: () => lookup.byPhone,
   useLookupOrderByCode: () => lookup.byCode,
   useTrackedOrder: vi.fn(),
+  useShopProducts: () => ({ data: [{ id: '1', bottleTypeId: 7 }] }),
   useTrackedPaymentRequest: () => ({ data: undefined }),
   useShopContact: () => ({ phone: '0283 456 7890' }),
   useTransferAccount: () => undefined,
+}))
+
+vi.mock('@/features/live/bottleTypeApi', () => ({
+  bottleTypeApi: { list: () => Promise.resolve([{ id: 7, name: 'Vỏ 19L', depositUnitAmount: 50000, active: true }]) },
 }))
 
 const renderPage = () =>
@@ -39,7 +45,7 @@ const renderPage = () =>
     </App>,
   )
 
-const renderPlacedOrder = (status: PublicOrder['status'], paymentMethod?: PublicOrder['paymentMethod']) => {
+const renderPlacedOrder = (status: PublicOrder['status'], paymentMethod?: PublicOrder['paymentMethod'], extra?: Partial<PublicOrder>) => {
   const order: PublicOrder = {
     id: 'AF-TEST01',
     customer: 'Khách Test',
@@ -54,6 +60,7 @@ const renderPlacedOrder = (status: PublicOrder['status'], paymentMethod?: Public
     trackingToken: 'test-token',
     createdAt: '2026-11-20T10:00:00Z',
     paymentMethod,
+    ...extra,
   }
 
   vi.mocked(useTrackedOrder).mockReturnValue({
@@ -65,20 +72,22 @@ const renderPlacedOrder = (status: PublicOrder['status'], paymentMethod?: Public
   } as unknown as ReturnType<typeof useTrackedOrder>)
 
   return render(
-    <App>
-      <MemoryRouter
-        initialEntries={[
-          {
-            pathname: '/track/test-token',
-            state: { placed: true },
-          },
-        ]}
-      >
-        <Routes>
-          <Route path="/track/:token" element={<TrackPage />} />
-        </Routes>
-      </MemoryRouter>
-    </App>,
+    <QueryClientProvider client={new QueryClient()}>
+      <App>
+        <MemoryRouter
+          initialEntries={[
+            {
+              pathname: '/track/test-token',
+              state: { placed: true },
+            },
+          ]}
+        >
+          <Routes>
+            <Route path="/track/:token" element={<TrackPage />} />
+          </Routes>
+        </MemoryRouter>
+      </App>
+    </QueryClientProvider>,
   )
 }
 
@@ -262,4 +271,22 @@ test('báo lỗi khi số điện thoại chưa có đơn hoặc nhập sai', as
   searchPhone('0909 999 999')
   expect(await screen.findByText('Không tìm thấy đơn nào đặt bằng số điện thoại này.')).toBeTruthy()
   expect(screen.queryByRole('heading', { name: /đơn gần nhất/ })).toBeNull()
+})
+
+test('khách chưa có vỏ thấy tiền cọc trả riêng cho tới khi nhận hàng', async () => {
+  const extra = {
+    depositRequested: true,
+    lines: [{ productId: '1', name: 'Bình 19L', unit: 'Bình', quantity: 2, unitPrice: 50000 }],
+  }
+  renderPlacedOrder('Đã xác nhận', 'COD', extra)
+  expect(screen.getByText(/Cọc 2 vỏ · trả khi nhận hàng/)).toBeTruthy()
+  await waitFor(() => expect(screen.getByText(/Cọc 2 vỏ/).nextElementSibling?.textContent).toMatch(/100\.000/))
+  cleanup()
+
+  renderPlacedOrder('Đã giao', 'COD', extra)
+  expect(screen.queryByText(/Cọc 2 vỏ/)).toBeNull()
+  cleanup()
+
+  renderPlacedOrder('Đã xác nhận', 'COD', { ...extra, depositRequested: false })
+  expect(screen.queryByText(/Cọc 2 vỏ/)).toBeNull()
 })

@@ -13,10 +13,12 @@ import { OrderStatusTag } from '@/features/orders/components/OrderStatusTag'
 import type { PublicOrder } from '@/features/orders/types'
 import { useSettings } from '@/features/settings/settingsService'
 import { CopyOrderCode } from './components/CopyOrderCode'
+import { ShellDepositRow } from './components/ShellDepositRow'
 import {
   useLookupOrderByCode,
   useLookupOrdersByPhone,
   useShopContact,
+  useShopProducts,
   useTrackedOrder,
   useTrackedPaymentRequest,
   useTransferAccount,
@@ -198,6 +200,7 @@ function TrackedOrder({ token }: { token: string }) {
   const { data: settings } = useSettings()
   const storePhone = useShopContact()?.phone ?? settings?.phone
   const account = useTransferAccount()
+  const products = useShopProducts()
   const orderQuery = useTrackedOrder(token)
   const order = orderQuery.data
   const placed = (location.state as { placed?: boolean } | null)?.placed
@@ -231,6 +234,8 @@ function TrackedOrder({ token }: { token: string }) {
 
   const cancelled = order.status === 'Đã hủy'
   const failed = order.status === 'Giao thất bại'
+  // Giao xong thì cọc đã nằm trong sổ vỏ của khách, không còn là khoản sắp phải trả.
+  const depositPending = order.depositRequested && !cancelled && stepOf[order.status] < 3
 
   return (
     <div className="af-shop-track">
@@ -361,6 +366,15 @@ function TrackedOrder({ token }: { token: string }) {
                 <Money value={order.due} tone={dueTone(order.due)} />
               </dd>
             </div>
+          )}
+          {depositPending && (
+            <ShellDepositRow
+              label="trả khi nhận hàng"
+              lines={order.lines.map((line) => ({
+                quantity: line.quantity,
+                product: products.data?.find((item) => item.id === line.productId),
+              }))}
+            />
           )}
         </dl>
       </Card>

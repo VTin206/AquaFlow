@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { bottleTypeApi } from '@/features/live/bottleTypeApi'
-import type { CheckoutLine } from './CheckoutReview'
+
+/** Dòng hàng đủ để tính cọc: số lượng và loại vỏ của sản phẩm. */
+export type DepositLine = { quantity: number; product?: { bottleTypeId?: number | null } }
 
 /**
  * Cọc vỏ dự kiến khi khách chưa có vỏ để đổi: số vỏ × giá cọc của từng loại vỏ.
@@ -15,7 +17,7 @@ export type ShellDeposit = {
   refetch: () => void
 }
 
-export function useShellDeposit(lines: CheckoutLine[], enabled = true): ShellDeposit {
+export function useShellDeposit(lines: DepositLine[], enabled = true): ShellDeposit {
   const quantities = new Map<number, number>()
   for (const line of lines) {
     const id = line.product?.bottleTypeId
