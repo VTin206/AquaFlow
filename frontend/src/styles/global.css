@@ -3507,6 +3507,22 @@ html:has(.af-shell) body {
   flex-shrink: 0;
 }
 
+.af-logo-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.af-logo-input img {
+  width: 96px;
+  height: 56px;
+  padding: 4px;
+  object-fit: contain;
+  background: var(--af-image-bg);
+  border: 1px solid var(--af-border);
+  border-radius: 8px;
+}
+
 .af-tag-link {
   cursor: pointer;
 }
