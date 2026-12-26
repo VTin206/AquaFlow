@@ -108,7 +108,7 @@ const dark: Palette = {
   menuHover: '#1a1d22',
   rowHover: '#1b1e24',
   segmentTrack: '#0b0d10',
-  segmentSelected: '#292e36',
+  segmentSelected: '#2f353f',
   selectedText: '#5bb8e3',
   onTone: '#0b0d10',
 }
