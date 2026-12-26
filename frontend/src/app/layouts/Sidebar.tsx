@@ -89,7 +89,6 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapse }: Sid
             <strong className="af-cell-truncate" title={storeName}>
               {storeName}
             </strong>
-            <small>Đại lý nước</small>
           </div>
         )}
         {onToggleCollapse && (

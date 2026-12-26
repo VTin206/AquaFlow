@@ -2492,6 +2492,11 @@
 .af-shop-order-row-static:hover {
   background: none;
 }
+/* Nhiều đơn thì cuộn trong khung, ô nhập mã đơn bên dưới luôn gần tầm mắt. */
+.af-shop-track-list {
+  max-height: 290px;
+  overflow-y: auto;
+}
 .af-shop-track-open {
   margin-top: 20px;
 }

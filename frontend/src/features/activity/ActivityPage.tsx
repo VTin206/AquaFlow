@@ -148,6 +148,8 @@ export function ActivityPage() {
             value={actor}
             onChange={setActor}
             options={feed.actorOptions}
+            // Danh sách rộng theo tên dài nhất, không cắt tên theo bề ngang của ô.
+            popupMatchSelectWidth={false}
             className={`af-activity-actor ${filterOn(Boolean(actor))}`}
           />
           <label className="af-activity-important">
