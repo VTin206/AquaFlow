@@ -98,7 +98,7 @@ export function ArticlesPage() {
             tableLayout="fixed"
             loading={query.isPending}
             dataSource={rows}
-            scroll={{ x: 820 }}
+            scroll={{ x: 854 }}
             locale={{ emptyText: 'Chưa có bài viết nào.' }}
             columns={[
               {
@@ -114,7 +114,7 @@ export function ArticlesPage() {
                   </div>
                 ),
               },
-              { title: 'Loại', dataIndex: 'kind', width: 110, render: (kind: ArticleKind) => kindLabels[kind] },
+              { title: 'Loại', dataIndex: 'kind', width: 124, render: (kind: ArticleKind) => kindLabels[kind] },
               {
                 title: 'Trạng thái',
                 dataIndex: 'published',
@@ -131,7 +131,7 @@ export function ArticlesPage() {
               {
                 title: 'Thao tác',
                 key: 'actions',
-                width: 150,
+                width: 170,
                 align: 'center' as const,
                 render: (_, article) => (
                   <Space size={4}>
