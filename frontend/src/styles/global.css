@@ -14,6 +14,18 @@
 :root[data-theme='dark'] .af-nav {
   background: var(--af-chrome);
 }
+/* Tối: chữ "Aqua" trong logo gốc màu xanh đậm nên chìm vào nền, dùng bản chữ sáng. */
+:root[data-theme='dark'] .af-topbar .af-brand-logo,
+:root[data-theme='dark'] .af-driver-bar .af-brand-logo {
+  content: url('/images/aquaflow-logo-dark.png');
+}
+/* Tối: nút chính (cả trong hộp thoại) nền xanh đậm để chữ trắng đọc rõ. */
+:root[data-theme='dark'] .ant-btn-color-primary.ant-btn-variant-solid:not(:disabled) {
+  background: var(--af-primary-solid);
+}
+:root[data-theme='dark'] .ant-btn-color-primary.ant-btn-variant-solid:not(:disabled):hover {
+  background: var(--af-brand-deep);
+}
 
 * {
   box-sizing: border-box;
@@ -96,7 +108,7 @@ body {
 }
 .af-brand-mark {
   align-items: center;
-  background: var(--af-primary);
+  background: var(--af-primary-solid);
   border-radius: 12px;
   box-shadow: 0 4px 10px var(--af-shadow-primary);
   color: var(--af-on-primary);
@@ -654,7 +666,7 @@ body {
   text-align: center;
 }
 .ant-segmented-item-selected .af-count {
-  background: var(--af-primary);
+  background: var(--af-primary-solid);
   color: var(--af-on-primary);
 }
 .af-count.is-urgent {
@@ -663,7 +675,7 @@ body {
 }
 .ant-segmented-item-selected .af-count.is-urgent {
   background: var(--af-accent);
-  color: var(--af-on-primary);
+  color: var(--af-on-tone);
 }
 
 /* Nhãn trạng thái (ToneLabel): bình thường giữ màu chữ mặc định, ô Segmented đang chọn mới đổi màu chữ theo trạng thái.
@@ -2878,7 +2890,7 @@ body {
   transform: translateY(-180%);
   padding: 10px 14px;
   border-radius: 10px;
-  background: var(--af-primary);
+  background: var(--af-primary-solid);
   color: var(--af-on-primary);
   font-weight: 700;
   text-decoration: none;
@@ -2993,8 +3005,8 @@ body {
   transform: translateY(-1px);
 }
 .af-shell .ant-btn-primary:not(:disabled) {
-  background: var(--af-primary);
-  border-color: var(--af-primary);
+  background: var(--af-primary-solid);
+  border-color: var(--af-primary-solid);
   box-shadow: 0 6px 14px var(--af-shadow-primary);
 }
 .af-shell .ant-btn-primary:not(:disabled):hover,

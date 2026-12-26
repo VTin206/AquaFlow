@@ -46,7 +46,9 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapse }: Sid
       label: (
         <span className="af-menu-label">
           {label}
-          {pending && <Badge count={pendingCount} size="small" color="var(--af-primary)" title={`${pendingCount} đơn chờ xác nhận`} />}
+          {pending && (
+            <Badge count={pendingCount} size="small" color="var(--af-primary-solid)" title={`${pendingCount} đơn chờ xác nhận`} />
+          )}
         </span>
       ),
     }
