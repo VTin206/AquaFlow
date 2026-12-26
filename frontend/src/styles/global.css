@@ -421,10 +421,6 @@ body {
   font-size: var(--af-fs-sm);
   font-weight: 600;
 }
-.af-workspace small {
-  color: var(--af-text-tertiary);
-  font-size: var(--af-fs-xs);
-}
 .af-menu {
   border-inline-end: 0 !important;
   flex: 1;

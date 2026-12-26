@@ -70,7 +70,6 @@ function LookupForm() {
     <div className="af-shop-page af-shop-account-page">
       <header>
         <h1>Tra cứu đơn không cần tài khoản</h1>
-        <p>Nhập số điện thoại bạn đã dùng khi đặt hàng để xem trạng thái các đơn gần nhất.</p>
       </header>
       <div className="af-shop-account-grid">
         <section aria-label="Tra cứu đơn">
@@ -125,7 +124,7 @@ function LookupForm() {
           {orders && (
             <div className="af-shop-track-results">
               <h2>{orders.length} đơn gần nhất</h2>
-              <ul className="af-shop-orders">
+              <ul className="af-shop-orders af-shop-track-list" tabIndex={0} aria-label="Các đơn gần nhất">
                 {orders.map((order) => (
                   <li key={`${order.maskedId}-${order.createdAt}`}>
                     <div className="af-shop-order-row af-shop-order-row-static">
@@ -133,8 +132,11 @@ function LookupForm() {
                         <strong>{order.maskedId}</strong>
                         <small>
                           {placedAt(order.createdAt)}
-                          {order.status !== 'Đã hủy' && order.due > 0 ? ` · Còn phải trả ${currency(order.due)}` : ''}
                         </small>
+                        {/* Chưa trả đồng nào thì số còn phải trả trùng tổng tiền bên cạnh, không ghi lại. */}
+                        {order.status !== 'Đã hủy' && order.due > 0 && order.due < order.total && (
+                          <small>Còn phải trả {currency(order.due)}</small>
+                        )}
                       </span>
                       <Money value={order.total} />
                       <OrderStatusTag status={order.status} method={order.method} />

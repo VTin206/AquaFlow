@@ -174,11 +174,7 @@ function BrandForm({ brand, onClose }: { brand?: Brand; onClose: () => void }) {
         <Form.Item name="name" label="Tên thương hiệu" rules={[{ required: true, whitespace: true, message: 'Nhập tên thương hiệu.' }, { max: 150 }]}>
           <Input />
         </Form.Item>
-        <Form.Item
-          name="aliases"
-          label="Tên gọi khác"
-          extra="Sản phẩm ghi thương hiệu trùng tên hoặc một tên gọi khác sẽ được gom vào thương hiệu này. Đổi tên thì tên cũ được giữ làm tên gọi khác."
-        >
+        <Form.Item name="aliases" label="Tên gọi khác">
           <Select mode="tags" tokenSeparators={[',']} open={false} placeholder="Gõ rồi nhấn Enter, ví dụ: lavie, viva" />
         </Form.Item>
         <Form.Item
