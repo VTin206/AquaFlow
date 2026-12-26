@@ -2104,7 +2104,7 @@ body {
     display: none;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 400px) {
   .af-topbar-brand .af-brand-logo {
     width: 88px;
   }
