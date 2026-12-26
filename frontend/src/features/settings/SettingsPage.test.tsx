@@ -44,6 +44,8 @@ beforeEach(() => {
       disconnect() {}
     },
   )
+  // jsdom không có hàm cuộn; form cuộn tới ô lỗi khi lưu.
+  Element.prototype.scroll = vi.fn()
   Element.prototype.scrollIntoView = vi.fn()
   window.matchMedia ??= vi.fn().mockReturnValue({
     matches: false,
