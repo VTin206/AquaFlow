@@ -2582,6 +2582,39 @@ body {
   margin: 0;
   padding-inline-start: 18px;
 }
+/* Số dư trong sổ vỏ & cọc: một hàng số ngăn bằng vạch, không đóng ô. */
+.af-ledger-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 0;
+  margin: 0 0 16px;
+}
+.af-ledger-summary > div {
+  padding-inline: 20px;
+  border-inline-start: 1px solid var(--af-border);
+}
+.af-ledger-summary > div:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+.af-ledger-summary dt {
+  color: var(--af-text-secondary);
+  font-size: var(--af-fs-sm);
+}
+.af-ledger-summary dd {
+  margin: 0;
+  color: var(--af-text-strong);
+  font-size: var(--af-fs-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.af-ledger-actions {
+  margin-bottom: 16px;
+}
+.af-ledger-title {
+  margin: 20px 0 8px;
+  font-size: var(--af-fs-base);
+}
 .af-bottle-balance {
   display: flex;
   flex-wrap: wrap;

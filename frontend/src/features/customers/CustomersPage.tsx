@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { filterOn } from '@/shared/utils/filterOn'
 import { useSearchParams } from 'react-router'
-import { App, Button, Card, Dropdown, Grid, Input, Segmented, Select, Table, Tag, Tooltip, type TableColumnsType } from 'antd'
+import { App, Badge, Button, Card, Dropdown, Grid, Input, Segmented, Select, Table, Tag, Tooltip, type TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 import { Ellipsis, FileSpreadsheet, Plus, Search } from 'lucide-react'
 import { ViewButton } from '@/shared/components/ViewButton'
@@ -19,6 +19,7 @@ import { serverTablePagination, tablePagination, type ServerPagination } from '@
 import { LiveReceivables } from './LiveReceivables'
 import { LiveBottleOverview } from './LiveBottleOverview'
 import { LiveSepayTransactions } from './LiveSepayTransactions'
+import { useSepayReviewCount } from './useSepayTransactions'
 import { OrderIntakeModal } from '@/features/orders/components/OrderIntakeModal'
 import { CustomerDrawer } from './components/CustomerDrawer'
 import { CustomerFormModal } from './components/CustomerFormModal'
@@ -37,6 +38,8 @@ import { matchesSearch } from '@/shared/utils/search'
 import { CustomerDebt } from './components/CustomerDebt'
 import { idleOptions, lastOrderLabel, type IdleFilter } from './lastOrder'
 
+type Tab = 'customers' | 'receivables' | 'transfers' | 'bottles'
+
 export function CustomersPage() {
   const screens = Grid.useBreakpoint()
   const { message } = App.useApp()
@@ -48,6 +51,8 @@ export function CustomersPage() {
   const archivedQuery = useArchivedCustomers()
   const activate = useActivateCustomer()
   const [query, setQuery] = useLinkedQuery()
+  const [tab, setTab] = useState<Tab>('customers')
+  const reviewCount = useSepayReviewCount()
   const [searchParams, setSearchParams] = useSearchParams()
   const profileId = searchParams.get('customerId')
   const setProfileId = (id: string | null) =>
@@ -210,7 +215,7 @@ export function CustomersPage() {
     {
       title: 'Địa chỉ',
       key: 'address',
-      minWidth: 246,
+      minWidth: 200,
       render: (_, customer) => {
         const address = customer.mainAddress || customer.area
         return address ? (
@@ -287,25 +292,41 @@ export function CustomersPage() {
         </Button>
       }
     >
-      {customersQuery.isError ? (
-        <Card>
+      <StatTiles label="Tổng quan khách hàng">
+        <StatTile title="Khách hàng" loading={customersQuery.isPending} value={totals?.customers ?? 0} unit="khách" />
+        <StatTile title="Còn phải thu" loading={customersQuery.isPending} money tone={totalDebt > 0 ? 'due' : 'paid'} value={totalDebt} />
+        <StatTile title="Vỏ khách đang giữ" loading={customersQuery.isPending} value={totalBottles} unit="vỏ" />
+        <StatTile title="Tiền cọc đang giữ" loading={customersQuery.isPending} money tone="deposit" value={totalDeposit} />
+      </StatTiles>
+      <Card
+        className="af-card af-tab-card"
+        styles={{ body: { padding: 0 } }}
+        activeTabKey={tab}
+        onTabChange={(key) => setTab(key as Tab)}
+        tabList={[
+          { key: 'customers', label: 'Khách hàng' },
+          { key: 'receivables', label: 'Công nợ & hoàn tiền' },
+          {
+            key: 'transfers',
+            label: (
+              <Badge count={reviewCount} size="small" offset={[8, -2]}>
+                Chuyển khoản
+              </Badge>
+            ),
+          },
+          { key: 'bottles', label: 'Vỏ & tiền cọc' },
+        ]}
+      >
+        {tab === 'receivables' ? (
+          <LiveReceivables />
+        ) : tab === 'transfers' ? (
+          <LiveSepayTransactions />
+        ) : tab === 'bottles' ? (
+          <LiveBottleOverview />
+        ) : customersQuery.isError ? (
           <QueryError error={customersQuery.error} onRetry={customersQuery.refetch} />
-        </Card>
-      ) : (
-        <>
-          <StatTiles label="Tổng quan khách hàng">
-            <StatTile title="Khách hàng" loading={customersQuery.isPending} value={totals?.customers ?? 0} unit="khách" />
-            <StatTile
-              title="Còn phải thu"
-              loading={customersQuery.isPending}
-              money
-              tone={totalDebt > 0 ? 'due' : 'paid'}
-              value={totalDebt}
-            />
-            <StatTile title="Vỏ khách đang giữ" loading={customersQuery.isPending} value={totalBottles} unit="vỏ" />
-            <StatTile title="Tiền cọc đang giữ" loading={customersQuery.isPending} money tone="deposit" value={totalDeposit} />
-          </StatTiles>
-          <Card className="af-card" styles={{ body: { padding: 0 } }}>
+        ) : (
+          <>
             <div className="af-toolbar">
               <Segmented<'active' | 'archived'>
                 value={view}
@@ -383,7 +404,7 @@ export function CustomersPage() {
                   loading={customersQuery.isPending}
                   pagination={serverTablePagination(server)}
                   locale={{ emptyText: filtered ? 'Không tìm thấy khách hàng phù hợp.' : 'Chưa có khách hàng nào.' }}
-                  scroll={{ x: 1094 }}
+                  scroll={{ x: 1044 }}
                   rowSelection={{
                     selectedRowKeys: checked.map((customer) => customer.id),
                     preserveSelectedRowKeys: true,
@@ -394,9 +415,9 @@ export function CustomersPage() {
                 />
               </>
             )}
-          </Card>
-        </>
-      )}
+          </>
+        )}
+      </Card>
       {profileId && (
         <CustomerDrawer
           key={profileId}
@@ -413,9 +434,6 @@ export function CustomersPage() {
         onSaved={(customer) => editing === null && setProfileId(customer.id)}
       />
       {orderFor && <OrderIntakeModal key={orderFor.id} defaultCustomer={orderFor} onClose={() => setOrderFor(null)} />}
-      <LiveReceivables />
-      <LiveSepayTransactions />
-      <LiveBottleOverview />
     </Page>
   )
 }

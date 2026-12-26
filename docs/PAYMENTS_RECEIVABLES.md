@@ -36,6 +36,6 @@ V22 thêm idempotency key, view số dư và trigger đồng bộ trạng thái 
 2. Thu một phần, kiểm tra số còn phải thu trên chi tiết/danh sách/in hóa đơn và hồ sơ khách.
 3. Nếu tài xế đã thu, lịch sử có nhãn Thu khi giao hàng, chỉ thu được phần còn lại.
 4. Hủy đơn đang giữ tiền → Ghi nhận hoàn tiền → nhập số tiền và lý do.
-5. Khách hàng → Công nợ và tiền cần hoàn → chọn khách → mở đơn để thu/hoàn. Khách lưu trữ vẫn hiển thị nếu còn số dư.
+5. Khách hàng → tab Công nợ & hoàn tiền → chọn khách → mở đơn để thu/hoàn. Khách lưu trữ vẫn hiển thị nếu còn số dư.
 
 Kiểm thử BE chạy trên database riêng, không tạo giao dịch vận hành. Bao gồm thu nhiều lần, idempotency, giới hạn số tiền, hoàn tiền, rollback, đồng thời, khách lưu trữ, loại trừ cọc, quyền truy cập và dùng chung số dư tài xế. FE có kiểm thử số tiền thực còn nợ, retry, lý do hoàn và phân quyền.

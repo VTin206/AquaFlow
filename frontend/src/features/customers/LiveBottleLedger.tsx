@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Checkbox, Form, InputNumber, Modal, Select, Skeleton, Space, Table, Tag } from 'antd'
+import dayjs from 'dayjs'
 import { useStaff } from '@/features/auth/useStaff'
 import { bottleLedgerApi, type BottleInput, type BottleLedger, type BottleLedgerEntry } from '@/features/live/bottleLedgerApi'
 import { can } from '@/features/auth/permissions'
@@ -24,6 +25,9 @@ const labels: Record<string, string> = {
   ADJUST_REFUND: 'Điều chỉnh giảm cọc',
   VOID: 'Hủy giao dịch',
 }
+/** Số có dấu trong sổ: +2, −50.000 ₫; dòng không đổi thì để trống. */
+const signed = (value: number, format: (value: number) => string) => (value ? `${value > 0 ? '+' : '−'}${format(Math.abs(value))}` : '')
+
 type Draft = Omit<BottleInput, 'requestId' | 'kind'>
 
 function BottleForm({
@@ -66,6 +70,7 @@ function BottleForm({
   return (
     <Modal
       open
+      centered
       title={labels[kind]}
       onCancel={() => {
         if (!save.isPending) discard()
@@ -241,14 +246,25 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
           description={<Button onClick={() => void query.refetch()}>Thử lại</Button>}
         />
       )}
-      <p>
-        Đang giữ <strong>{data.balance.bottlesHeld} vỏ</strong> · Cọc đang giữ <strong>{currency(data.balance.depositHeld)}</strong>
-      </p>
-      <p>
-        Cọc cần giữ cho vỏ chưa trả: {currency(data.balance.requiredDeposit)} ·{' '}
-        <Tag color="green">Có thể hoàn {currency(data.balance.refundable)}</Tag>
-      </p>
-      <Space wrap style={{ marginBottom: 16 }}>
+      <dl className="af-ledger-summary">
+        <div>
+          <dt>Vỏ đang giữ</dt>
+          <dd>{data.balance.bottlesHeld} vỏ</dd>
+        </div>
+        <div>
+          <dt>Cọc đang giữ</dt>
+          <dd>{currency(data.balance.depositHeld)}</dd>
+        </div>
+        <div>
+          <dt>Cọc cần giữ</dt>
+          <dd>{currency(data.balance.requiredDeposit)}</dd>
+        </div>
+        <div>
+          <dt>Có thể hoàn</dt>
+          <dd>{currency(data.balance.refundable)}</dd>
+        </div>
+      </dl>
+      <Space wrap className="af-ledger-actions">
         <Button onClick={() => setKind('GIVE')} disabled={!data.balance.active || !data.types.some((t) => t.active)}>
           Giao vỏ
         </Button>
@@ -271,6 +287,7 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
         </Button>
       </Space>
       <Table
+        className="af-data-table"
         rowKey="bottleTypeId"
         size="small"
         dataSource={data.types.filter((t) => t.held !== 0)}
@@ -283,8 +300,9 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
           { title: 'Cọc cần giữ', dataIndex: 'liability', render: currency, align: 'right' },
         ]}
       />
-      <h3>Lịch sử vỏ & cọc</h3>
+      <h3 className="af-ledger-title">Lịch sử vỏ & cọc</h3>
       <Table
+        className="af-data-table"
         rowKey="id"
         size="small"
         dataSource={data.entries}
@@ -292,21 +310,18 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
         scroll={{ x: 650 }}
         locale={{ emptyText: 'Chưa có giao dịch vỏ hoặc tiền cọc.' }}
         columns={[
-          { title: 'Thời điểm', dataIndex: 'at', render: (value) => new Date(value).toLocaleString('vi-VN') },
+          { title: 'Thời điểm', dataIndex: 'at', width: 140, render: (value) => dayjs(value).format('HH:mm DD/MM/YYYY') },
           {
             title: 'Nghiệp vụ',
             render: (_, entry) => (
-              <div>
-                {labels[entry.kind] ?? entry.kind}
-                <br />
-                <small>
-                  {entry.bottleType} {entry.note}
-                </small>
+              <div className="af-cell-stack">
+                <span>{labels[entry.kind] ?? entry.kind}</span>
+                <small>{[entry.bottleType, entry.note].filter(Boolean).join(' · ')}</small>
               </div>
             ),
           },
-          { title: 'Vỏ (+/−)', dataIndex: 'bottles', align: 'right' },
-          { title: 'Cọc (+/−)', dataIndex: 'deposit', render: currency, align: 'right' },
+          { title: 'Vỏ', dataIndex: 'bottles', align: 'right', width: 70, render: (value: number) => signed(value, String) },
+          { title: 'Tiền cọc', dataIndex: 'deposit', align: 'right', width: 120, render: (value: number) => signed(value, currency) },
           { title: 'Người ghi', dataIndex: 'actor' },
           // Chỉ dòng ghi qua sổ (id dạng UUID) mới hủy được; dòng đã hủy, dòng hủy và dòng do chuyến giao ghi thì không.
           ...(canVoid
@@ -331,10 +346,6 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
         ]}
       />
       {voiding && <VoidEntryModal customerId={Number(customerId)} entry={voiding} onClose={() => setVoiding(null)} />}
-      <p className="af-form-hint">
-        Số dư cộng dồn từ lịch sử. Đổi giá cọc của loại vỏ không làm thay đổi nghĩa vụ đã ghi nhận. Sổ này ghi nhận vỏ thực tế, không tự
-        tăng hoặc giảm tồn kho nước.
-      </p>
       {kind && (
         <BottleForm
           key={kind}
