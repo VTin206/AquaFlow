@@ -38,7 +38,9 @@ public record PublicOrderResponse(
         /** Cuối khung giờ giao; null khi hẹn một mốc giờ requestedDeliveryAt. */
         OffsetDateTime requestedDeliveryUntil,
         /** Cách khách chọn trả tiền khi đặt đơn web; null với đơn tại quầy và đơn cũ. */
-        com.aquaflow.customer.order.domain.PaymentMethod paymentMethod
+        com.aquaflow.customer.order.domain.PaymentMethod paymentMethod,
+        /** Khách báo chưa có vỏ nên cọc vỏ mới; tiền cọc thu riêng khi giao, không nằm trong total. */
+        boolean depositRequested
 ) {
 
     public PublicOrderResponse(String orderCode, OrderStatus status, FulfillmentType fulfillmentType,
@@ -50,7 +52,7 @@ public record PublicOrderResponse(
         this(orderCode, status, fulfillmentType, paymentStatus, deliveryFailed, recipientName, recipientPhone,
                 deliveryAddress, deliveryArea, requestedDeliveryAt, subtotal, discountAmount, deliveryFee, total,
                 paid, due, createdAt, confirmedAt, deliveredAt, cancelledAt, trackingToken, items,
-                requestedDeliveryUntil, null);
+                requestedDeliveryUntil, null, false);
     }
 
     public PublicOrderResponse(String orderCode, OrderStatus status, FulfillmentType fulfillmentType,

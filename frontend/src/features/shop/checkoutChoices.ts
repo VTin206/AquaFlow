@@ -21,6 +21,9 @@ export const PAYMENT_CHOICES: { value: PaymentChoice; label: string }[] = [
   { value: 'transfer', label: 'Chuyển khoản trước' },
 ]
 
+/** Chữ ghi vào ghi chú đơn; trang tra cứu ở backend (OrderTrackingRepository) cũng tìm đúng chữ này. */
+const DEPOSIT_NOTE = 'Chưa có vỏ, cọc vỏ mới'
+
 const placeNote: Record<DeliveryPlace, string> = { room: 'Giao tận phòng', gate: 'Giao tới cổng/sảnh' }
 
 /** Độ dài tối đa của ghi chú đơn ở backend. */
@@ -38,9 +41,12 @@ export const stairFloors = (place: DeliveryPlace, floor: number) => (place === '
 export function checkoutNote(place: DeliveryPlace, payment: PaymentChoice, note?: string, shells?: ShellChoice) {
   const parts = [
     placeNote[place],
-    shells === 'deposit' ? 'Chưa có vỏ, cọc vỏ mới' : undefined,
+    shells === 'deposit' ? DEPOSIT_NOTE : undefined,
     payment === 'transfer' ? 'Muốn chuyển khoản trước' : undefined,
     note?.trim() || undefined,
   ]
   return parts.filter(Boolean).join(' · ').slice(0, ORDER_NOTE_MAX)
 }
+
+/** Khách đã báo chưa có vỏ khi đặt đơn này (đọc lại từ ghi chú do checkoutNote ghi). */
+export const wantsShellDeposit = (note?: string | null) => Boolean(note?.includes(DEPOSIT_NOTE))

@@ -30,6 +30,8 @@ export type LiveTrackedOrder = {
   deliveredAt: string | null
   cancelledAt: string | null
   trackingToken: string
+  /** Khách báo chưa có vỏ khi đặt; thiếu ở backend cũ. */
+  depositRequested?: boolean
   items: { productId: number; productName: string; unit: string; quantity: number; unitPrice: number; lineTotal: number }[]
 }
 
@@ -82,6 +84,7 @@ export const toPublicOrder = (order: LiveTrackedOrder): PublicOrder => ({
   deliveredAt: order.deliveredAt ?? undefined,
   trackingToken: order.trackingToken,
   paymentMethod: order.paymentMethod ?? undefined,
+  depositRequested: order.depositRequested,
 })
 
 export const toTrackedOrderSummary = (order: LiveTrackedOrderSummary): TrackedOrderSummary => ({

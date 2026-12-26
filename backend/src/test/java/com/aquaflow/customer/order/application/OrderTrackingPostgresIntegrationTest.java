@@ -77,6 +77,10 @@ class OrderTrackingPostgresIntegrationTest {
 
         var byLink = trackingService.byToken(created.trackingToken());
         assertThat(byLink.orderCode()).isEqualTo(created.orderCode());
+        assertThat(byLink.depositRequested()).isFalse();
+        // Khách báo chưa có vỏ: trang đặt hàng ghi lựa chọn vào đầu ghi chú.
+        jdbc.update("UPDATE orders SET note = 'Giao tận phòng · Chưa có vỏ, cọc vỏ mới' WHERE id = ?", orderId);
+        assertThat(trackingService.byToken(created.trackingToken()).depositRequested()).isTrue();
 
         assertThatThrownBy(() -> trackingService.lookup(created.orderCode(), "0909999999"))
                 .isInstanceOf(NotFoundException.class);

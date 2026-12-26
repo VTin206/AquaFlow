@@ -1596,8 +1596,7 @@
   display: block;
 }
 /* Ảnh nằm trong link thì là phần tử dòng, chừa khe dưới chân lộ nền khung ảnh; cho ảnh thành khối để liền với thân thẻ. */
-.af-shop-card-cover-link > .af-product-image,
-.af-shop-card-cover-link > .af-product-placeholder {
+.af-shop-card-cover-link > .af-product-image {
   display: block;
 }
 .af-shop-card .af-product-image,

@@ -202,4 +202,34 @@ class CrudGapsPostgresIntegrationTest {
         assertThatThrownBy(() -> orders.updatePending(order, new OrderUpdateRequest("A", "0901234567", "B", null, null,
                 List.of(new OrderItemRequest(product, 1)), null))).isInstanceOf(ConflictException.class);
     }
+
+    // 7. Khách đã trả tiền rồi bớt hàng: phần dư thành số phải hoàn và hoàn được ngay, không phải hủy đơn
+    @Test
+    void reducingAPaidOrderLeavesARefundTheStoreCanPayBack() {
+        long order = pendingOrder(customer, 3);
+        jdbc.update("UPDATE orders SET status='CONFIRMED' WHERE id=?", order);
+        long lot = batch(10, 3);
+        for (Long item : jdbc.queryForList("SELECT id FROM order_items WHERE order_id=?", Long.class, order))
+            jdbc.update("INSERT INTO stock_reservations(order_item_id,batch_id,quantity_reserved) VALUES (?,?,3)", item, lot);
+        payments.create(order, admin, new PaymentDtos.Create(UUID.randomUUID(), new BigDecimal("150000"), "IN", "CASH", null, null));
+
+        // Đơn trả đủ, chưa bớt hàng: vẫn không có gì để hoàn.
+        assertThatThrownBy(() -> payments.create(order, admin, new PaymentDtos.Create(UUID.randomUUID(), new BigDecimal("1000"), "OUT", "CASH", null, "Hoàn thử")))
+                .isInstanceOf(ConflictException.class);
+
+        // 3 bình (miễn phí giao) còn 1 bình: 50.000 tiền hàng + 15.000 phí đơn nhỏ.
+        var updated = orders.updatePending(order, new OrderUpdateRequest("Khách", "0901234567", "12 Nguyễn Trãi", null, null,
+                List.of(new OrderItemRequest(product, 1)), "Bớt 2 bình"));
+        assertThat(updated.total()).isEqualByComparingTo("65000");
+        assertThat(payments.payments(order).balance().refundDue()).isEqualByComparingTo("85000");
+        assertThat(jdbc.queryForObject("SELECT payment_status FROM orders WHERE id=?", String.class, order)).isEqualTo("REFUND_PENDING");
+
+        assertThatThrownBy(() -> payments.create(order, admin, new PaymentDtos.Create(UUID.randomUUID(), new BigDecimal("85001"), "OUT", "CASH", null, "Quá số dư")))
+                .isInstanceOf(ConflictException.class);
+        payments.create(order, admin, new PaymentDtos.Create(UUID.randomUUID(), new BigDecimal("85000"), "OUT", "CASH", null, "Khách bớt 2 bình"));
+        var balance = payments.payments(order).balance();
+        assertThat(balance.refundDue()).isZero();
+        assertThat(balance.due()).isZero();
+        assertThat(jdbc.queryForObject("SELECT payment_status FROM orders WHERE id=?", String.class, order)).isEqualTo("PAID");
+    }
 }

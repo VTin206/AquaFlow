@@ -53,6 +53,8 @@ import { LiveOrderPayments } from './LiveOrderPayments'
 import { useOrderPayments } from './paymentApi'
 import { LiveOrderReturnModal } from './LiveOrderReturnModal'
 import { useOrderDepositLabel } from './bottleDeposits'
+import { wantsShellDeposit } from '@/features/shop/checkoutChoices'
+import { ShellDepositRow } from '@/features/shop/components/ShellDepositRow'
 import { describeActivity, useOrderActivity, useOrderReturns } from './orderReturnApi'
 
 const dateTime = (value: string | null) => (value ? new Date(value).toLocaleString('vi-VN') : '—')
@@ -513,7 +515,26 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
                           </strong>
                         </dd>
                       </div>
+                      {Number(balance.refundDue) > 0 && (
+                        <div>
+                          <dt>Cần hoàn khách</dt>
+                          <dd>
+                            <strong>
+                              <Money value={Number(balance.refundDue)} tone="due" />
+                            </strong>
+                          </dd>
+                        </div>
+                      )}
                     </>
+                  )}
+                  {wantsShellDeposit(order.note) && !['DELIVERED', 'COMPLETED'].includes(order.status) && (
+                    <ShellDepositRow
+                      label="thu khi giao"
+                      lines={order.items.map((item) => ({
+                        quantity: item.quantity,
+                        product: catalog.data?.find((product) => product.id === item.productId),
+                      }))}
+                    />
                   )}
                   <div className="is-status">
                     <Tag color={paymentTagColors[order.paymentStatus]}>

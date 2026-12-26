@@ -5,7 +5,8 @@ import { catalogApi } from '@/features/live/catalogApi'
 import { customerApi } from '@/features/live/customerApi'
 import { invalidateLiveData } from '@/features/live/invalidateLiveData'
 import { orderApi } from '@/features/live/orderApi'
-import { toLiveOrderInput, toLiveOrderUpdate, type IntakeValues } from './orderIntake'
+import { deliveryQuoteApi } from '@/features/shop/deliveryQuoteApi'
+import { toLiveOrderInput, toLiveOrderUpdate, type IntakeLine, type IntakeValues } from './orderIntake'
 
 export type IntakeProduct = {
   id: string
@@ -54,6 +55,22 @@ export function useIntakeAddresses(customer: Customer | undefined) {
     isDefault: address.isDefault,
   }))
   return { addresses, isError: query.isError, refetch: query.refetch }
+}
+
+/** Phí giao của đơn đang nhập, cùng cách tính với trang đặt hàng; `undefined` khi chưa đủ dữ liệu hoặc đang tính. */
+export function useIntakeDeliveryFee(lines: IntakeLine[], stairFloor: number, enabled: boolean) {
+  const items = lines
+    .filter((line) => line?.productId && Number.isInteger(line.quantity) && line.quantity! > 0)
+    .map((line) => ({ productId: Number(line.productId), quantity: line.quantity! }))
+  const ready = enabled && items.length > 0 && Number.isInteger(stairFloor) && stairFloor >= 0 && stairFloor <= 30
+  const quote = useQuery({
+    queryKey: ['live', 'intake-delivery-fee', items, stairFloor],
+    queryFn: () => deliveryQuoteApi.quote(items, stairFloor),
+    enabled: ready,
+    retry: false,
+    staleTime: 0,
+  })
+  return { fee: ready && quote.data ? Number(quote.data.deliveryFee) : undefined, isError: ready && quote.isError }
 }
 
 /** Lưu đơn đang sửa (chỉ đơn chờ xác nhận). */

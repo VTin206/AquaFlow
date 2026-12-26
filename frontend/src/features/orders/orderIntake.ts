@@ -14,6 +14,8 @@ export type IntakeValues = {
   channel: Exclude<Order['channel'], 'Website'>
   address?: string
   area?: string
+  /** Số tầng đi thang bộ (0: tầng trệt hoặc có thang máy), dùng tính phí giao. */
+  stairFloor?: number
   deliveryDate?: Dayjs
   /** Khung giờ giao; 'legacy' là giữ nguyên giờ hẹn cũ của đơn đang sửa (không khớp khung nào). */
   slot?: DeliverySlotKey | 'legacy'
@@ -132,6 +134,7 @@ export function toLiveOrderInput(values: IntakeValues, customerId: string | unde
     recipientPhone: cleanPhone(values.phone),
     deliveryAddress: delivery ? text(values.address) : null,
     deliveryArea: delivery ? text(values.area) : null,
+    stairFloor: delivery ? (values.stairFloor ?? 0) : 0,
     requestedDeliveryAt: chosen?.from.toISOString() ?? null,
     requestedDeliveryUntil: chosen?.until?.toISOString() ?? null,
     items: submittedLines(values).map((line) => ({ productId: Number(line.productId), quantity: line.quantity })),
