@@ -1,25 +1,30 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Button, Card, Input, Modal, Skeleton, Table, Tag } from 'antd'
+import { Button, Grid, Input, Modal, Table, Tag } from 'antd'
+import { Search } from 'lucide-react'
 import { ViewButton } from '@/shared/components/ViewButton'
-import { modalWidth } from '@/shared/utils/modal'
+import { modalScrollBody, modalWidth } from '@/shared/utils/modal'
 import { useStaff } from '@/features/auth/useStaff'
 import { bottleLedgerApi, type BottleBalance } from '@/features/live/bottleLedgerApi'
 import { LiveBottleTypes } from '@/features/live/LiveBottleTypes'
 import { QueryError } from '@/shared/components/QueryError'
-import { currency } from '@/shared/utils/format'
+import { Money } from '@/shared/components/Money'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
-import { serverTablePagination } from '@/shared/utils/table'
+import { serverTablePagination, tablePagination } from '@/shared/utils/table'
 import { LiveBottleLedger } from './LiveBottleLedger'
 
+const deposit = (value: number) => (value > 0 ? <Money value={value} tone="deposit" /> : <span className="af-text-muted">0 ₫</span>)
+
+/** Số vỏ và tiền cọc từng khách đang giữ, gồm cả khách đã lưu trữ. */
 export function LiveBottleOverview() {
   const staff = useStaff()
+  const narrow = Grid.useBreakpoint().md === false
   const [search, setSearch] = useState('')
   const [customer, setCustomer] = useState<BottleBalance>()
   const [types, setTypes] = useState(false)
   // Tìm ở BE: chờ ngừng gõ rồi mới gửi; đổi từ khóa thì về trang đầu.
   const q = useDebouncedValue(search)
-  const [paging, setPaging] = useState({ q, page: 0, size: 8 })
+  const [paging, setPaging] = useState({ q, page: 0, size: tablePagination.defaultPageSize ?? 10 })
   const page = paging.q === q ? paging.page : 0
   const filters = { page, size: paging.size, q }
   const query = useQuery({
@@ -28,53 +33,73 @@ export function LiveBottleOverview() {
     placeholderData: keepPreviousData,
   })
   return (
-    <Card title="Quản lý vỏ bình / tiền cọc" extra={<Button onClick={() => setTypes(true)}>Danh mục loại vỏ</Button>}>
-      <p>Sổ theo khách hàng, bao gồm hồ sơ đã lưu trữ. Chọn khách để ghi nhận giao/thu vỏ, thu/hoàn cọc và xem lịch sử.</p>
-      <Input
-        placeholder="Tìm khách theo tên hoặc số điện thoại"
-        aria-label="Tìm khách trong sổ vỏ"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        allowClear
-        style={{ marginBottom: 12 }}
-      />
+    <>
+      <div className="af-toolbar">
+        <Button onClick={() => setTypes(true)}>Danh mục loại vỏ</Button>
+        <Input
+          allowClear
+          prefix={<Search size={16} className="af-input-icon" />}
+          placeholder="Tìm tên, số điện thoại..."
+          aria-label="Tìm khách trong sổ vỏ"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="af-search"
+        />
+      </div>
       {query.isError ? (
         <QueryError error={query.error} onRetry={query.refetch} />
-      ) : query.isPending ? (
-        <Skeleton active />
       ) : (
         <Table
+          className="af-data-table af-table-flush af-table-dense"
+          size="middle"
           rowKey="customerId"
-          loading={query.isFetching && query.isPlaceholderData}
-          dataSource={query.data.items}
+          loading={query.isPending || (query.isFetching && query.isPlaceholderData)}
+          dataSource={query.data?.items}
           pagination={serverTablePagination({
             page,
             size: paging.size,
-            total: query.data.total,
+            total: query.data?.total ?? 0,
             onChange: (next, size) => setPaging({ q, page: next, size }),
           })}
-          scroll={{ x: 760 }}
-          locale={{ emptyText: 'Chưa có khách hàng phù hợp.' }}
+          scroll={narrow ? undefined : { x: 820 }}
+          locale={{ emptyText: q.trim() ? 'Không tìm thấy khách phù hợp.' : 'Chưa có khách hàng nào.' }}
           columns={[
             {
               title: 'Khách hàng',
               render: (_, c) => (
-                <>
-                  <Button type="link" onClick={() => setCustomer(c)}>
+                <span className="af-name-with-tag">
+                  <button type="button" className="af-link-button" onClick={() => setCustomer(c)}>
                     {c.name}
-                  </Button>
-                  {!c.active && <Tag>Đã lưu trữ</Tag>}
-                </>
+                  </button>
+                  {!c.active && <Tag className="af-inactive-tag">Đã lưu trữ</Tag>}
+                </span>
               ),
             },
-            { title: 'Vỏ đang giữ', dataIndex: 'bottlesHeld', align: 'right' },
-            { title: 'Cọc đang giữ', dataIndex: 'depositHeld', render: currency, align: 'right' },
-            { title: 'Có thể hoàn', dataIndex: 'refundable', render: currency, align: 'right' },
+            {
+              title: 'Vỏ đang giữ',
+              dataIndex: 'bottlesHeld',
+              width: narrow ? undefined : 150,
+              render: (count: number) => <Tag color={count > 0 ? 'orange' : undefined}>{count} vỏ</Tag>,
+            },
+            { title: 'Cọc đang giữ', dataIndex: 'depositHeld', align: 'right', width: narrow ? undefined : 160, render: deposit },
+            {
+              title: 'Còn thiếu cọc',
+              key: 'missing',
+              align: 'right',
+              width: 160,
+              responsive: ['md'],
+              render: (_, c) => {
+                const missing = c.requiredDeposit - c.depositHeld
+                return missing > 0 ? <Money value={missing} tone="due" /> : <span className="af-text-muted">0 ₫</span>
+              },
+            },
+            { title: 'Có thể hoàn', dataIndex: 'refundable', align: 'right', width: 160, responsive: ['md'], render: deposit },
             {
               title: 'Thao tác',
               key: 'actions',
               width: 112,
               align: 'center',
+              responsive: ['md'],
               render: (_, c) => <ViewButton title="Xem sổ vỏ" subject={c.name} onClick={() => setCustomer(c)} />,
             },
           ]}
@@ -87,12 +112,13 @@ export function LiveBottleOverview() {
           title={`Vỏ & cọc · ${customer.name}`}
           width={modalWidth.large}
           footer={null}
+          styles={modalScrollBody}
           onCancel={() => setCustomer(undefined)}
         >
           <LiveBottleLedger customerId={customer.customerId} />
         </Modal>
       )}
       {types && <LiveBottleTypes onClose={() => setTypes(false)} />}
-    </Card>
+    </>
   )
 }

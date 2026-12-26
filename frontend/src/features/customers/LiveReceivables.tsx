@@ -1,25 +1,32 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Button, Collapse, Input, Modal, Skeleton, Table, Tag } from 'antd'
+import { Grid, Input, Modal, Skeleton, Table, Tag } from 'antd'
+import { Search } from 'lucide-react'
 import { useStaff } from '@/features/auth/useStaff'
 import { paymentApi, type CustomerBalance } from '@/features/live/paymentApi'
 import { OrderDetails } from '@/features/orders/components/OrderDetails'
 import { QueryError } from '@/shared/components/QueryError'
 import { ViewButton } from '@/shared/components/ViewButton'
 import { modalWidth } from '@/shared/utils/modal'
-import { currency } from '@/shared/utils/format'
+import { Money } from '@/shared/components/Money'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
-import { serverTablePagination } from '@/shared/utils/table'
+import { serverTablePagination, tablePagination } from '@/shared/utils/table'
 
+/** Số tiền trong bảng công nợ; 0 thì in nhạt để khoản cần xử lý nổi lên. */
+const amount = (tone: 'due' | 'refund') => (value: number) =>
+  value > 0 ? <Money value={value} tone={tone} /> : <span className="af-text-muted">0 ₫</span>
+
+/** Khách còn phải thu hoặc cần hoàn tiền, gồm cả khách đã lưu trữ. */
 export function LiveReceivables() {
   const staff = useStaff()
+  const narrow = Grid.useBreakpoint().md === false
   const [customer, setCustomer] = useState<CustomerBalance>()
   const [orderId, setOrderId] = useState<number>()
   const allowed = staff?.role === 'ADMIN' || staff?.role === 'SALES_STAFF'
   const [search, setSearch] = useState('')
   const q = useDebouncedValue(search)
   // Đổi từ khóa thì về trang đầu.
-  const [paging, setPaging] = useState({ q, page: 0, size: 8 })
+  const [paging, setPaging] = useState({ q, page: 0, size: tablePagination.defaultPageSize ?? 10 })
   const page = paging.q === q ? paging.page : 0
   const query = { page, size: paging.size, q }
   const customers = useQuery({
@@ -36,98 +43,111 @@ export function LiveReceivables() {
   })
   return (
     <>
-      <Collapse
-        style={{ marginBottom: 16 }}
-        items={[
-          {
-            key: 'debt',
-            label: 'Công nợ và tiền cần hoàn (gồm khách đã lưu trữ)',
-            children: customers.isPending ? (
-              <Skeleton active />
-            ) : customers.isError ? (
-              <QueryError error={customers.error} onRetry={customers.refetch} />
-            ) : (
-              <>
-                <Input
-                  placeholder="Tìm khách theo tên hoặc số điện thoại"
-                  aria-label="Tìm khách còn công nợ"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  allowClear
-                  style={{ marginBottom: 12 }}
-                />
-                <Table
-                  rowKey="customerId"
-                  size="small"
-                  loading={customers.isFetching && customers.isPlaceholderData}
-                  dataSource={customers.data.items}
-                  pagination={serverTablePagination({
-                    page,
-                    size: paging.size,
-                    total: customers.data.total,
-                    onChange: (next, size) => setPaging({ q, page: next, size }),
-                  })}
-                  scroll={{ x: 500 }}
-                  locale={{ emptyText: q.trim() ? 'Không tìm thấy khách phù hợp.' : 'Không còn khoản phải thu hoặc tiền cần hoàn.' }}
-                  columns={[
-                    {
-                      title: 'Khách hàng',
-                      render: (_, item) => (
-                        <>
-                          <Button type="link" onClick={() => setCustomer(item)}>
-                            {item.name}
-                          </Button>
-                          {!item.active && <Tag>Đã lưu trữ</Tag>}
-                        </>
-                      ),
-                    },
-                    { title: 'Còn phải thu', dataIndex: 'due', align: 'right', render: currency },
-                    { title: 'Cần hoàn khách', dataIndex: 'refundDue', align: 'right', render: currency },
-                    {
-                      title: 'Thao tác',
-                      key: 'actions',
-                      width: 112,
-                      align: 'center' as const,
-                      render: (_, item) => <ViewButton title="Xem công nợ" subject={item.name} onClick={() => setCustomer(item)} />,
-                    },
-                  ]}
-                />
-              </>
-            ),
-          },
-        ]}
-      />
+      <div className="af-toolbar">
+        <div className="af-toolbar-end">
+          <Input
+            allowClear
+            prefix={<Search size={16} className="af-input-icon" />}
+            placeholder="Tìm tên, số điện thoại..."
+            aria-label="Tìm khách còn công nợ"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="af-search"
+          />
+        </div>
+      </div>
+      {customers.isError ? (
+        <QueryError error={customers.error} onRetry={customers.refetch} />
+      ) : (
+        <Table
+          className="af-data-table af-table-flush af-table-dense"
+          size="middle"
+          rowKey="customerId"
+          loading={customers.isPending || (customers.isFetching && customers.isPlaceholderData)}
+          dataSource={customers.data?.items}
+          pagination={serverTablePagination({
+            page,
+            size: paging.size,
+            total: customers.data?.total ?? 0,
+            onChange: (next, size) => setPaging({ q, page: next, size }),
+          })}
+          scroll={narrow ? undefined : { x: 640 }}
+          locale={{ emptyText: q.trim() ? 'Không tìm thấy khách phù hợp.' : 'Không còn khoản phải thu hoặc tiền cần hoàn.' }}
+          columns={[
+            {
+              title: 'Khách hàng',
+              render: (_, item) => (
+                <span className="af-name-with-tag">
+                  <button type="button" className="af-link-button" onClick={() => setCustomer(item)}>
+                    {item.name}
+                  </button>
+                  {!item.active && <Tag className="af-inactive-tag">Đã lưu trữ</Tag>}
+                </span>
+              ),
+            },
+            {
+              title: 'Còn phải thu',
+              dataIndex: 'due',
+              align: 'right',
+              width: narrow ? undefined : 180,
+              render: (due: number, item) => (
+                <>
+                  {amount('due')(due)}
+                  {/* Điện thoại gộp tiền cần hoàn vào cùng ô để bảng khỏi kéo ngang. */}
+                  {narrow && item.refundDue > 0 && (
+                    <div>
+                      <Money value={item.refundDue} tone="refund" prefix="Hoàn " />
+                    </div>
+                  )}
+                </>
+              ),
+            },
+            { title: 'Cần hoàn khách', dataIndex: 'refundDue', align: 'right', width: 180, responsive: ['md'], render: amount('refund') },
+            {
+              title: 'Thao tác',
+              key: 'actions',
+              width: 112,
+              align: 'center' as const,
+              // Điện thoại: bấm vào tên khách, bỏ cột này để khỏi kéo ngang.
+              responsive: ['md'],
+              render: (_, item) => <ViewButton title="Xem công nợ" subject={item.name} onClick={() => setCustomer(item)} />,
+            },
+          ]}
+        />
+      )}
       <Modal
         open={!!customer}
-        title={`Công nợ — ${customer?.name ?? ''}`}
+        title={`Công nợ · ${customer?.name ?? ''}`}
         footer={null}
         onCancel={() => setCustomer(undefined)}
         width={modalWidth.medium}
         centered
       >
-        <p>Số còn phải thu tính trên đơn đã xác nhận, không gồm đơn chờ xác nhận hoặc đã hủy. Mở đơn để ghi nhận thu hoặc hoàn tiền.</p>
         {orders.isPending ? (
           <Skeleton active />
         ) : orders.isError ? (
           <QueryError error={orders.error} onRetry={orders.refetch} />
         ) : (
           <Table
+            className="af-data-table"
             rowKey="orderId"
             size="small"
             dataSource={orders.data}
-            scroll={{ x: 450 }}
+            pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
+            scroll={{ x: 560 }}
+            locale={{ emptyText: 'Không có đơn nào còn phải thu hoặc cần hoàn.' }}
             columns={[
               {
                 title: 'Đơn hàng',
                 render: (_, item) => (
-                  <Button type="link" onClick={() => setOrderId(item.orderId)}>
+                  <button type="button" className="af-link-button" onClick={() => setOrderId(item.orderId)}>
                     {item.orderCode}
-                  </Button>
+                  </button>
                 ),
               },
-              { title: 'Đã thu ròng', dataIndex: 'paid', render: currency, align: 'right' },
-              { title: 'Còn phải thu', dataIndex: 'due', render: currency, align: 'right' },
-              { title: 'Cần hoàn', dataIndex: 'refundDue', render: currency, align: 'right' },
+              { title: 'Đã thu', dataIndex: 'paid', render: (value: number) => <Money value={value} />, align: 'right' },
+              { title: 'Còn phải thu', dataIndex: 'due', render: amount('due'), align: 'right' },
+              { title: 'Cần hoàn', dataIndex: 'refundDue', render: amount('refund'), align: 'right' },
               {
                 title: 'Thao tác',
                 key: 'actions',
