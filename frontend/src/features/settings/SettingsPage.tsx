@@ -129,7 +129,8 @@ function SettingsForm({ settings, reload, onEditDeposits }: SettingsFormProps) {
       layout="vertical"
       disabled={update.isPending}
       initialValues={saved}
-      scrollToFirstError={{ block: 'center', focus: true }}
+      // 'always': ô nằm sau thanh nút dính dưới cùng vẫn bị coi là đang hiện nên phải luôn cuộn.
+      scrollToFirstError={{ block: 'center', scrollMode: 'always', focus: true }}
       onFinish={async (values) => {
         // Cài đặt áp dụng ngay cho mọi đơn mới, hóa đơn và mã QR chuyển khoản: liệt kê nhóm sẽ đổi trước khi lưu.
         const changed = changedGroups(values, saved).map((group) => group.label)
