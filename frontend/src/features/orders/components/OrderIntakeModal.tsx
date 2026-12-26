@@ -28,6 +28,7 @@ import {
 import { orderedAtOf, walkInName, type Order } from '../types'
 import {
   useIntakeAddresses,
+  useIntakeDeliveryFee,
   useIntakeProducts,
   useSaveOrderEdit,
   useSubmitIntake,
@@ -96,6 +97,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
   const recipient = Form.useWatch('customer', form) ?? ''
   const address = Form.useWatch('address', form) ?? ''
   const area = Form.useWatch('area', form) ?? ''
+  const stairFloor = Form.useWatch('stairFloor', form) ?? 0
   const delivery = method === 'Giao tận nơi'
 
   // Khách quen đã đủ tên và địa chỉ thì thu gọn thành một dòng; đổi khách tự thu gọn lại vì `editingFor` chỉ khớp khách đang sửa.
@@ -110,6 +112,9 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
   const productOf = (id?: string) => products.find((product) => product.id === id)
   const hasJugs = lines.some((line) => productOf(line?.productId)?.unit === 'Bình')
   const goods = lines.reduce((sum, line) => sum + (productOf(line?.productId)?.price ?? 0) * (line?.quantity ?? 0), 0)
+  // Sửa đơn: BE tính lại phí theo số tầng đã lưu trong đơn, form không biết số tầng đó nên chỉ hiện tiền hàng.
+  const showsFee = delivery && !editing
+  const { fee, isError: feeFailed } = useIntakeDeliveryFee(lines, stairFloor, showsFee)
   // Giao tận nơi hoặc mua bình cần tên và số điện thoại để theo dõi vỏ; đơn quầy còn lại được phép vãng lai.
   const needsCustomer = delivery || hasJugs
   const quickProducts = bestSellers(orders)
@@ -232,7 +237,16 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
       onCancel={busy ? undefined : cancel}
       mask={{ closable: !busy }}
       footer={(_, { OkBtn, CancelBtn }) => (
-        <ModalTotalFooter label="Tiền hàng dự kiến" value={currency(goods)}>
+        <ModalTotalFooter
+          label={
+            !showsFee
+              ? 'Tiền hàng dự kiến'
+              : fee === undefined
+                ? `Tiền hàng · ${feeFailed ? 'chưa tính được phí giao' : 'chưa gồm phí giao'}`
+                : `Tổng dự kiến · phí giao ${fee > 0 ? currency(fee) : 'miễn phí'}`
+          }
+          value={currency(goods + (showsFee ? (fee ?? 0) : 0))}
+        >
           <CancelBtn />
           <OkBtn />
         </ModalTotalFooter>
@@ -256,6 +270,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                 customer: defaultCustomer?.name,
                 method: 'Giao tận nơi',
                 channel: 'Điện thoại',
+                stairFloor: 0,
                 lines: [{ quantity: 1 }],
               }
           }
@@ -480,6 +495,18 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                         }}
                       />
                     </Form.Item>
+                    {!editing && (
+                      <Form.Item
+                        name="stairFloor"
+                        label="Số tầng đi thang bộ"
+                        rules={[
+                          { required: true, message: 'Nhập số tầng, tầng trệt là 0.' },
+                          { type: 'integer', min: 0, max: 30, message: 'Số tầng từ 0 đến 30.' },
+                        ]}
+                      >
+                        <InputNumber min={0} max={30} precision={0} style={{ width: '100%' }} />
+                      </Form.Item>
+                    )}
                     <Form.Item
                       noStyle
                       shouldUpdate={(previous: IntakeValues, next: IntakeValues) =>
@@ -651,8 +678,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                   <TextArea aria-label="Ghi chú" rows={3} maxLength={500} placeholder="Hướng dẫn tìm địa chỉ, lưu ý giao nhận..." />
                 </Form.Item>
                 <p className="af-form-hint">
-                  Đơn mới ở trạng thái chờ xác nhận. Tồn kho được kiểm tra và giữ hàng khi xác nhận đơn. Phí giao và tổng tiền cuối cùng do
-                  hệ thống tính.
+                  Đơn mới ở trạng thái chờ xác nhận. Tồn kho được kiểm tra và giữ hàng khi xác nhận đơn.
                   {' Khách chưa có vỏ để đổi đặt cọc riêng khi nhận hàng, không gộp vào tiền hàng.'}
                 </p>
               </FormSection>

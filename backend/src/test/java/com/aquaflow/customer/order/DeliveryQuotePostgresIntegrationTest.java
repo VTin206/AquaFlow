@@ -38,6 +38,27 @@ class DeliveryQuotePostgresIntegrationTest {
         assertThat(order.total()).isEqualByComparingTo("186000");
     }
 
+    @Test void staffDeliveryOrdersPayTheSameFeeAsTheWebAndCounterOrdersPayNone() {
+        long id = product();
+        for (var channel : java.util.List.of(com.aquaflow.customer.order.domain.OrderChannel.PHONE,
+                com.aquaflow.customer.order.domain.OrderChannel.COUNTER, com.aquaflow.customer.order.domain.OrderChannel.MESSAGE)) {
+            var order = orders.createForStaff(staffOrder(channel, com.aquaflow.customer.order.domain.FulfillmentType.DELIVERY, id), null);
+            assertThat(order.deliveryFee()).as(channel.name()).isEqualByComparingTo("23000");
+            assertThat(order.total()).isEqualByComparingTo("123000");
+        }
+        var counter = orders.createForStaff(staffOrder(com.aquaflow.customer.order.domain.OrderChannel.COUNTER,
+                com.aquaflow.customer.order.domain.FulfillmentType.COUNTER, id), null);
+        assertThat(counter.deliveryFee()).isZero();
+        assertThat(counter.total()).isEqualByComparingTo("100000");
+        assertThat(counter.note()).isNull();
+    }
+
+    private static com.aquaflow.customer.order.api.dto.OrderCreateRequest staffOrder(com.aquaflow.customer.order.domain.OrderChannel channel,
+            com.aquaflow.customer.order.domain.FulfillmentType fulfillment, long product) {
+        return new com.aquaflow.customer.order.api.dto.OrderCreateRequest(null, channel, fulfillment, "Khách", "0901234567", "12 Lê Lợi",
+                null, null, java.util.List.of(new com.aquaflow.customer.order.api.dto.OrderItemRequest(product, 2)), null, 2, null);
+    }
+
     @Test void stairsFeeCountsCasesButNotLooseBottlesAndQuoteShowsTheFees() throws Exception {
         long caseOfWater = product("Thùng");
         long bottle = product("Chai");

@@ -122,14 +122,13 @@ public class OrderService {
         return autoConfirm(createOrder(request, customerId, userId, OrderChannel.MESSAGE));
     }
 
-    /** Đơn khách tự đặt giao tận nơi (web hoặc chat) có phí giao tính theo số bình và số tầng. */
-    static boolean quotesDeliveryFee(OrderChannel channel, FulfillmentType fulfillmentType) {
-        return (channel == OrderChannel.WEB || channel == OrderChannel.MESSAGE)
-                && fulfillmentType == FulfillmentType.DELIVERY;
+    /** Mọi đơn giao tận nơi, kể cả đơn nhân viên nhận qua điện thoại, tính phí giao theo số bình và số tầng. */
+    static boolean quotesDeliveryFee(FulfillmentType fulfillmentType) {
+        return fulfillmentType == FulfillmentType.DELIVERY;
     }
 
     /**
-     * Phí giao cho các dòng hàng và số tầng, cùng cách tính lúc tạo đơn web/chat. Sản phẩm không còn bán bị bỏ qua
+     * Phí giao cho các dòng hàng và số tầng, cùng cách tính lúc tạo đơn. Sản phẩm không còn bán bị bỏ qua
      * (lúc tạo đơn sẽ bị từ chối); không còn dòng hàng nào thì phí 0.
      */
     public BigDecimal deliveryFeeFor(List<OrderItemRequest> itemRequests, int stairFloor) {
@@ -234,10 +233,10 @@ public class OrderService {
                 deliveryArea,
                 requestedDeliveryAt,
                 BigDecimal.ZERO,
-                quotesDeliveryFee(channel, fulfillmentType)
+                quotesDeliveryFee(fulfillmentType)
                         ? (note == null ? "" : note + "\n") + "Số tầng đi thang bộ: " + stairFloor : note);
         order.scheduleDeliveryUntil(requestedDeliveryUntil);
-        if (quotesDeliveryFee(channel, fulfillmentType)) order.recordStairFloor(stairFloor);
+        if (quotesDeliveryFee(fulfillmentType)) order.recordStairFloor(stairFloor);
         order.choosePaymentMethod(chosenPayment);
 
         BigDecimal subtotal = BigDecimal.ZERO;
@@ -264,7 +263,7 @@ public class OrderService {
             subtotal = subtotal.add(item.getLineTotal());
         }
 
-        BigDecimal fee = quotesDeliveryFee(channel, fulfillmentType)
+        BigDecimal fee = quotesDeliveryFee(fulfillmentType)
                 ? DeliveryPricing.calculate(subtotal, units, stairsUnits, stairFloor, storeSettings.deliveryFees()).deliveryFee() : BigDecimal.ZERO;
         if (expectedTotal != null && expectedTotal.compareTo(subtotal.add(fee)) != 0)
             throw new ConflictException("Giá hoặc phí giao đã thay đổi. Vui lòng tải lại phí giao và kiểm tra tổng tiền.");
@@ -422,7 +421,8 @@ public class OrderService {
 
     /**
      * Sửa đơn còn chờ xác nhận (chưa giữ hàng nên không đụng tồn kho): thay người nhận, địa chỉ, giờ hẹn, ghi chú và
-     * toàn bộ dòng hàng theo giá hiện tại. Phí giao giữ nguyên; tổng mới không được nhỏ hơn số khách đã trả.
+     * toàn bộ dòng hàng theo giá hiện tại, phí giao tính lại theo {@link #editedDeliveryFee}. Tổng mới nhỏ hơn số khách đã
+     * trả thì phần dư thành số phải hoàn ({@code order_payment_balances.refund_due}), hoàn bằng phiếu chi như đơn trả hàng.
      */
     @Transactional
     public OrderResponse updatePending(Long id, com.aquaflow.customer.order.api.dto.OrderUpdateRequest request) {
@@ -452,11 +452,6 @@ public class OrderService {
             subtotal = subtotal.add(item.getLineTotal());
         }
         BigDecimal fee = editedDeliveryFee(order, units, stairsUnits);
-        BigDecimal paid = orderQueryRepository.balances(List.of(id))
-                .getOrDefault(id, OrderQueryRepository.Balance.ZERO).paid();
-        if (subtotal.add(fee).compareTo(paid) < 0) {
-            throw new ConflictException("Tổng đơn mới nhỏ hơn số khách đã trả; hãy hoàn tiền trước khi bớt hàng.");
-        }
 
         order.updateDetails(request.recipientName(), request.recipientPhone(), request.deliveryAddress(),
                 request.deliveryArea(), request.requestedDeliveryAt(), request.requestedDeliveryUntil(), request.note());
@@ -473,12 +468,11 @@ public class OrderService {
     }
 
     /**
-     * Phí giao sau khi sửa dòng hàng. Đơn web/chat giao tận nơi tính lại như lúc đặt (số bình, số bình phải vác và số
-     * tầng đã lưu, theo mức phí hiện hành). Đơn khác chưa từng tính phí giao tự động, và đơn cũ không rõ số tầng, thì
-     * giữ nguyên phí đang có.
+     * Phí giao sau khi sửa dòng hàng. Đơn giao tận nơi tính lại như lúc đặt (số bình, số bình phải vác và số tầng đã
+     * lưu, theo mức phí hiện hành). Đơn tại quầy và đơn cũ không rõ số tầng thì giữ nguyên phí đang có.
      */
     private BigDecimal editedDeliveryFee(Order order, long units, long stairsUnits) {
-        if (!quotesDeliveryFee(order.getChannel(), order.getFulfillmentType())
+        if (!quotesDeliveryFee(order.getFulfillmentType())
                 || order.getStairFloor() == null) {
             return order.getDeliveryFee();
         }

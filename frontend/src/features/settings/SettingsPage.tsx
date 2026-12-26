@@ -1,5 +1,21 @@
 import { useState } from 'react'
-import { Alert, App, Button, Card, Col, Descriptions, Form, Input, InputNumber, Row, Select, Skeleton, Space, Typography } from 'antd'
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Col,
+  Descriptions,
+  Form,
+  Input,
+  InputNumber,
+  Row,
+  Select,
+  Skeleton,
+  Space,
+  Typography,
+  type FormRule,
+} from 'antd'
 import { Save } from 'lucide-react'
 import { Page } from '@/shared/components/Page'
 import { QueryError } from '@/shared/components/QueryError'
@@ -13,6 +29,8 @@ import { normalizeDeliveryFees, STAIR_FLOORS, type StoreSettings } from './types
 import { depositRatesLabel, useBottleDepositRates } from '@/features/live/bottleDeposits'
 import { TextArea } from '@/shared/components/TextArea'
 import { useConfirm } from '@/shared/components/confirm'
+import { LeaveGuard } from '@/shared/components/LeaveGuard'
+import { LiveBottleTypes } from '@/features/live/LiveBottleTypes'
 
 /** Nhóm ô trên trang, dùng để tóm tắt phần sẽ đổi trong hộp thoại xác nhận lưu. */
 const settingGroups: { label: string; keys: (keyof StoreSettings)[] }[] = [
@@ -23,8 +41,43 @@ const settingGroups: { label: string; keys: (keyof StoreSettings)[] }[] = [
   { label: 'phí giao hàng', keys: ['deliveryFees'] },
 ]
 
+// Đủ một ô cho mỗi lầu trên form.
+const toForm = (value: SettingsSnapshot): SettingsSnapshot =>
+  value.deliveryFees ? { ...value, deliveryFees: normalizeDeliveryFees(value.deliveryFees) } : value
+
+/** Nhóm có ô khác bản đã lưu; ô trống, null và chưa nhập coi như nhau. */
+const changedGroups = (values: Partial<StoreSettings>, saved: StoreSettings) =>
+  settingGroups.filter((group) => group.keys.some((key) => JSON.stringify(values[key] ?? '') !== JSON.stringify(saved[key] ?? '')))
+
+/** Ô tiền: hiện dấu chấm phân cách nghìn; xóa trống vẫn là trống để báo thiếu, không tự thành 0. */
+const moneyInput = {
+  step: 1000,
+  precision: 0,
+  style: { width: '100%' },
+  formatter: (value?: string | number) => `${value ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.'),
+  parser: (value?: string) => (value ?? '').replace(/\D/g, ''),
+}
+
+const bankFields = ['bankName', 'bankAccount', 'bankHolder'] as const
+
+/** Tài khoản nhận tiền: để trống cả ba ô hoặc nhập đủ; báo lỗi ngay ở ô còn thiếu. */
+const bankFieldRules = (field: (typeof bankFields)[number], message: string) => ({
+  dependencies: bankFields.filter((name) => name !== field),
+  rules: [
+    ({ getFieldValue }) => ({
+      validator: (_, value?: string) =>
+        value?.trim() || !bankFields.some((name) => name !== field && getFieldValue(name)?.trim())
+          ? Promise.resolve()
+          : Promise.reject(new Error(message)),
+    }),
+  ] satisfies FormRule[],
+})
+
+const bankAccountRules = bankFieldRules('bankAccount', 'Nhập số tài khoản.')
+
 export function SettingsPage() {
   const settingsQuery = useSettings()
+  const [bottleTypesOpen, setBottleTypesOpen] = useState(false)
   return (
     <Page title="Cài đặt cửa hàng">
       {settingsQuery.isError && !settingsQuery.data ? (
@@ -34,6 +87,7 @@ export function SettingsPage() {
       ) : settingsQuery.data ? (
         <SettingsForm
           settings={settingsQuery.data}
+          onEditDeposits={() => setBottleTypesOpen(true)}
           reload={async () => {
             const result = await settingsQuery.refetch()
             if (!result.data || result.error) throw result.error
@@ -45,41 +99,46 @@ export function SettingsPage() {
           <Skeleton active paragraph={{ rows: 8 }} />
         </Card>
       )}
+      {bottleTypesOpen && <LiveBottleTypes onClose={() => setBottleTypesOpen(false)} />}
     </Page>
   )
 }
 
-function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload: () => Promise<SettingsSnapshot> }) {
+type SettingsFormProps = { settings: SettingsSnapshot; reload: () => Promise<SettingsSnapshot>; onEditDeposits: () => void }
+
+function SettingsForm({ settings, reload, onEditDeposits }: SettingsFormProps) {
   const { message, modal } = App.useApp()
   const ask = useConfirm()
-  const [version, setVersion] = useState(settings.version)
+  // Bản đã lưu mà form đang sửa tiếp: so với bản này để biết có gì thay đổi, và gửi kèm version khi lưu.
+  const [saved, setSaved] = useState(() => toForm(settings))
   const [conflict, setConflict] = useState(false)
   const [form] = Form.useForm<StoreSettings>()
   const update = useUpdateSettings()
-  const [dirty, setDirty] = useState(false)
-  const preview = Form.useWatch([], form) ?? settings
+  const preview = Form.useWatch([], form) ?? saved
+  const dirty = changedGroups(preview, saved).length > 0
   const depositRates = useBottleDepositRates()
-  // Đủ một ô cho mỗi lầu trên form.
-  const toForm = (value: SettingsSnapshot): SettingsSnapshot =>
-    value.deliveryFees ? { ...value, deliveryFees: normalizeDeliveryFees(value.deliveryFees) } : value
+  const load = (next: SettingsSnapshot) => {
+    form.setFieldsValue(toForm(next))
+    setSaved(toForm(next))
+    setConflict(false)
+  }
 
   return (
     <Form<StoreSettings>
       form={form}
       layout="vertical"
       disabled={update.isPending}
-      initialValues={toForm(settings)}
-      onValuesChange={() => setDirty(true)}
+      initialValues={saved}
+      // 'always': ô nằm sau thanh nút dính dưới cùng vẫn bị coi là đang hiện nên phải luôn cuộn.
+      scrollToFirstError={{ block: 'center', scrollMode: 'always', focus: true }}
       onFinish={async (values) => {
         // Cài đặt áp dụng ngay cho mọi đơn mới, hóa đơn và mã QR chuyển khoản: liệt kê nhóm sẽ đổi trước khi lưu.
-        const changed = settingGroups
-          .filter((group) => group.keys.some((key) => JSON.stringify(values[key] ?? '') !== JSON.stringify(toForm(settings)[key] ?? '')))
-          .map((group) => group.label)
+        const changed = changedGroups(values, saved).map((group) => group.label)
         const ok = await ask({
           title: 'Lưu cài đặt cửa hàng?',
           content: (
             <>
-              <p>Thay đổi: {changed.length ? changed.join(', ') : 'không có mục nào khác bản đang lưu'}.</p>
+              <p>Thay đổi: {changed.join(', ')}.</p>
               <p>Áp dụng ngay cho đơn mới, hóa đơn và mã QR chuyển khoản; đơn đã tạo giữ nguyên.</p>
             </>
           ),
@@ -87,14 +146,11 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
         })
         if (!ok) return
         update.mutate(
-          { ...values, version },
+          { ...values, version: saved.version },
           {
-            onSuccess: (saved: SettingsSnapshot) => {
-              setVersion(saved.version)
-              form.setFieldsValue(toForm(saved))
-              setConflict(false)
+            onSuccess: (result: SettingsSnapshot) => {
+              load(result)
               message.success('Đã lưu cài đặt cửa hàng.')
-              setDirty(false)
             },
             onError: (error) => {
               if (error instanceof ApiError && error.status === 409) setConflict(true)
@@ -118,11 +174,7 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
                   cancelText: 'Giữ bản nháp',
                   onOk: async () => {
                     try {
-                      const latest = await reload()
-                      form.setFieldsValue(toForm(latest))
-                      setVersion(latest.version)
-                      setDirty(false)
-                      setConflict(false)
+                      load(await reload())
                     } catch (error) {
                       message.error((error as Error).message)
                       throw error
@@ -190,7 +242,7 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
                 </Form.Item>
               </Col>
             </Row>
-            <Form.Item name="openingHours" label="Giờ mở cửa" extra="Hiện cạnh hotline trên đầu trang đặt hàng." rules={[{ max: 100 }]}>
+            <Form.Item name="openingHours" label="Giờ mở cửa" rules={[{ max: 100 }]}>
               <Input placeholder="Vd. 6:00 – 21:00 hằng ngày" />
             </Form.Item>
           </Card>
@@ -204,19 +256,7 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
                       name="bankName"
                       label="Ngân hàng"
                       tooltip="Ngân hàng trong danh sách VietQR để tạo mã QR chuyển khoản theo đơn."
-                      dependencies={['bankAccount', 'bankHolder']}
-                      rules={[
-                        ({ getFieldValue }) => ({
-                          validator: (_, value) => {
-                            const filled = [value, getFieldValue('bankAccount'), getFieldValue('bankHolder')].filter((item) =>
-                              item?.trim(),
-                            ).length
-                            return filled === 0 || filled === 3
-                              ? Promise.resolve()
-                              : Promise.reject(new Error('Nhập đủ ngân hàng, số tài khoản và chủ tài khoản.'))
-                          },
-                        }),
-                      ]}
+                      {...bankFieldRules('bankName', 'Chọn ngân hàng.')}
                     >
                       <Select
                         showSearch
@@ -227,12 +267,22 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Item name="bankAccount" label="Số tài khoản" rules={[{ pattern: /^\d{6,20}$/, message: 'Chỉ gồm 6–20 chữ số.' }]}>
+                    <Form.Item
+                      name="bankAccount"
+                      label="Số tài khoản"
+                      dependencies={bankAccountRules.dependencies}
+                      rules={[...bankAccountRules.rules, { pattern: /^\d{6,20}$/, message: 'Chỉ gồm 6–20 chữ số.' }]}
+                    >
                       <Input inputMode="numeric" />
                     </Form.Item>
                   </Col>
                   <Col xs={24}>
-                    <Form.Item name="bankHolder" label="Chủ tài khoản" normalize={(value?: string) => value?.toUpperCase()}>
+                    <Form.Item
+                      name="bankHolder"
+                      label="Chủ tài khoản"
+                      normalize={(value?: string) => value?.toUpperCase()}
+                      {...bankFieldRules('bankHolder', 'Nhập chủ tài khoản.')}
+                    >
                       <Input />
                     </Form.Item>
                   </Col>
@@ -254,13 +304,13 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
               <Col xs={12}>
                 <Form.Item
                   name={['deliveryFees', 'freeFromUnits']}
-                  label="Miễn phí từ (bình/thùng)"
+                  label="Miễn phí từ"
                   rules={[
                     { required: true, message: 'Nhập số bình/thùng.' },
                     { type: 'integer', min: 0, max: 1000, message: 'Từ 0 đến 1.000.' },
                   ]}
                 >
-                  <InputNumber min={0} max={1000} precision={0} style={{ width: '100%' }} />
+                  <InputNumber min={0} max={1000} precision={0} suffix="bình/thùng" style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
               <Col xs={12}>
@@ -272,7 +322,7 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
                     { type: 'integer', min: 0, max: 10000000, message: 'Từ 0 đến 10.000.000 ₫.' },
                   ]}
                 >
-                  <InputNumber min={0} max={10000000} step={1000} precision={0} style={{ width: '100%' }} />
+                  <InputNumber min={0} max={10000000} {...moneyInput} />
                 </Form.Item>
               </Col>
             </Row>
@@ -288,14 +338,11 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
                       { type: 'integer', min: 0, max: 1000000, message: 'Từ 0 đến 1.000.000 ₫.' },
                     ]}
                   >
-                    <InputNumber min={0} max={1000000} step={1000} precision={0} style={{ width: '100%' }} />
+                    <InputNumber min={0} max={1000000} {...moneyInput} />
                   </Form.Item>
                 </Col>
               ))}
             </Row>
-            <Typography.Paragraph type="secondary" className="af-form-hint">
-              Áp dụng cho đơn tạo sau khi lưu.
-            </Typography.Paragraph>
           </Card>
 
           <Card className="af-card af-settings-card" title="Cảnh báo kho">
@@ -316,7 +363,15 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
             </Form.Item>
           </Card>
 
-          <Card className="af-card af-settings-card" title="Chính sách vỏ">
+          <Card
+            className="af-card af-settings-card"
+            title="Chính sách vỏ"
+            extra={
+              <Button size="small" onClick={onEditDeposits}>
+                Sửa tiền cọc
+              </Button>
+            }
+          >
             <Descriptions
               size="small"
               column={1}
@@ -336,24 +391,13 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
                 { key: 'pickup', label: 'Thu hồi tận nơi', children: <Unsupported /> },
               ]}
             />
-            <Typography.Paragraph type="secondary" className="af-form-hint">
-              Sửa tiền cọc ở Khách hàng › Vỏ bình.
-            </Typography.Paragraph>
           </Card>
         </Col>
       </Row>
 
       <div className="af-settings-actions">
         <Space>
-          <Button
-            disabled={!dirty}
-            onClick={() => {
-              form.setFieldsValue(toForm(settings))
-              setVersion(settings.version)
-              setConflict(false)
-              setDirty(false)
-            }}
-          >
+          <Button disabled={!dirty} onClick={() => load(settings)}>
             Hủy thay đổi
           </Button>
           <Button type="primary" htmlType="submit" icon={<Save size={16} />} loading={update.isPending} disabled={!dirty}>
@@ -361,6 +405,7 @@ function SettingsForm({ settings, reload }: { settings: SettingsSnapshot; reload
           </Button>
         </Space>
       </div>
+      <LeaveGuard when={dirty} />
     </Form>
   )
 }

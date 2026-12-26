@@ -90,10 +90,18 @@ const darkBase = buildTheme(palettes.dark)
 export const darkTheme: ThemeConfig = {
   ...darkBase,
   algorithm: theme.darkAlgorithm,
-  token: { ...darkBase.token, colorBgContainer: palettes.dark.surface, colorBgElevated: palettes.dark.surfaceMuted },
+  token: {
+    ...darkBase.token,
+    // Thuật toán tối pha seed với nền 15%, nên seed phải tươi hơn để ra gần palette.danger.
+    colorError: '#ff5355',
+    colorBgContainer: palettes.dark.surface,
+    colorBgElevated: palettes.dark.surfaceMuted,
+    // Mặc định của AntD quá mờ trên nền tối.
+    colorTextPlaceholder: palettes.dark.textTertiary,
+  },
   components: {
     ...darkBase.components,
     Menu: { ...darkBase.components?.Menu, itemBg: 'transparent' },
-    Button: { ...darkBase.components?.Button, primaryShadow: 'none' },
+    Button: { ...darkBase.components?.Button, primaryShadow: 'none', colorError: palettes.dark.danger, colorErrorHover: '#f37370' },
   },
 }

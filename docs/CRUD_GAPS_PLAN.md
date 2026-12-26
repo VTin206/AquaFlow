@@ -45,7 +45,7 @@ Phạm vi: các chỗ thiếu thao tác phát hiện khi rà API ngày 15/11/202
 ## 6. Sửa đơn chờ xác nhận
 
 - Chỉ đơn `PENDING`. Sửa được: người nhận, số điện thoại, địa chỉ, khu vực, giờ hẹn, ghi chú, danh sách hàng và số lượng.
-- Tính lại tiền hàng theo giá hiện tại; phí giao giữ nguyên (nhân viên đã báo phí với khách). Tổng mới nhỏ hơn số đã thu → 409.
+- Tính lại tiền hàng theo giá hiện tại; phí giao tính lại theo số tầng đã lưu (xem DELIVERY_QUOTES.md). Tổng mới nhỏ hơn số đã thu → phần dư là số phải hoàn.
 - Đơn chưa giữ hàng nên không đụng tồn kho.
 
 ## Giao diện

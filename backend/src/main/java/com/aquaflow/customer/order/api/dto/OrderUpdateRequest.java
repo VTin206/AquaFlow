@@ -11,7 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * Sửa đơn còn chờ xác nhận: người nhận, địa chỉ, giờ hẹn, ghi chú và hàng. Kênh, hình thức nhận và phí giao giữ nguyên.
+ * Sửa đơn còn chờ xác nhận: người nhận, địa chỉ, giờ hẹn, ghi chú và hàng. Kênh và hình thức nhận giữ nguyên.
  */
 public record OrderUpdateRequest(
         @Size(max = 150, message = "Recipient name must not exceed 150 characters")

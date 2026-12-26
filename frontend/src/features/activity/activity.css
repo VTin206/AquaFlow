@@ -47,7 +47,7 @@
   border-radius: 999px;
 }
 .af-activity-actor {
-  width: 150px;
+  width: 210px;
 }
 .af-activity-important {
   display: inline-flex;
@@ -88,7 +88,7 @@
 }
 .af-activity-day li {
   display: grid;
-  grid-template-columns: 44px 150px minmax(0, 1fr) auto 110px;
+  grid-template-columns: 44px 210px minmax(0, 1fr) auto 110px;
   align-items: center;
   gap: 12px;
   padding: 8px;

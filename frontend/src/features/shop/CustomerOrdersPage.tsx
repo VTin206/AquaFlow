@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Empty, Pagination, Popconfirm, Result, Select, Skeleton, Tag } from 'antd'
 import { CopyOrderCode } from './components/CopyOrderCode'
+import { ShellDepositRow } from './components/ShellDepositRow'
+import { wantsShellDeposit } from './checkoutChoices'
 import { ChevronRight, Phone, RefreshCw, RotateCcw, ShoppingBag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useOutletContext, useParams } from 'react-router'
@@ -351,6 +353,15 @@ export function CustomerOrderPage() {
                         : '—'}
                     </dd>
                   </div>
+                )}
+                {wantsShellDeposit(order.note) && !['DELIVERED', 'COMPLETED', 'CANCELLED'].includes(order.status) && (
+                  <ShellDepositRow
+                    label="trả khi nhận hàng"
+                    lines={order.items.map((item) => ({
+                      quantity: item.quantity,
+                      product: catalog.data?.find((product) => product.id === item.productId),
+                    }))}
+                  />
                 )}
                 {/* Tổng tiền và còn phải trả chỉ nằm ở thanh ghim bên dưới, không lặp ở đây. */}
                 {order.status !== 'CANCELLED' &&

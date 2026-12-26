@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, DatePicker, Form, Input, Modal, Radio, Segmented, Select, Space, Switch, Table, Tag, Typography } from 'antd'
+import { App, Button, Card, DatePicker, Form, Input, Modal, Segmented, Select, Space, Table, Tag } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Page } from '@/shared/components/Page'
@@ -9,8 +9,11 @@ import { TextArea } from '@/shared/components/TextArea'
 import { useConfirm } from '@/shared/components/confirm'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { relativeDateTime } from '@/shared/utils/format'
+import { modalScrollBody, modalWidth } from '@/shared/utils/modal'
+import { ArticleBodyInput } from './ArticleBodyInput'
 import { articleApi, articleDate, articleKeys, type Article, type ArticleInput, type ArticleKind } from './articleApi'
 import { ArticleIcon, articleIcons } from './articleIcons'
+import './articles.css'
 
 const kindLabels: Record<ArticleKind, string> = { NEWS: 'Tin tức', POLICY: 'Chính sách' }
 const shopPath = (article: Pick<Article, 'kind' | 'slug'>) => `/shop/${article.kind === 'POLICY' ? 'policy' : 'news'}/${article.slug}`
@@ -56,7 +59,7 @@ export function ArticlesPage() {
       title: `Xóa bài "${article.title}"?`,
       content: (
         <p>
-          Bài bị xóa hẳn, link {shopPath(article)} không mở được nữa. Muốn giữ lại để đăng sau thì sửa bài và tắt "Đăng lên trang khách".
+          Bài bị xóa hẳn, link {shopPath(article)} không mở được nữa. Muốn giữ lại để đăng sau thì sửa bài và chuyển về bản nháp.
         </p>
       ),
       okText: 'Xóa bài',
@@ -91,26 +94,27 @@ export function ArticlesPage() {
           />
           <Table<Article>
             rowKey="id"
+            className="af-article-table"
+            tableLayout="fixed"
             loading={query.isPending}
             dataSource={rows}
-            scroll={{ x: 820 }}
+            scroll={{ x: 854 }}
             locale={{ emptyText: 'Chưa có bài viết nào.' }}
             columns={[
               {
                 title: 'Bài viết',
                 key: 'title',
                 render: (_, article) => (
-                  <Space align="start">
-                    <ArticleIcon name={article.icon} size={20} aria-hidden />
-                    <span>
-                      <Typography.Text strong>{article.title}</Typography.Text>
-                      <br />
-                      <Typography.Text type="secondary">{article.summary}</Typography.Text>
-                    </span>
-                  </Space>
+                  <div className="af-article-cell">
+                    <ArticleIcon name={article.icon} size={18} aria-hidden />
+                    <div>
+                      <strong title={article.title}>{article.title}</strong>
+                      <small title={article.summary}>{article.summary}</small>
+                    </div>
+                  </div>
                 ),
               },
-              { title: 'Loại', dataIndex: 'kind', width: 110, render: (kind: ArticleKind) => kindLabels[kind] },
+              { title: 'Loại', dataIndex: 'kind', width: 124, render: (kind: ArticleKind) => kindLabels[kind] },
               {
                 title: 'Trạng thái',
                 dataIndex: 'published',
@@ -127,7 +131,7 @@ export function ArticlesPage() {
               {
                 title: 'Thao tác',
                 key: 'actions',
-                width: 150,
+                width: 170,
                 align: 'center' as const,
                 render: (_, article) => (
                   <Space size={4}>
@@ -206,82 +210,80 @@ function ArticleForm({
   return (
     <Modal
       open
-      width={720}
-      title={article ? `Sửa: ${article.title}` : 'Thêm bài viết'}
+      centered
+      width={modalWidth.large}
+      styles={modalScrollBody}
+      title={article ? 'Sửa bài viết' : 'Thêm bài viết'}
       onCancel={discard}
       closable={!saving}
-      maskClosable={!saving}
+      mask={{ closable: !saving }}
       onOk={() => form.submit()}
       confirmLoading={saving}
       cancelButtonProps={{ disabled: saving }}
       okText="Lưu"
       cancelText="Hủy"
     >
-      <Form form={form} layout="vertical" disabled={saving} onFinish={submit} initialValues={initialValues}>
-        <Form.Item name="kind" label="Loại bài" extra={article ? 'Không đổi được loại của bài đã có.' : undefined}>
-          <Radio.Group
-            disabled={Boolean(article)}
-            options={[
-              { value: 'NEWS', label: 'Tin tức (trang chủ)' },
-              { value: 'POLICY', label: 'Chính sách (chân trang)' },
-            ]}
-          />
-        </Form.Item>
-        <Form.Item name="title" label="Tiêu đề" rules={[{ required: true, whitespace: true, message: 'Nhập tiêu đề' }]}>
-          <Input maxLength={200} showCount />
-        </Form.Item>
-        <Form.Item
-          name="slug"
-          label="Đường dẫn"
-          extra={
-            article
-              ? 'Đổi đường dẫn thì link cũ đã chia sẻ sẽ không mở được.'
-              : 'Để trống để tự tạo từ tiêu đề, ví dụ "binh-up-hay-binh-voi".'
-          }
-          rules={[
-            {
-              pattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
-              message: 'Chỉ dùng chữ thường không dấu, số và dấu gạch ngang giữa các từ.',
-            },
-          ]}
-        >
-          <Input maxLength={120} addonBefore={kind === 'POLICY' ? '/shop/policy/' : '/shop/news/'} />
-        </Form.Item>
-        <Form.Item name="summary" label="Tóm tắt" rules={[{ required: true, whitespace: true, message: 'Nhập tóm tắt' }]}>
-          <TextArea maxLength={300} showCount />
-        </Form.Item>
-        <Space wrap size="large" align="start">
-          <Form.Item name="icon" label="Icon" rules={[{ required: true, message: 'Chọn icon' }]}>
+      <Form form={form} layout="vertical" disabled={saving} onFinish={submit} initialValues={initialValues} className="af-article-form">
+        <div>
+          <Form.Item name="title" label="Tiêu đề" rules={[{ required: true, whitespace: true, message: 'Nhập tiêu đề' }]}>
+            <Input maxLength={200} />
+          </Form.Item>
+          <Form.Item name="summary" label="Tóm tắt" rules={[{ required: true, whitespace: true, message: 'Nhập tóm tắt' }]}>
+            <TextArea rows={2} maxLength={300} />
+          </Form.Item>
+          <Form.Item name="body" label="Nội dung" rules={[{ required: true, whitespace: true, message: 'Nhập nội dung' }]}>
+            <ArticleBodyInput />
+          </Form.Item>
+        </div>
+        <div>
+          <Form.Item name="published" label="Trạng thái">
             <Select
-              style={{ width: 200 }}
+              options={[
+                { value: false, label: 'Bản nháp' },
+                { value: true, label: 'Đăng lên trang khách' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="kind" label="Hiện ở">
+            <Select
+              disabled={Boolean(article)}
+              options={[
+                { value: 'NEWS', label: 'Tin tức (trang chủ)' },
+                { value: 'POLICY', label: 'Chính sách (chân trang)' },
+              ]}
+            />
+          </Form.Item>
+          {kind === 'NEWS' && (
+            <Form.Item name="publishedOn" label="Ngày đăng">
+              <DatePicker format="DD/MM/YYYY" allowClear placeholder="Ngày bấm đăng" style={{ width: '100%' }} />
+            </Form.Item>
+          )}
+          <Form.Item name="icon" label="Biểu tượng" rules={[{ required: true, message: 'Chọn biểu tượng' }]}>
+            <Select
               options={articleIcons.map(({ key, label, icon: Icon }) => ({
                 value: key,
                 label: (
-                  <Space size={8}>
+                  <span className="af-article-icon-option">
                     <Icon size={16} aria-hidden />
                     {label}
-                  </Space>
+                  </span>
                 ),
               }))}
             />
           </Form.Item>
-          {kind === 'NEWS' && (
-            <Form.Item name="publishedOn" label="Ngày đăng" extra="Để trống thì lấy ngày đăng bài.">
-              <DatePicker format="DD/MM/YYYY" allowClear />
-            </Form.Item>
-          )}
-        </Space>
-        <Form.Item
-          name="body"
-          label="Nội dung"
-          extra='Mỗi dòng là một đoạn. Dòng bắt đầu bằng "## " là tiêu đề nhỏ.'
-          rules={[{ required: true, whitespace: true, message: 'Nhập nội dung' }]}
-        >
-          <TextArea rows={10} maxLength={20000} showCount />
-        </Form.Item>
-        <Form.Item name="published" label="Đăng lên trang khách" valuePropName="checked">
-          <Switch checkedChildren="Đăng" unCheckedChildren="Nháp" />
-        </Form.Item>
+          <Form.Item
+            name="slug"
+            label="Đường dẫn"
+            rules={[
+              {
+                pattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
+                message: 'Chỉ dùng chữ thường không dấu, số và dấu gạch ngang giữa các từ.',
+              },
+            ]}
+          >
+            <Input maxLength={120} placeholder="Tự tạo từ tiêu đề" />
+          </Form.Item>
+        </div>
       </Form>
     </Modal>
   )
