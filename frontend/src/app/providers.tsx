@@ -4,7 +4,6 @@ import { App as AntApp, ConfigProvider, Grid } from 'antd'
 import viVN from 'antd/locale/vi_VN'
 import dayjs from 'dayjs'
 import 'dayjs/locale/vi'
-import { BrowserRouter } from 'react-router'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { appTheme, withTouchInputs } from './theme'
 
@@ -29,7 +28,7 @@ const requiredMark = (label: ReactNode, { required }: { required: boolean }) => 
   </>
 )
 
-/** Gom các provider dùng chung: dữ liệu (React Query), giao diện (Ant Design), điều hướng (Router). */
+/** Gom các provider dùng chung: dữ liệu (React Query), giao diện (Ant Design), phiên đăng nhập. Router khởi tạo ở main.tsx. */
 export function AppProviders({ children }: { children: ReactNode }) {
   const narrow = Grid.useBreakpoint().md === false
   return (
@@ -43,9 +42,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         textArea={{ styles: { textarea: { resize: 'none' } } }}
       >
         <AntApp message={{ maxCount: 3 }}>
-          <AuthProvider>
-            <BrowserRouter>{children}</BrowserRouter>
-          </AuthProvider>
+          <AuthProvider>{children}</AuthProvider>
         </AntApp>
       </ConfigProvider>
     </QueryClientProvider>
