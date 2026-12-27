@@ -35,6 +35,14 @@ class StaffAccountsPostgresIntegrationTest {
     @Autowired PasswordEncoder passwords;
     private static final String PASSWORD = "Test-only-password-2026";
 
+    @Test void salesDemoAccountIsSeededByFlyway() {
+        var account = users.findByEmailIgnoreCase("aquaflow.staff.demo@example.com").orElseThrow();
+
+        assertThat(account.getFullName()).isEqualTo("Nhân viên bán hàng demo");
+        assertThat(account.getRole().getCode()).isEqualTo("SALES_STAFF");
+        assertThat(account.getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
     @Test void existingSalesAccountIsReadableAndKeepsItsPermissions() throws Exception {
         var account = existingSalesAccount();
         mvc.perform(get("/api/v1/admin/staff/" + account.getId()).with(user("admin").roles("ADMIN")))
