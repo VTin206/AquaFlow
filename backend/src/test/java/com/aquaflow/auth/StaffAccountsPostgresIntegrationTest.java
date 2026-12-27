@@ -36,7 +36,7 @@ class StaffAccountsPostgresIntegrationTest {
     private static final String PASSWORD = "Test-only-password-2026";
 
     @Test void salesDemoAccountIsSeededByFlyway() {
-        var account = users.findByEmailIgnoreCase("mammuoico12345@gmail.com").orElseThrow();
+        var account = users.findByEmailIgnoreCase("aquaflow.staff.demo@example.com").orElseThrow();
 
         assertThat(account.getFullName()).isEqualTo("Nhân viên bán hàng demo");
         assertThat(account.getRole().getCode()).isEqualTo("SALES_STAFF");
