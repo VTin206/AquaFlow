@@ -10,6 +10,12 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     List<ChatMessage> findTop100ByChannelAndCustomerIdOrderByIdDesc(
             MessageChannel channel, Long customerId);
 
+    Optional<ChatMessage> findFirstByChannelAndCustomerIdAndDirectionOrderByIdDesc(
+            MessageChannel channel, Long customerId, ChatMessage.Direction direction);
+
+    Optional<ChatMessage> findFirstByChannelAndExternalUserIdAndDirectionOrderByIdDesc(
+            MessageChannel channel, String externalUserId, ChatMessage.Direction direction);
+
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.data.jpa.repository.Query(
             value =

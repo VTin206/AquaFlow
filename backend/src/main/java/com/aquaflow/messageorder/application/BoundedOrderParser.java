@@ -36,7 +36,12 @@ public class BoundedOrderParser implements OrderMessageParser {
 
     @Override
     public ParsedMessage parse(String message) {
-        FutureTask<ParsedMessage> task = new FutureTask<>(() -> provider.parse(message));
+        return parse(message, ParseContext.EMPTY);
+    }
+
+    @Override
+    public ParsedMessage parse(String message, ParseContext context) {
+        FutureTask<ParsedMessage> task = new FutureTask<>(() -> provider.parse(message, context));
         workers.execute(task);
         try {
             return task.get(timeoutMillis, TimeUnit.MILLISECONDS);
