@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 
 class GeminiOrderParserProviderTest {
@@ -178,6 +179,85 @@ class GeminiOrderParserProviderTest {
                 new OrderMessageParser.RequestedItem("LaVie", 0, OrderMessageParser.ItemAction.REMOVE));
         assertThat(parsed.stairFloor()).isEqualTo(3);
     }
+
+    @Test
+    void sendsCatalogAsInstructionAndConversationWithTheMessage() throws Exception {
+        String system = "$.systemInstruction.parts[0].text";
+        String user = "$.contents[0].parts[0].text";
+        server.expect(requestTo(URL))
+                .andExpect(jsonPath(system).value(org.hamcrest.Matchers.containsString("4 | Aquafina 500ml | Thùng")))
+                .andExpect(jsonPath(system).value(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Bạn chọn loại nào?"))))
+                .andExpect(jsonPath(user).value(org.hamcrest.Matchers.containsString("- id 3, số lượng 1")))
+                .andExpect(jsonPath(user).value(org.hamcrest.Matchers.containsString("“aquafina” (số lượng 2)")))
+                .andExpect(jsonPath(user).value(org.hamcrest.Matchers.containsString("Bạn chọn loại nào?")))
+                .andExpect(jsonPath("$.contents[0].parts[1].text")
+                        .value(org.hamcrest.Matchers.endsWith("loại 500ml nha")))
+                .andRespond(gemini(Map.of("items", new Object[] {
+                    Map.of("product", "Aquafina 500ml", "quantity", 2, "action", "SET", "productIds", List.of(4))})));
+
+        var parsed = parser.parse("loại 500ml nha", CONTEXT);
+
+        assertThat(parsed.items()).containsExactly(new OrderMessageParser.RequestedItem(
+                "Aquafina 500ml", 2, OrderMessageParser.ItemAction.SET, List.of(4L)));
+        server.verify();
+    }
+
+    @Test
+    void requiresEveryFieldSoContactDetailsAreNotSkipped() throws Exception {
+        server.expect(requestTo(URL))
+                .andExpect(jsonPath("$.generationConfig.responseSchema.required")
+                        .value(org.hamcrest.Matchers.containsInAnyOrder(
+                                "items", "recipientName", "recipientPhone", "deliveryAddress", "deliveryArea",
+                                "deliveryDate", "startTime", "endTime", "note", "replaceItems", "stairFloor",
+                                "topics", "askedProductIds")))
+                .andExpect(jsonPath("$.contents[0].parts[0].text").value("xin chào"))
+                .andRespond(gemini(Map.of("items", new Object[0])));
+
+        parser.parse("xin chào");
+
+        server.verify();
+    }
+
+    @Test
+    void ignoresProductIdsThatAreNotInTheCatalog() throws Exception {
+        server.expect(requestTo(URL)).andRespond(gemini(Map.of("items", new Object[] {
+            Map.of("product", "aquafina", "quantity", 2, "productIds", List.of(4, 999, "x", 4))})));
+
+        assertThat(parser.parse("2 aquafina", CONTEXT).items()).singleElement()
+                .extracting(OrderMessageParser.RequestedItem::productIds).isEqualTo(List.of(4L));
+    }
+
+    @Test
+    void quantityQuestionNamesTheCatalogProduct() throws Exception {
+        server.expect(requestTo(URL)).andRespond(gemini(Map.of("items", new Object[] {
+            Map.of("product", "aqua nhỏ", "quantity", 0, "productIds", List.of(4))})));
+
+        assertThat(parser.parse("vài thùng aqua nhỏ", CONTEXT).itemQuestions())
+                .singleElement().asString().contains("“Aquafina 500ml”");
+    }
+
+    @Test
+    void askingAPriceIsAQuestionAndNotAnOrderWithoutQuantity() throws Exception {
+        server.expect(requestTo(URL)).andRespond(gemini(Map.of(
+                "items", new Object[] {Map.of("product", "Aquafina", "quantity", 0, "productIds", List.of(4))},
+                "topics", List.of("PRODUCTS", "SOMETHING_NEW"),
+                "askedProductIds", List.of(4, 999))));
+
+        var parsed = parser.parse("aquafina giá bao nhiêu", CONTEXT);
+
+        assertThat(parsed.items()).isEmpty();
+        assertThat(parsed.itemQuestions()).isEmpty();
+        assertThat(parsed.topics()).containsExactly(OrderMessageParser.Topic.PRODUCTS);
+        assertThat(parsed.askedProductIds()).containsExactly(4L);
+    }
+
+    private static final OrderMessageParser.ParseContext CONTEXT = new OrderMessageParser.ParseContext(
+            List.of(new OrderMessageParser.CatalogProduct(3, "LaVie 500ml", "Thùng"),
+                    new OrderMessageParser.CatalogProduct(4, "Aquafina 500ml", "Thùng")),
+            List.of(new OrderMessageParser.DraftLine(3, 1)),
+            List.of("Có nhiều sản phẩm phù hợp với “aquafina” (số lượng 2): Aquafina 500ml."),
+            "Bạn chọn loại nào?");
 
     @Test
     void rejectsAnOversizedItemListWithoutSilentlyTruncating() throws Exception {

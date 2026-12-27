@@ -76,7 +76,7 @@ class MessageOrderServiceTest {
 
     @Test
     void asksWhenProductIsNotInCatalog() {
-        when(parser.parse(anyString()))
+        when(parser.parse(anyString(), any()))
                 .thenReturn(
                         new OrderMessageParser.ParsedMessage(
                                 List.of(new OrderMessageParser.RequestedItem("Unknown Water", 2)),
@@ -100,7 +100,8 @@ class MessageOrderServiceTest {
         service.sendWebsite(7L, "2 Unknown Water");
         ArgumentCaptor<ChatMessage> outbound = ArgumentCaptor.forClass(ChatMessage.class);
         verify(messages, times(2)).save(outbound.capture());
-        assertThat(outbound.getAllValues().get(1).getContent()).contains("Chưa tìm thấy");
+        assertThat(outbound.getAllValues().get(1).getContent())
+                .contains("Chưa tìm thấy “Unknown Water” (số lượng 2)");
     }
 
     @Test
@@ -115,7 +116,7 @@ class MessageOrderServiceTest {
                         null,
                         new BigDecimal("20000"));
         ReflectionTestUtils.setField(second, "id", 102L);
-        when(parser.parse(anyString()))
+        when(parser.parse(anyString(), any()))
                 .thenReturn(
                         new OrderMessageParser.ParsedMessage(
                                 List.of(new OrderMessageParser.RequestedItem("Aquafina", 1)),
@@ -144,7 +145,7 @@ class MessageOrderServiceTest {
 
     @Test
     void returnsSafeFallbackWhenParserTimesOut() {
-        when(parser.parse(anyString())).thenThrow(new RuntimeException("timeout"));
+        when(parser.parse(anyString(), any())).thenThrow(new RuntimeException("timeout"));
         service.sendWebsite(7L, "please order water");
         ArgumentCaptor<ChatMessage> outbound = ArgumentCaptor.forClass(ChatMessage.class);
         verify(messages, times(2)).save(outbound.capture());
@@ -153,7 +154,7 @@ class MessageOrderServiceTest {
 
     @Test
     void asksForTimeWhenCustomerOnlyProvidesADeliveryDate() {
-        when(parser.parse(anyString()))
+        when(parser.parse(anyString(), any()))
                 .thenReturn(
                         new OrderMessageParser.ParsedMessage(
                                 List.of(),
@@ -184,13 +185,19 @@ class MessageOrderServiceTest {
 
     @Test
     void rejectsInvalidParserDataWithoutChangingADraft() {
-        when(parser.parse(anyString())).thenReturn(new OrderMessageParser.ParsedMessage(
+        OrderDraft draft = editableDraft();
+        var updatedAt = draft.getUpdatedAt();
+        when(parser.parse(anyString(), any())).thenReturn(new OrderMessageParser.ParsedMessage(
                 List.of(new OrderMessageParser.RequestedItem("Aquafina", -2)),
                 null, null, null, null, null, null, null));
 
         service.sendWebsite(7L, "Aquafina");
 
-        verifyNoInteractions(drafts, orders);
+        verify(drafts, never()).save(any());
+        verifyNoInteractions(orders);
+        assertThat(draft.getUpdatedAt()).isEqualTo(updatedAt);
+        assertThat(draft.getItems()).singleElement().extracting(OrderDraftItem::getQuantity).isEqualTo(1);
+        assertThat(draft.getStatus()).isEqualTo(OrderDraft.Status.READY);
         var saved = ArgumentCaptor.forClass(ChatMessage.class);
         verify(messages, times(2)).save(saved.capture());
         assertThat(saved.getAllValues().getLast().getContent()).contains("chưa xử lý được");
@@ -198,7 +205,7 @@ class MessageOrderServiceTest {
 
     @Test
     void offTopicMessageWithoutDraftGetsGuidanceAndCreatesNoDraft() {
-        when(parser.parse(anyString())).thenReturn(new OrderMessageParser.ParsedMessage(
+        when(parser.parse(anyString(), any())).thenReturn(new OrderMessageParser.ParsedMessage(
                 List.of(), null, null, null, null, null, null, null));
         when(drafts.findTop20ByChannelAndCustomerIdOrderByCreatedAtDesc(any(), any()))
                 .thenReturn(List.of());
@@ -290,7 +297,7 @@ class MessageOrderServiceTest {
     void addsSameProductAcrossTurnsAndWithinOneMessage() {
         OrderDraft draft = editableDraft();
         when(products.findByActive(true)).thenReturn(List.of(aquafina));
-        when(parser.parse(anyString())).thenReturn(
+        when(parser.parse(anyString(), any())).thenReturn(
                 parsedItems(List.of(new OrderMessageParser.RequestedItem("Aquafina", 3, OrderMessageParser.ItemAction.ADD))),
                 parsedItems(List.of(
                         new OrderMessageParser.RequestedItem("Aquafina", 2),
@@ -309,7 +316,7 @@ class MessageOrderServiceTest {
         ReflectionTestUtils.setField(lavie, "id", 102L);
         draft.addItem(new OrderDraftItem(102L, 1));
         when(products.findByActive(true)).thenReturn(List.of(aquafina, lavie));
-        when(parser.parse(anyString())).thenReturn(parsedItems(List.of(
+        when(parser.parse(anyString(), any())).thenReturn(parsedItems(List.of(
                 new OrderMessageParser.RequestedItem("Aquafina", 0, OrderMessageParser.ItemAction.REMOVE))));
         service.sendWebsite(7L, "Bỏ Aquafina giúp mình");
         assertThat(draft.getItems()).singleElement().extracting(OrderDraftItem::getProductId).isEqualTo(102L);
@@ -322,7 +329,7 @@ class MessageOrderServiceTest {
         Product lavie = new Product("SKU2", "LaVie 19L", "LaVie", "Bình", null, null, new BigDecimal("50000"));
         ReflectionTestUtils.setField(lavie, "id", 102L);
         when(products.findByActive(true)).thenReturn(List.of(aquafina, lavie));
-        when(parser.parse(anyString())).thenReturn(parsedItems(List.of(
+        when(parser.parse(anyString(), any())).thenReturn(parsedItems(List.of(
                 new OrderMessageParser.RequestedItem("Aquafina", 0, OrderMessageParser.ItemAction.REMOVE),
                 new OrderMessageParser.RequestedItem("LaVie", 2))));
         service.sendWebsite(7L, "Bỏ Aquafina, chỉ giữ 2 LaVie");
@@ -334,7 +341,7 @@ class MessageOrderServiceTest {
     @Test
     void invalidPhoneCorrectionClearsPreviousNumberAndStopsConfirmation() {
         OrderDraft draft = editableDraft();
-        when(parser.parse(anyString())).thenReturn(new OrderMessageParser.ParsedMessage(
+        when(parser.parse(anyString(), any())).thenReturn(new OrderMessageParser.ParsedMessage(
                 List.of(), null, null, null, null, null, null, null, null, null,
                 false, null, true, false, List.of()));
         service.sendWebsite(7L, "Đổi số điện thoại thành 12345");
@@ -346,7 +353,7 @@ class MessageOrderServiceTest {
     void invalidTimeWindowCannotBecomeSingleTimeAppointment() {
         OrderDraft draft = editableDraft();
         var day = OffsetDateTime.now(MessageOrderService.SHOP_OFFSET).plusDays(1);
-        when(parser.parse(anyString())).thenReturn(new OrderMessageParser.ParsedMessage(
+        when(parser.parse(anyString(), any())).thenReturn(new OrderMessageParser.ParsedMessage(
                 List.of(), null, null, null, null, day, null, null, LocalTime.of(16, 0),
                 LocalTime.of(14, 0), false, null, false, true, List.of()));
         service.sendWebsite(7L, "Giao 16h đến 14h");
@@ -373,7 +380,7 @@ class MessageOrderServiceTest {
         draft.updateDetails("Lan", "0901234567", "12 Le Loi", "Phường An Khánh",
                 null, null, null, false);
         var day = LocalDate.now(MessageOrderService.SHOP_OFFSET).plusDays(1);
-        when(parser.parse(anyString())).thenReturn(
+        when(parser.parse(anyString(), any())).thenReturn(
                 new OrderMessageParser.ParsedMessage(List.of(), null, null, null, null, null,
                         null, null, LocalTime.of(9, 0), LocalTime.of(11, 0)),
                 new OrderMessageParser.ParsedMessage(List.of(), null, null, null, null,
@@ -392,7 +399,7 @@ class MessageOrderServiceTest {
     @Test
     void parserWarningPreventsReadyStatusAndSurvivesUnrelatedMessage() {
         OrderDraft draft = editableDraft();
-        when(parser.parse(anyString())).thenReturn(
+        when(parser.parse(anyString(), any())).thenReturn(
                 new OrderMessageParser.ParsedMessage(List.of(), null, null, null, null, null, null,
                         null, null, null, false, null, false, false, List.of("Tối đa 20 sản phẩm.")),
                 new OrderMessageParser.ParsedMessage(List.of(), "Mai", null, null, null, null, null, null));
@@ -406,7 +413,7 @@ class MessageOrderServiceTest {
     @Test
     void stairsExplicitlyMentionedInChatUpdateTheDraftFloor() {
         OrderDraft draft = editableDraft();
-        when(parser.parse(anyString())).thenReturn(new OrderMessageParser.ParsedMessage(
+        when(parser.parse(anyString(), any())).thenReturn(new OrderMessageParser.ParsedMessage(
                 List.of(), null, null, null, null, null, null, "mang lên tầng 3 bằng thang bộ"));
         service.sendWebsite(7L, "Mang lên tầng 3 bằng thang bộ");
         assertThat(draft.getStairFloor()).isEqualTo(3);
@@ -421,7 +428,7 @@ class MessageOrderServiceTest {
                 "Thùng", 24, null, new BigDecimal("78000"));
         ReflectionTestUtils.setField(carton, "id", 103L);
         when(products.findByActive(true)).thenReturn(List.of(bottle, carton, aquafina));
-        when(parser.parse(anyString())).thenReturn(new OrderMessageParser.ParsedMessage(
+        when(parser.parse(anyString(), any())).thenReturn(new OrderMessageParser.ParsedMessage(
                 List.of(new OrderMessageParser.RequestedItem("birdrico", 1)), null, null,
                 "Bến Thành HCM", null, null, null, null));
         when(drafts.findTop20ByChannelAndCustomerIdOrderByCreatedAtDesc(any(), any())).thenReturn(List.of());
@@ -447,7 +454,7 @@ class MessageOrderServiceTest {
         draft.replaceItems(List.of());
         draft.setProductQuestions("Có phải bạn muốn Bidrico 19L?");
         when(products.findByActive(true)).thenReturn(List.of(aquafina));
-        when(parser.parse(anyString())).thenReturn(parsedItems(List.of(
+        when(parser.parse(anyString(), any())).thenReturn(parsedItems(List.of(
                 new OrderMessageParser.RequestedItem("Aquafina 500ml", 1))));
         service.sendWebsite(7L, "1 Aquafina 500ml");
         assertThat(draft.getItems()).hasSize(1);
@@ -463,6 +470,303 @@ class MessageOrderServiceTest {
         verify(messages, times(2)).save(saved.capture());
         assertThat(saved.getAllValues().getLast().getContent()).contains("Aquafina 500ml", "10.000");
         verifyNoInteractions(drafts, parser);
+    }
+
+    @Test
+    void sendsCatalogDraftAndOpenQuestionsToParserWithoutPersonalData() {
+        OrderDraft draft = editableDraft();
+        draft.setProductQuestions(AQUAFINA_QUESTION);
+        when(products.findByActive(true)).thenReturn(catalog());
+        lastShopMessage("Bạn muốn loại nào?", OffsetDateTime.now());
+        when(parser.parse(anyString(), any())).thenReturn(parsedItems(List.of()));
+
+        service.sendWebsite(7L, "loại 500ml nha");
+
+        var context = sentContext();
+        assertThat(context.catalog())
+                .contains(new OrderMessageParser.CatalogProduct(101L, "Aquafina 500ml", "chai"))
+                .hasSize(4);
+        assertThat(context.draftItems()).containsExactly(new OrderMessageParser.DraftLine(101L, 1));
+        assertThat(context.openQuestions()).containsExactly(AQUAFINA_QUESTION);
+        assertThat(context.lastShopMessage()).isEqualTo("Bạn muốn loại nào?");
+        assertThat(context.toString()).doesNotContain("Lan", "0901234567", "12 Le Loi", "An Khánh");
+    }
+
+    @Test
+    void doesNotSendDraftSummaryOrOldShopMessageToParser() {
+        editableDraft();
+        when(parser.parse(anyString(), any())).thenReturn(parsedItems(List.of()));
+
+        lastShopMessage("Nháp #4: 1 × Aquafina 500ml. Giao cho Lan tại 12 Le Loi", OffsetDateTime.now());
+        service.sendWebsite(7L, "ok");
+        assertThat(sentContext().lastShopMessage()).isNull();
+
+        clearInvocations(parser);
+        lastShopMessage("Bạn muốn loại nào?", OffsetDateTime.now().minusHours(25));
+        service.sendWebsite(7L, "ok");
+        assertThat(sentContext().lastShopMessage()).isNull();
+    }
+
+    @Test
+    void choosingAnOfferedProductClosesTheQuestionAndKeepsOtherItems() {
+        OrderDraft draft = draftWith(103L, AQUAFINA_QUESTION);
+        reply(item("Aquafina 1.5L", 2, 102L));
+
+        service.sendWebsite(7L, "2 thùng Aquafina 1.5L");
+
+        assertThat(quantities(draft)).containsExactlyInAnyOrderEntriesOf(Map.of(103L, 1, 102L, 2));
+        assertThat(draft.getProductQuestions()).isNull();
+        assertThat(draft.getStatus()).isEqualTo(OrderDraft.Status.READY);
+    }
+
+    @Test
+    void shortReplyUsesTheProductThatTheParserPickedFromTheQuestion() {
+        OrderDraft draft = draftWith(103L, AQUAFINA_QUESTION);
+        reply(item("cái cuối", 2, 102L));
+
+        service.sendWebsite(7L, "lấy cái cuối đi");
+
+        assertThat(quantities(draft)).containsEntry(102L, 2);
+        assertThat(draft.getStatus()).isEqualTo(OrderDraft.Status.READY);
+    }
+
+    @Test
+    void answeringOneOfTwoQuestionsKeepsTheOther() {
+        String lavie = "Có nhiều sản phẩm phù hợp với “lavie” (số lượng 3): LaVie 19L; LaVie 500ml.";
+        OrderDraft draft = draftWith(null, AQUAFINA_QUESTION + "\n" + lavie);
+        reply(item("Aquafina 500ml", 2, 101L));
+
+        service.sendWebsite(7L, "aquafina loại 500ml");
+
+        assertThat(quantities(draft)).containsExactlyEntriesOf(Map.of(101L, 2));
+        assertThat(draft.getProductQuestions()).isEqualTo(lavie);
+        assertThat(draft.getStatus()).isEqualTo(OrderDraft.Status.NEEDS_INFO);
+    }
+
+    @Test
+    void addingAnotherProductDoesNotDropThePendingQuestion() {
+        OrderDraft draft = draftWith(null, AQUAFINA_QUESTION);
+        reply(new OrderMessageParser.RequestedItem(
+                "LaVie 500ml", 1, OrderMessageParser.ItemAction.ADD, List.of(104L)));
+
+        service.sendWebsite(7L, "thêm 1 LaVie 500ml");
+
+        assertThat(quantities(draft)).containsExactlyEntriesOf(Map.of(104L, 1));
+        assertThat(draft.getProductQuestions()).isEqualTo(AQUAFINA_QUESTION);
+    }
+
+    @Test
+    void unavailableProductNoticeDoesNotBlockTheOrderAfterCustomerPicksAnother() {
+        OrderDraft draft = draftWith(103L, "Chưa tìm thấy “coca” trong danh mục.");
+        reply(item("Aquafina 500ml", 2, 101L));
+
+        service.sendWebsite(7L, "vậy lấy 2 Aquafina 500ml");
+
+        assertThat(draft.getProductQuestions()).isNull();
+        assertThat(draft.getStatus()).isEqualTo(OrderDraft.Status.READY);
+    }
+
+    @Test
+    void droppingAProductStillInQuestionClosesTheQuestion() {
+        OrderDraft draft = draftWith(103L, AQUAFINA_QUESTION + "\nChưa tìm thấy “coca” trong danh mục.");
+        reply(new OrderMessageParser.RequestedItem("aquafina", 0, OrderMessageParser.ItemAction.REMOVE),
+                new OrderMessageParser.RequestedItem("coca", 0, OrderMessageParser.ItemAction.REMOVE));
+
+        service.sendWebsite(7L, "thôi bỏ aquafina với coca đi");
+
+        assertThat(quantities(draft)).containsExactlyEntriesOf(Map.of(103L, 1));
+        assertThat(draft.getProductQuestions()).isNull();
+        assertThat(draft.getStatus()).isEqualTo(OrderDraft.Status.READY);
+    }
+
+    @Test
+    void removingByBrandOnlyTargetsTheProductInTheDraft() {
+        OrderDraft draft = draftWith(103L, null);
+        draft.addItem(new OrderDraftItem(101L, 2));
+        reply(new OrderMessageParser.RequestedItem("aquafina", 0, OrderMessageParser.ItemAction.REMOVE));
+
+        service.sendWebsite(7L, "bỏ aquafina");
+
+        assertThat(quantities(draft)).containsExactlyEntriesOf(Map.of(103L, 1));
+        assertThat(draft.getProductQuestions()).isNull();
+    }
+
+    @Test
+    void narrowerQuestionReplacesTheOldOneAndRemembersQuantity() {
+        OrderDraft draft = draftWith(103L, "Có nhiều sản phẩm phù hợp với “nước” (số lượng 2): "
+                + "Aquafina 500ml; Aquafina 1.5L; LaVie 500ml.");
+        reply(item("aquafina", 2, 101L, 102L));
+
+        service.sendWebsite(7L, "aquafina á");
+
+        assertThat(draft.getProductQuestions().lines()).singleElement().asString()
+                .contains("“aquafina” (số lượng 2)", "Aquafina 500ml", "Aquafina 1.5L")
+                .doesNotContain("LaVie");
+    }
+
+    @Test
+    void parserCannotPickOneProductForAVagueNameTheShopNeverOffered() {
+        OrderDraft draft = draftWith(103L, null);
+        reply(item("aquafina", 2, 101L));
+
+        service.sendWebsite(7L, "2 aquafina");
+
+        assertThat(quantities(draft)).containsExactlyEntriesOf(Map.of(103L, 1));
+        assertThat(draft.getProductQuestions()).contains("Aquafina 500ml", "Aquafina 1.5L");
+    }
+
+    @Test
+    void genericNameAsksWithTheProductsThatTheParserFound() {
+        OrderDraft draft = draftWith(103L, null);
+        reply(item("nước suối", 2, 101L, 104L));
+
+        service.sendWebsite(7L, "2 thùng nước suối");
+
+        assertThat(draft.getProductQuestions()).contains("Aquafina 500ml", "LaVie 500ml").doesNotContain("Chưa tìm thấy");
+    }
+
+    @Test
+    void stairFloorQuestionOnlyClosesWithAValidFloor() {
+        OrderDraft draft = draftWith(103L, OrderMessageParser.STAIR_FLOOR_QUESTION);
+        reply(item("Aquafina 500ml", 1, 101L));
+        service.sendWebsite(7L, "1 Aquafina 500ml");
+        assertThat(draft.getProductQuestions()).isEqualTo(OrderMessageParser.STAIR_FLOOR_QUESTION);
+
+        when(parser.parse(anyString(), any())).thenReturn(new OrderMessageParser.ParsedMessage(
+                List.of(), null, null, null, null, null, null, null, null, null,
+                false, 3, false, false, List.of()));
+        service.sendWebsite(7L, "tầng 3 thôi");
+        assertThat(draft.getProductQuestions()).isNull();
+        assertThat(draft.getStairFloor()).isEqualTo(3);
+        assertThat(draft.getStatus()).isEqualTo(OrderDraft.Status.READY);
+    }
+
+    @Test
+    void parserOnlyFieldsStayOutOfTheAdminPreviewJson() throws Exception {
+        String json = new com.fasterxml.jackson.databind.ObjectMapper()
+                .findAndRegisterModules()
+                .writeValueAsString(asking(List.of(item("Aquafina 500ml", 2, 101L)),
+                        List.of(OrderMessageParser.Topic.PRODUCTS), List.of(101L)));
+        assertThat(json).contains("productText", "quantity", "action", "itemQuestions")
+                .doesNotContain("productIds", "topics", "askedProductIds");
+    }
+
+    @Test
+    void askingForBrandsListsThemWithoutNaggingAboutTheDraft() {
+        OrderDraft draft = draftWith(103L, null);
+        draft.updateDetails(null, null, null, null, null, null, null, false);
+        when(parser.parse(anyString(), any())).thenReturn(
+                asking(List.of(), List.of(OrderMessageParser.Topic.BRANDS), List.of()));
+
+        assertThat(replyTo("bạn có thương hiệu nào")).contains("Aquafina, LaVie").doesNotContain("bổ sung");
+        assertThat(quantities(draft)).containsExactlyEntriesOf(Map.of(103L, 1));
+        verify(drafts, never()).save(any());
+    }
+
+    @Test
+    void askingWhatIsSoldWithoutADraftShowsOneProductPerBrandAndCreatesNoDraft() {
+        when(products.findByActive(true)).thenReturn(catalog());
+        when(parser.parse(anyString(), any())).thenReturn(asking(List.of(),
+                List.of(OrderMessageParser.Topic.BRANDS, OrderMessageParser.Topic.PRODUCTS), List.of()));
+
+        assertThat(replyTo("bạn có loại nước gì, hãng nào"))
+                .contains("4 sản phẩm của Aquafina, LaVie", "Aquafina 500ml – 10.000 ₫/chai", "LaVie 19L – 20.000 ₫/chai")
+                .doesNotContain("LaVie 500ml", "thương hiệu:", "bổ sung");
+        verify(drafts, never()).save(any());
+    }
+
+    @Test
+    void askingForAPriceAnswersFromTheCatalog() {
+        draftWith(103L, null);
+        when(parser.parse(anyString(), any())).thenReturn(
+                asking(List.of(), List.of(OrderMessageParser.Topic.PRODUCTS), List.of(101L)));
+
+        assertThat(replyTo("aquafina 500ml giá bao nhiêu"))
+                .contains("Aquafina 500ml – 10.000 ₫/chai").doesNotContain("LaVie", "bổ sung");
+    }
+
+    @Test
+    void otherQuestionsGetGuidanceInsteadOfDraftReminders() {
+        OrderDraft draft = draftWith(103L, AQUAFINA_QUESTION);
+        when(parser.parse(anyString(), any())).thenReturn(
+                asking(List.of(), List.of(OrderMessageParser.Topic.OTHER), List.of()));
+
+        assertThat(replyTo("phí ship bao nhiêu")).contains("chỉ hỗ trợ đặt nước").doesNotContain("bổ sung", "phí");
+        assertThat(draft.getProductQuestions()).isEqualTo(AQUAFINA_QUESTION);
+    }
+
+    @Test
+    void orderingAndAskingInOneMessageDoesBoth() {
+        OrderDraft draft = draftWith(103L, null);
+        when(parser.parse(anyString(), any())).thenReturn(asking(List.of(item("Aquafina 500ml", 2, 101L)),
+                List.of(OrderMessageParser.Topic.PRODUCTS), List.of(104L)));
+
+        assertThat(replyTo("lấy 2 aquafina 500ml, lavie 500ml giá sao"))
+                .contains("LaVie 500ml – 20.000 ₫/chai", "đã sẵn sàng");
+        assertThat(quantities(draft)).containsEntry(101L, 2);
+    }
+
+    private static OrderMessageParser.ParsedMessage asking(List<OrderMessageParser.RequestedItem> items,
+            List<OrderMessageParser.Topic> topics, List<Long> askedIds) {
+        return new OrderMessageParser.ParsedMessage(items, null, null, null, null, null, null, null, null, null,
+                false, null, false, false, List.of(), topics, askedIds);
+    }
+
+    private String replyTo(String text) {
+        service.sendWebsite(7L, text);
+        var saved = ArgumentCaptor.forClass(ChatMessage.class);
+        verify(messages, times(2)).save(saved.capture());
+        return saved.getAllValues().getLast().getContent();
+    }
+
+    private static final String AQUAFINA_QUESTION =
+            "Có nhiều sản phẩm phù hợp với “aquafina” (số lượng 2): Aquafina 500ml; Aquafina 1.5L.";
+
+    private List<Product> catalog() {
+        return List.of(aquafina, product(102L, "Aquafina 1.5L"), product(103L, "LaVie 19L"),
+                product(104L, "LaVie 500ml"));
+    }
+
+    private static Product product(Long id, String name) {
+        Product product = new Product("SKU" + id, name, name.split(" ")[0], "chai", null, null, new BigDecimal("20000"));
+        ReflectionTestUtils.setField(product, "id", id);
+        return product;
+    }
+
+    /** Nháp đủ thông tin giao hàng, có 1 sản phẩm (hoặc chưa có gì) và các câu hỏi đang chờ. */
+    private OrderDraft draftWith(Long productId, String questions) {
+        OrderDraft draft = editableDraft();
+        draft.replaceItems(productId == null ? List.of() : List.of(new OrderDraftItem(productId, 1)));
+        draft.setProductQuestions(questions);
+        when(products.findByActive(true)).thenReturn(catalog());
+        return draft;
+    }
+
+    private void reply(OrderMessageParser.RequestedItem... items) {
+        when(parser.parse(anyString(), any())).thenReturn(parsedItems(List.of(items)));
+    }
+
+    private static OrderMessageParser.RequestedItem item(String text, int quantity, Long... ids) {
+        return new OrderMessageParser.RequestedItem(text, quantity, OrderMessageParser.ItemAction.SET, List.of(ids));
+    }
+
+    private static Map<Long, Integer> quantities(OrderDraft draft) {
+        Map<Long, Integer> result = new HashMap<>();
+        draft.getItems().forEach(item -> result.put(item.getProductId(), item.getQuantity()));
+        return result;
+    }
+
+    private void lastShopMessage(String content, OffsetDateTime at) {
+        var message = new ChatMessage(MessageChannel.WEBSITE, 11L, null, ChatMessage.Direction.OUTBOUND, content, null);
+        ReflectionTestUtils.setField(message, "createdAt", at);
+        when(messages.findFirstByChannelAndCustomerIdAndDirectionOrderByIdDesc(
+                MessageChannel.WEBSITE, 11L, ChatMessage.Direction.OUTBOUND)).thenReturn(Optional.of(message));
+    }
+
+    private OrderMessageParser.ParseContext sentContext() {
+        var context = ArgumentCaptor.forClass(OrderMessageParser.ParseContext.class);
+        verify(parser).parse(anyString(), context.capture());
+        return context.getValue();
     }
 
     private OrderDraft editableDraft() {

@@ -36,6 +36,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 @Lazy
@@ -44,8 +45,11 @@ public class MessageOrderService {
     private static final Pattern PHONE = Pattern.compile("(?:0|\\+84)\\d{9,10}");
     private static final Pattern VERIFY =
             Pattern.compile("^xac minh\\s+(\\+?\\d{10,13})(?:\\s+(\\d{4,10}))?$");
+    private static final Pattern QUOTED = Pattern.compile("“([^”]+)”");
+    private static final String SUMMARY_PREFIX = "Nháp #";
     private static final String PARSER_ERROR =
             "Mình chưa xử lý được tin nhắn này. Bạn vui lòng gửi lại thông tin đặt hàng.";
+    private static final int ANSWER_PRODUCTS = 8;
     private static final String OFF_TOPIC =
             "Mình chỉ hỗ trợ đặt nước qua tin nhắn. Bạn nhắn sản phẩm và số lượng, ví dụ:"
                     + " “2 Aquafina 500ml”.";
@@ -262,16 +266,22 @@ public class MessageOrderService {
         if (command.equals("tu van") || command.startsWith("tu van ")) {
             return consultProducts(command);
         }
+        OrderDraft draft = activeDraft(conversation).orElse(null);
+        List<Product> catalog = products.findByActive(true);
+        var context = parseContext(conversation, draft, catalog);
         OrderMessageParser.ParsedMessage parsed;
         try {
-            parsed = parser.parse(text);
+            parsed = parser.parse(text, context);
             if (!validParserOutput(parsed)) return PARSER_ERROR;
         } catch (RuntimeException e) {
             return PARSER_ERROR;
         }
 
-        OrderDraft draft = activeDraft(conversation).orElse(null);
-        if (draft == null && isEmpty(parsed)) return OFF_TOPIC;
+        if (isEmpty(parsed)) {
+            // Khách chỉ hỏi: trả lời câu hỏi, không tạo nháp và không giục bổ sung thông tin giao hàng.
+            if (!parsed.topics().isEmpty()) return answerQuestions(parsed, catalog);
+            if (draft == null) return OFF_TOPIC;
+        }
         if (draft == null) {
             draft =
                     drafts.save(
@@ -316,7 +326,12 @@ public class MessageOrderService {
             var floor = Pattern.compile("\\btang (\\d{1,2})\\b").matcher(command);
             if (floor.find() && Integer.parseInt(floor.group(1)) <= 30) stairFloor = Integer.parseInt(floor.group(1));
         }
-        if (stairFloor != null) draft.setStairFloor(stairFloor);
+        if (stairFloor != null) {
+            draft.setStairFloor(stairFloor);
+            saveQuestions(draft, openQuestions(draft).stream()
+                    .filter(question -> !question.equals(OrderMessageParser.STAIR_FLOOR_QUESTION))
+                    .toList());
+        }
 
         boolean replace = parsed.replaceItems() || command.startsWith("sua san pham ")
                 || command.contains("chi giu ") || command.startsWith("chi lay ");
@@ -330,13 +345,48 @@ public class MessageOrderService {
             boolean hasRetainedItems = parsed.items().stream().anyMatch(
                     item -> item.action() == OrderMessageParser.ItemAction.SET
                             || item.action() == OrderMessageParser.ItemAction.ADD);
-            // An explicit product reply can resolve a previous question when the draft has no items yet.
-            boolean answeringEmptyDraft = draft.getItems().isEmpty() && draft.getProductQuestions() != null;
-            resolveItems(draft, parsed.items(), (replace || answeringEmptyDraft) && hasRetainedItems, add, questions);
+            // Nháp chưa có gì và chỉ có một câu hỏi: khách nhắn sản phẩm nào thì đó là câu trả lời, trừ khi nói "thêm".
+            boolean answersOnlyQuestion = draft.getItems().isEmpty() && openQuestions(draft).size() == 1 && !add
+                    && parsed.items().stream().noneMatch(
+                            item -> item.action() == OrderMessageParser.ItemAction.ADD);
+            resolveItems(draft, catalog, context, parsed.items(),
+                    (replace || answersOnlyQuestion) && hasRetainedItems, add, questions);
         }
         String reply = updateStatusAndSummarize(draft, conversation);
         drafts.save(draft);
+        // Vừa đặt vừa hỏi: trả lời câu hỏi về sản phẩm trước, rồi mới tới tình trạng nháp.
+        if (parsed.topics().stream().anyMatch(topic -> topic != OrderMessageParser.Topic.OTHER)) {
+            reply = answerQuestions(parsed, catalog) + "\n" + reply;
+        }
         return schedule.invalid() ? "Khung giờ giao chưa hợp lệ. Bạn vui lòng gửi lại giờ bắt đầu và kết thúc. " + reply : reply;
+    }
+
+    /** Ngữ cảnh gửi kèm cho bộ phân tích. Không đưa tên, số điện thoại hay địa chỉ trong nháp vào đây. */
+    private OrderMessageParser.ParseContext parseContext(
+            Conversation conversation, OrderDraft draft, List<Product> catalog) {
+        return new OrderMessageParser.ParseContext(
+                catalog.stream()
+                        .map(product -> new OrderMessageParser.CatalogProduct(
+                                product.getId(), product.getName(), product.getUnit()))
+                        .toList(),
+                draft == null ? List.of() : draft.getItems().stream()
+                        .map(item -> new OrderMessageParser.DraftLine(item.getProductId(), item.getQuantity()))
+                        .toList(),
+                draft == null ? List.of() : openQuestions(draft),
+                lastShopMessage(conversation));
+    }
+
+    /** Tin cửa hàng gửi gần nhất trong 24 giờ, trừ bản tóm tắt nháp trên Zalo vì có tên và địa chỉ. */
+    private String lastShopMessage(Conversation conversation) {
+        var last = conversation.channel() == MessageChannel.WEBSITE
+                ? messages.findFirstByChannelAndCustomerIdAndDirectionOrderByIdDesc(
+                        conversation.channel(), conversation.customerId(), ChatMessage.Direction.OUTBOUND)
+                : messages.findFirstByChannelAndExternalUserIdAndDirectionOrderByIdDesc(
+                        conversation.channel(), conversation.externalId(), ChatMessage.Direction.OUTBOUND);
+        return last.filter(message -> message.getCreatedAt().isAfter(now().minusHours(24)))
+                .map(ChatMessage::getContent)
+                .filter(content -> !content.startsWith(SUMMARY_PREFIX))
+                .orElse(null);
     }
 
     /** Retain partial times independently from dates, including across separate chat messages. */
@@ -386,29 +436,49 @@ public class MessageOrderService {
     private record DeliverySchedule(OffsetDateTime at, OffsetDateTime until, boolean invalid) {}
 
     private void resolveItems(
-            OrderDraft draft, List<OrderMessageParser.RequestedItem> requested,
+            OrderDraft draft, List<Product> catalog, OrderMessageParser.ParseContext context,
+            List<OrderMessageParser.RequestedItem> requested,
             boolean replace, boolean add, List<String> questions) {
         Map<Long, Integer> quantities = new LinkedHashMap<>();
-        if (!replace) {
+        // Câu hỏi từ các tin trước. Câu nào khách vừa trả lời thì được đóng, không hỏi lại.
+        List<String> open = new ArrayList<>(openQuestions(draft));
+        if (replace) {
+            open.removeIf(question -> !question.equals(OrderMessageParser.STAIR_FLOOR_QUESTION));
+        } else {
             draft.getItems().forEach(item -> quantities.put(item.getProductId(), item.getQuantity()));
-            if (draft.getProductQuestions() != null) questions.addAll(draft.getProductQuestions().lines().toList());
         }
-        List<Product> catalog = requested.isEmpty() ? List.of() : products.findByActive(true);
+        for (String question : questions) closeQuestion(open, catalog, askedProducts(catalog, question));
         Set<Long> touched = new HashSet<>();
         for (var item : requested) {
             // An explicit replacement already excludes the products the customer asked to remove.
             if (replace && item.action() == OrderMessageParser.ItemAction.REMOVE) continue;
-            List<Product> matches = matchProducts(catalog, item.productText());
+            List<Product> matches = findProducts(catalog, item, context);
+            if (item.action() == OrderMessageParser.ItemAction.REMOVE
+                    || item.action() == OrderMessageParser.ItemAction.SUBTRACT) {
+                List<Product> inDraft = matches.stream()
+                        .filter(product -> quantities.containsKey(product.getId())).toList();
+                if (!inDraft.isEmpty()) {
+                    matches = inDraft;
+                } else if (item.action() == OrderMessageParser.ItemAction.REMOVE
+                        && (closeQuestion(open, catalog, matches) || closeQuestion(open, item.productText()))) {
+                    // Khách bỏ món cửa hàng còn đang hỏi, món này chưa vào nháp nên không có gì để xóa.
+                    continue;
+                }
+            }
             if (matches.isEmpty()) {
                 List<Product> suggestions = suggestProducts(catalog, item.productText());
+                closeQuestion(open, catalog, suggestions);
                 if (suggestions.isEmpty()) {
-                    questions.add("Chưa tìm thấy “" + item.productText() + "” trong danh mục.");
+                    questions.add("Chưa tìm thấy “" + item.productText() + "” (" + quantityLabel(item)
+                            + ") trong danh mục.");
                 } else {
                     questions.add("Có phải bạn muốn " + item.quantity() + " sản phẩm sau? "
                             + describeProducts(suggestions) + ". Vui lòng chọn loại và dung tích.");
                 }
             } else if (matches.size() > 1) {
-                questions.add("Có nhiều sản phẩm phù hợp với “" + item.productText() + "”: "
+                closeQuestion(open, catalog, matches);
+                questions.add("Có nhiều sản phẩm phù hợp với “" + item.productText() + "” ("
+                        + quantityLabel(item) + "): "
                         + describeProducts(matches) + ". Vui lòng chọn loại và dung tích.");
             } else {
                 Product product = matches.getFirst();
@@ -437,8 +507,15 @@ public class MessageOrderService {
                 if (quantity == 0) quantities.remove(id);
                 else quantities.put(id, quantity);
                 touched.add(id);
+                closeQuestion(open, catalog, matches);
             }
         }
+        if (!touched.isEmpty()) {
+            // Câu không gắn với sản phẩm đang bán ("Chưa tìm thấy...") chỉ cần khách biết, không chặn đơn mãi.
+            open.removeIf(question -> !question.equals(OrderMessageParser.STAIR_FLOOR_QUESTION)
+                    && askedProducts(catalog, question).isEmpty());
+        }
+        questions.addAll(open);
         if (quantities.size() > OrderMessageParser.MAX_ITEMS) {
             questions.add("Mỗi đơn nháp hỗ trợ tối đa " + OrderMessageParser.MAX_ITEMS + " sản phẩm. Vui lòng chia đơn.");
         } else {
@@ -446,7 +523,70 @@ public class MessageOrderService {
                     .map(entry -> new OrderDraftItem(entry.getKey(), entry.getValue()))
                     .toList());
         }
+        saveQuestions(draft, questions);
+    }
+
+    private static List<String> openQuestions(OrderDraft draft) {
+        return draft.getProductQuestions() == null ? List.of() : draft.getProductQuestions().lines().toList();
+    }
+
+    private static void saveQuestions(OrderDraft draft, List<String> questions) {
         draft.setProductQuestions(questions.isEmpty() ? null : String.join("\n", new LinkedHashSet<>(questions)));
+    }
+
+    /**
+     * Ưu tiên tên khách viết. Chỉ dùng sản phẩm bộ phân tích chọn khi tên đó không chỉ ra đúng một sản
+     * phẩm. Khách viết tên chung mà bộ phân tích tự chọn một loại chưa từng được nhắc tới thì vẫn hỏi lại.
+     */
+    private static List<Product> findProducts(
+            List<Product> catalog, OrderMessageParser.RequestedItem item, OrderMessageParser.ParseContext context) {
+        List<Product> byName = matchProducts(catalog, item.productText());
+        if (byName.size() == 1) return byName;
+        List<Product> byId = catalog.stream()
+                .filter(product -> item.productIds().contains(product.getId())).toList();
+        if (byId.isEmpty()) return byName;
+        boolean guessed = byId.size() == 1 && !byName.isEmpty() && !mentioned(byId.getFirst(), context);
+        return guessed ? byName : byId;
+    }
+
+    private static boolean mentioned(Product product, OrderMessageParser.ParseContext context) {
+        return context.draftItems().stream().anyMatch(line -> line.productId() == product.getId())
+                || context.openQuestions().stream().anyMatch(question -> question.contains(product.getName()))
+                || (context.lastShopMessage() != null && context.lastShopMessage().contains(product.getName()));
+    }
+
+    /** Các sản phẩm đang bán mà một câu hỏi nhắc tới; rỗng nếu câu hỏi không gắn với sản phẩm nào. */
+    private static List<Product> askedProducts(List<Product> catalog, String question) {
+        var quoted = QUOTED.matcher(question);
+        List<Product> byName = quoted.find() ? matchProducts(catalog, quoted.group(1)) : List.of();
+        return !byName.isEmpty() ? byName
+                : catalog.stream().filter(product -> question.contains(product.getName())).toList();
+    }
+
+    /** Đóng một câu hỏi có nhắc tới tất cả sản phẩm này; nhiều câu cùng khớp thì đóng câu cụ thể nhất. */
+    private static boolean closeQuestion(List<String> open, List<Product> catalog, List<Product> answer) {
+        if (answer.isEmpty()) return false;
+        return open.stream()
+                .filter(question -> askedProducts(catalog, question).containsAll(answer))
+                .min(Comparator.comparingInt(question -> askedProducts(catalog, question).size()))
+                .map(open::remove)
+                .orElse(false);
+    }
+
+    private static boolean closeQuestion(List<String> open, String productText) {
+        return open.removeIf(question -> {
+            var quoted = QUOTED.matcher(question);
+            return quoted.find() && normalize(quoted.group(1)).equals(normalize(productText));
+        });
+    }
+
+    private static String quantityLabel(OrderMessageParser.RequestedItem item) {
+        return switch (item.action()) {
+            case SET -> "số lượng " + item.quantity();
+            case ADD -> "thêm " + item.quantity();
+            case SUBTRACT -> "bớt " + item.quantity();
+            case REMOVE -> "bỏ hẳn";
+        };
     }
 
     private static List<Product> matchProducts(List<Product> catalog, String productText) {
@@ -502,11 +642,63 @@ public class MessageOrderService {
     }
 
     private static String describeProducts(List<Product> products) {
-        var price = java.text.NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
-        return String.join("; ", products.stream().limit(5)
-                .map(product -> product.getName() + " – " + price.format(product.getSalePrice())
-                        + " ₫/" + product.getUnit())
-                .toList());
+        return describeProducts(products, 5);
+    }
+
+    private static String describeProducts(List<Product> products, int limit) {
+        return products.stream().limit(limit)
+                .map(product -> product.getName() + " – " + money(product.getSalePrice()) + "/" + product.getUnit())
+                .collect(Collectors.joining("; "));
+    }
+
+    private static String money(BigDecimal amount) {
+        return java.text.NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN")).format(amount) + " ₫";
+    }
+
+    /** Trả lời câu hỏi về thương hiệu, loại nước và giá bằng danh mục đang bán. Chuyện khác thì hướng dẫn chung. */
+    private static String answerQuestions(OrderMessageParser.ParsedMessage parsed, List<Product> catalog) {
+        List<String> answers = new ArrayList<>();
+        if (parsed.topics().contains(OrderMessageParser.Topic.PRODUCTS)) {
+            answers.add(productsAnswer(catalog, parsed.askedProductIds()));
+        }
+        // Câu trả lời chung về sản phẩm đã nêu đủ thương hiệu, không nhắc lại lần nữa.
+        if (parsed.topics().contains(OrderMessageParser.Topic.BRANDS)
+                && (answers.isEmpty() || !parsed.askedProductIds().isEmpty())) {
+            answers.add(brandsAnswer(catalog));
+        }
+        return answers.isEmpty() ? OFF_TOPIC : String.join("\n", answers);
+    }
+
+    private static String brands(List<Product> catalog) {
+        return catalog.stream().map(Product::getBrand).filter(brand -> !blank(brand)).map(String::trim)
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).collect(Collectors.joining(", "));
+    }
+
+    private static String brandsAnswer(List<Product> catalog) {
+        String brands = brands(catalog);
+        return brands.isEmpty() ? productsAnswer(catalog, List.of())
+                : "Cửa hàng đang có các thương hiệu: " + brands + ". Bạn muốn xem loại của thương hiệu nào?";
+    }
+
+    private static String productsAnswer(List<Product> catalog, List<Long> askedIds) {
+        if (catalog.isEmpty()) return "Danh mục hiện chưa có sản phẩm đang bán.";
+        List<Product> asked = catalog.stream().filter(product -> askedIds.contains(product.getId())).toList();
+        if (!asked.isEmpty()) {
+            int more = asked.size() - ANSWER_PRODUCTS;
+            return "Cửa hàng có: " + describeProducts(asked, ANSWER_PRODUCTS)
+                    + (more > 0 ? " và " + more + " loại khác" : "") + ". Bạn muốn đặt loại nào và cần bao nhiêu?";
+        }
+        String categories = catalog.stream().map(Product::getCategory).filter(Objects::nonNull)
+                .map(category -> category.getName()).distinct().collect(Collectors.joining(", "));
+        String brands = brands(catalog);
+        // Mỗi thương hiệu một sản phẩm để khách thấy đủ lựa chọn, danh mục dài cũng không thành một bức tường chữ.
+        Map<String, Product> examples = new LinkedHashMap<>();
+        catalog.forEach(product -> examples.putIfAbsent(Objects.toString(product.getBrand(), ""), product));
+        return "Cửa hàng đang bán " + catalog.size() + " sản phẩm"
+                + (categories.isEmpty() ? "" : " (" + categories + ")")
+                + (brands.isEmpty() ? "" : " của " + brands)
+                + ". Ví dụ: " + describeProducts(List.copyOf(examples.values()))
+                + ". Bạn muốn xem thương hiệu hay dung tích nào?";
     }
 
     private String consultProducts(String command) {
@@ -532,8 +724,8 @@ public class MessageOrderService {
                     draft.getProductQuestions() == null
                             ? ""
                             : draft.getProductQuestions()
-                                    + " Vui lòng nhắn lại toàn bộ danh sách theo mẫu “Sửa sản phẩm:"
-                                    + " 2 Tên sản phẩm”. ";
+                                    + " Bạn chỉ cần trả lời phần này, không cần nhắn lại cả đơn. Không"
+                                    + " lấy nữa thì nhắn “bỏ” kèm tên sản phẩm. ";
             return questions
                     + (missing.isEmpty()
                             ? ""
@@ -551,7 +743,7 @@ public class MessageOrderService {
                         summary.items().stream()
                                 .map(item -> item.quantity() + " × " + item.productName())
                                 .toList());
-        return "Nháp #"
+        return SUMMARY_PREFIX
                 + draft.getId()
                 + ": "
                 + lines
@@ -992,6 +1184,8 @@ public class MessageOrderService {
                 && parsed.items() != null
                 && parsed.items().size() <= OrderMessageParser.MAX_ITEMS
                 && parsed.itemQuestions() != null
+                && parsed.topics() != null
+                && parsed.askedProductIds() != null
                 && (parsed.stairFloor() == null || (parsed.stairFloor() >= 0 && parsed.stairFloor() <= 30))
                 && parsed.items().stream()
                         .allMatch(

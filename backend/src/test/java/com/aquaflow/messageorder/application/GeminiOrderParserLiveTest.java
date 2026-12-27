@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Clock;
 import java.time.LocalTime;
+import java.util.List;
 
 /**
  * Gọi Gemini thật. Chỉ chạy khi có biến môi trường GEMINI_API_KEY, nên CI và máy không có key sẽ
@@ -43,6 +44,55 @@ class GeminiOrderParserLiveTest {
         var parsed = parser.parse(message);
         System.out.println("[Gemini live] " + message + "\n  => " + parsed);
         return parsed;
+    }
+
+    private static final List<OrderMessageParser.CatalogProduct> CATALOG = List.of(
+            new OrderMessageParser.CatalogProduct(1, "Nước khoáng LaVie 19L úp", "Bình"),
+            new OrderMessageParser.CatalogProduct(2, "Nước khoáng LaVie 500ml", "Thùng"),
+            new OrderMessageParser.CatalogProduct(3, "Nước tinh khiết Aquafina 500ml", "Thùng"),
+            new OrderMessageParser.CatalogProduct(4, "Nước tinh khiết Aquafina 1.5L", "Thùng"));
+
+    @Test
+    void shortReplyIsResolvedFromTheOpenQuestion() {
+        var context = new OrderMessageParser.ParseContext(CATALOG, List.of(), List.of(
+                "Có nhiều sản phẩm phù hợp với “aquafina” (số lượng 2): Nước tinh khiết Aquafina 500ml;"
+                        + " Nước tinh khiết Aquafina 1.5L. Vui lòng chọn loại và dung tích."), null);
+        assertThat(parser.parse("loại 500ml nha", context).items()).singleElement().satisfies(item -> {
+            assertThat(item.productIds()).containsExactly(3L);
+            assertThat(item.quantity()).isEqualTo(2);
+            assertThat(item.action()).isEqualTo(OrderMessageParser.ItemAction.SET);
+        });
+    }
+
+    @Test
+    void vagueNameReturnsSeveralCandidatesInsteadOfGuessing() {
+        var context = new OrderMessageParser.ParseContext(CATALOG, List.of(), List.of(), null);
+        assertThat(parser.parse("cho 2 thùng aquafina", context).items()).singleElement()
+                .satisfies(item -> assertThat(item.productIds()).containsExactlyInAnyOrder(3L, 4L));
+    }
+
+    @Test
+    void recognizesQuestionsAboutBrandsProductsAndPrices() {
+        var context = new OrderMessageParser.ParseContext(CATALOG, List.of(), List.of(), null);
+        assertThat(parser.parse("bạn có thương hiệu nào", context).topics())
+                .containsExactly(OrderMessageParser.Topic.BRANDS);
+        assertThat(parser.parse("bạn có loại nước gì", context).topics())
+                .contains(OrderMessageParser.Topic.PRODUCTS);
+        var oneBrand = parser.parse("lavie thì có loại nào, giá sao bạn", context);
+        assertThat(oneBrand.topics()).containsExactly(OrderMessageParser.Topic.PRODUCTS);
+        assertThat(oneBrand.askedProductIds()).containsExactlyInAnyOrder(1L, 2L);
+        var price = parser.parse("aquafina 500ml giá bao nhiêu", context);
+        assertThat(price.topics()).containsExactly(OrderMessageParser.Topic.PRODUCTS);
+        assertThat(price.askedProductIds()).containsExactly(3L);
+        assertThat(price.items()).isEmpty();
+        assertThat(parser.parse("cho 2 thùng aquafina 500ml", context).topics()).isEmpty();
+    }
+
+    @Test
+    void nameAndPhoneWithoutLabelsAreNotSkipped() {
+        var p = parse("1 thùng LaVie 500ml. Người nhận Lan, 0901234567, 12 Lê Lợi, phường Bến Thành, ngày mai 9h-11h");
+        assertThat(p.recipientName()).isEqualTo("Lan");
+        assertThat(p.recipientPhone()).isEqualTo("0901234567");
     }
 
     @Test
