@@ -23,6 +23,7 @@ import { DeliveryActionModal, type DeliveryAction } from './DeliveryActionModal'
 import { DeliveryBottlesButton } from './DeliveryBottlesButton'
 import { FinishStopModal } from './FinishStopModal'
 import { TripManifest } from './TripManifest'
+import { TripReturnModal } from './TripReturnModal'
 import { TripStatusTag } from './TripStatusTag'
 import { TripRouteButton } from './TripRouteButton'
 import { MapLink } from '@/shared/address/MapLink'
@@ -53,6 +54,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
   const [action, setAction] = useState<DeliveryAction | null>(null)
   const [orderId, setOrderId] = useState<string | null>(null)
   const [finishing, setFinishing] = useState<number | null>(null)
+  const [returning, setReturning] = useState(false)
   const [history, setHistory] = useState<DeliveryStop | null>(null)
   const attempts = useQuery({
     queryKey: ['live', 'delivery-attempts', tripId, history?.id],
@@ -84,7 +86,6 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
   const { focus, next } = liveTripFocus(trip)
   const editable = canManage && trip.status === 'CREATED'
   const preparing = trip.orders.filter((stop) => stop.orderStatus === 'PREPARING').length
-  const firstPending = trip.orders.find((stop) => !stop.latestAttempt)
   const orderOf = (stop: DeliveryStop) => ordersQuery.data?.find((order) => order.id === stopOrderId(stop))
   const finishingStop = trip.orders.find((stop) => stop.id === finishing)
   const stopOrders = trip.orders.map(orderOf).filter((order) => order !== undefined)
@@ -146,6 +147,10 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
           Khởi hành
         </Button>
       </Popconfirm>
+    ) : next === 'return' ? (
+      <Button type="primary" disabled={change.isPending || !collections.data} onClick={() => setReturning(true)}>
+        Chuyến về
+      </Button>
     ) : next === 'settle' ? (
       <Button
         type="primary"
@@ -292,7 +297,6 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
                       {canRecord && (
                         <Button
                           size="small"
-                          type={stop === firstPending ? 'primary' : 'default'}
                           disabled={change.isPending || !collections.data}
                           onClick={() => setFinishing(stop.id)}
                         >
@@ -386,6 +390,18 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
           }}
         />
       )}
+      {returning && collections.data && (
+        <TripReturnModal
+          trip={trip}
+          collections={collections.data}
+          loading={change.isPending}
+          onClose={() => setReturning(false)}
+          onSubmit={async (input) => {
+            await change.mutateAsync(() => ops.finishTrip(trip, input))
+            setReturning(false)
+          }}
+        />
+      )}
       {finishingStop && collections.data && (
         <FinishStopModal
           key={finishingStop.id}
@@ -431,8 +447,8 @@ function SettlementResult({ settlement }: { settlement: SettlementInput & { hand
           label: 'Tiền mặt',
           children: (
             <>
-              <Money value={settlement.cashConfirmed} tone={settlement.cashConfirmed < settlement.cashReported ? 'refund' : 'paid'} /> / tài
-              xế báo {currency(settlement.cashReported)}{' '}
+              <Money value={settlement.cashConfirmed} tone={settlement.cashConfirmed < settlement.cashReported ? 'refund' : 'paid'} /> / phải
+              nộp {currency(settlement.cashReported)}{' '}
               {settlement.cashConfirmed !== settlement.cashReported && <Tag color="red">Lệch</Tag>}
             </>
           ),
@@ -442,7 +458,7 @@ function SettlementResult({ settlement }: { settlement: SettlementInput & { hand
           label: 'Vỏ rỗng',
           children: (
             <>
-              {settlement.bottlesConfirmed} / dự kiến {settlement.bottlesExpected}{' '}
+              {settlement.bottlesConfirmed} / phải nộp {settlement.bottlesExpected}{' '}
               {settlement.bottlesConfirmed !== settlement.bottlesExpected && <Tag color="red">Lệch</Tag>}
             </>
           ),
@@ -456,7 +472,7 @@ function SettlementResult({ settlement }: { settlement: SettlementInput & { hand
                 value={settlement.depositConfirmed ?? 0}
                 tone={(settlement.depositConfirmed ?? 0) < (settlement.depositReported ?? 0) ? 'refund' : 'paid'}
               />{' '}
-              / nhân viên báo {currency(settlement.depositReported ?? 0)}{' '}
+              / phải nộp {currency(settlement.depositReported ?? 0)}{' '}
               {(settlement.depositConfirmed ?? 0) !== (settlement.depositReported ?? 0) && <Tag color="red">Lệch</Tag>}
             </>
           ),

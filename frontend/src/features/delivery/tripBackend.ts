@@ -16,6 +16,7 @@ import {
   type TripCollections,
 } from './deliveryApi'
 import { finishStop, type FinishStopInput } from './finishStop'
+import { finishTrip, type FinishTripInput } from './finishTrip'
 import { useAvailableOrders, useDeliveryDrivers, useLiveTrip, useLiveTrips, useTripCollections, useVehicles } from './useLiveTrips'
 
 type Q<T> = { data?: T; isPending: boolean; isError: boolean; error: Error | null; refetch: () => unknown }
@@ -36,6 +37,8 @@ export type TripOps = {
   assignDriver: (trip: DeliveryTrip, driverId: number) => Promise<unknown>
   recordResult: (stop: DeliveryStop, input: ResultInput) => Promise<unknown>
   finishStop: (trip: DeliveryTrip, stop: DeliveryStop, input: FinishStopInput) => Promise<unknown>
+  /** Ghi mọi đơn còn mở rồi đối soát khi tài xế về. */
+  finishTrip: (trip: DeliveryTrip, input: FinishTripInput) => Promise<unknown>
   refresh: (client: QueryClient) => Promise<unknown>
 }
 
@@ -84,6 +87,7 @@ const liveTripBackend: TripBackend = {
     assignDriver: (trip, driverId) => deliveryApi.assign(trip.id, driverId),
     recordResult: (stop, input) => deliveryApi.assignmentResult(stop.id, input),
     finishStop: (trip, stop, input) => finishStop(trip.id, stop, input),
+    finishTrip: (trip, input) => finishTrip(trip.id, input),
     refresh: (client) => Promise.all([invalidateLiveData(client), client.invalidateQueries({ queryKey: customerKeys.all })]),
   },
 }

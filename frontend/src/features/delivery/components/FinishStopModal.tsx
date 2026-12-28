@@ -8,18 +8,11 @@ import { TextArea } from '@/shared/components/TextArea'
 import { currency } from '@/shared/utils/format'
 import { modalWidth } from '@/shared/utils/modal'
 import { depositShortfall } from '../bottleDeposit'
-import type { DeliveryStop, ResultInput, TripCollections } from '../deliveryApi'
+import type { DeliveryStop, TripCollections } from '../deliveryApi'
 import { deliveryBottleApi } from '../deliveryBottleApi'
-import type { FinishStopInput } from '../finishStop'
+import { stopInput, type FinishStopInput, type StopValues } from '../finishStop'
 import { AmountInput } from './AmountInput'
 import { FAILURE_REASONS } from './deliveryActionConstants'
-
-type Values = ResultInput & {
-  amount?: number
-  method: 'CASH' | 'BANK_TRANSFER'
-  deposit?: number
-  bottles?: Record<string, number | undefined>
-}
 
 /** Một cửa sổ cho cả điểm giao: kết quả, tiền và vỏ. Điểm đã giao rồi thì chỉ còn phần tiền và vỏ chưa thu. */
 export function FinishStopModal({
@@ -36,7 +29,7 @@ export function FinishStopModal({
   onSubmit: (input: FinishStopInput) => Promise<void>
 }) {
   const { user } = useAuth()
-  const [form] = Form.useForm<Values>()
+  const [form] = Form.useForm<StopValues>()
   const delivered = stop.latestAttempt?.outcome === 'SUCCESS'
   const outcome = Form.useWatch('outcome', form) ?? 'SUCCESS'
   const reason = Form.useWatch('failureReason', form)
@@ -71,25 +64,8 @@ export function FinishStopModal({
     if (!form.isFieldTouched('deposit')) form.setFieldValue('deposit', deposit)
   }, [deposit, form])
 
-  const submit = async (values: Values) => {
-    if (!succeeded) {
-      await onSubmit({ result: { outcome: 'FAILED', failureReason: values.failureReason, note: values.note } })
-      return
-    }
-    const returned = openLines
-      .map((line) => ({ bottleTypeId: line.bottleTypeId, quantity: values.bottles?.[line.bottleTypeId] ?? 0 }))
-      .filter((line) => line.quantity > 0)
-    const money = {
-      amount: due > 0 ? (values.amount ?? 0) : 0,
-      depositAmount: deposit > 0 ? (values.deposit ?? 0) : 0,
-      method: values.method,
-      bottlesReturned: 0,
-    }
-    const input: FinishStopInput = {
-      result: delivered ? undefined : { outcome: 'SUCCESS', recipientName: values.recipientName, note: values.note },
-      bottles: returned.length ? { requestId: requestId(`bottles:${JSON.stringify(returned)}`), lines: returned } : undefined,
-      collection: money.amount + money.depositAmount > 0 ? { ...money, requestId: requestId(`money:${JSON.stringify(money)}`) } : undefined,
-    }
+  const submit = async (values: StopValues) => {
+    const input = stopInput(values, { delivered, due, deposit, bottleTypeIds: openLines.map((line) => line.bottleTypeId), requestId })
     if (!input.result && !input.bottles && !input.collection) {
       onClose()
       return

@@ -25,7 +25,7 @@ describe('liveTripFocus', () => {
 
   it('shows progress without a hint line while results are missing', () => {
     const { focus, next } = liveTripFocus(trip('IN_PROGRESS', [stop('DELIVERED', 'SUCCESS'), stop('OUT_FOR_DELIVERY')]))
-    expect(next).toBeUndefined()
+    expect(next).toBe('return')
     expect(focus.title).toBe('Đã có kết quả 1/2 điểm giao')
     expect(focus.description).toBeUndefined()
   })
