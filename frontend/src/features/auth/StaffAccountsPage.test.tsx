@@ -49,14 +49,19 @@ function renderPage() {
   )
 }
 
-test('lọc nhân viên theo vai trò, trạng thái và tìm theo tên/số điện thoại', async () => {
+test('lọc nhân viên theo trạng thái và tìm theo tên/số điện thoại, không còn lọc theo vai trò', async () => {
   renderPage()
   expect(await screen.findByText('Nguyễn Bán')).toBeTruthy()
-  fireEvent.click(screen.getByText('Bán hàng'))
-  expect(screen.getByText('Nguyễn Bán')).toBeTruthy()
-  expect(screen.queryByText('Trần Giao')).toBeNull()
-  fireEvent.click(screen.getByText('Tất cả'))
+  expect(screen.queryByLabelText('Vai trò')).toBeNull()
   expect(screen.getByText('Trần Giao')).toBeTruthy()
+  expect(screen.getByText('Lê Nghỉ')).toBeTruthy()
+  fireEvent.mouseDown(screen.getByLabelText('Trạng thái tài khoản'))
+  fireEvent.click(await screen.findByTitle('Đã khóa'))
+  await waitFor(() => expect(screen.queryByText('Nguyễn Bán')).toBeNull())
+  expect(screen.getByText('Lê Nghỉ')).toBeTruthy()
+  fireEvent.mouseDown(screen.getByLabelText('Trạng thái tài khoản'))
+  fireEvent.click((await screen.findAllByTitle('Mọi trạng thái')).at(-1)!)
+  expect(await screen.findByText('Nguyễn Bán')).toBeTruthy()
   expect(screen.getByText('Lê Nghỉ')).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Tìm nhân viên'), { target: { value: '0902' } })
   await waitFor(() => expect(screen.queryByText('Lê Nghỉ')).toBeNull())
@@ -78,9 +83,13 @@ test('tạo nhân viên bán hàng sau khi nhập đúng mật khẩu xác nhậ
   fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu'), { target: { value: password } })
   fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
   await waitFor(() => expect(staffApi.create).toHaveBeenCalledTimes(1))
-  expect(staffApi.create).toHaveBeenCalledWith(expect.objectContaining({
-    fullName: 'Lê An', email: 'an@example.test', password,
-  }))
+  expect(staffApi.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      fullName: 'Lê An',
+      email: 'an@example.test',
+      password,
+    }),
+  )
 })
 
 test('đặt lại mật khẩu chỉ sau khi admin xác nhận', async () => {
@@ -103,7 +112,11 @@ test('lưu hồ sơ chỉ gửi họ tên, điện thoại và trạng thái', a
   fireEvent.click(await screen.findByRole('button', { name: 'Sửa / khóa' }))
   fireEvent.change(screen.getByLabelText('Họ tên'), { target: { value: 'Nguyễn An' } })
   fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
-  await waitFor(() => expect(staffApi.update).toHaveBeenCalledWith(1, {
-    fullName: 'Nguyễn An', phone: '0901111111', status: 'ACTIVE',
-  }))
+  await waitFor(() =>
+    expect(staffApi.update).toHaveBeenCalledWith(1, {
+      fullName: 'Nguyễn An',
+      phone: '0901111111',
+      status: 'ACTIVE',
+    }),
+  )
 })
