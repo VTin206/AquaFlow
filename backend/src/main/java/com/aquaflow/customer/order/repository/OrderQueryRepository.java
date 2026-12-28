@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -91,6 +92,31 @@ public class OrderQueryRepository {
 
     public OrderQueryRepository(JdbcTemplate jdbc) {
         this.jdbc = new NamedParameterJdbcTemplate(jdbc);
+    }
+
+    public record EmailDetails(String recipient, Map<Long, String> productNames) {}
+
+    /** Chỉ lấy email của chính tài khoản khách đã tạo đơn, kể cả khi người nhận hàng là người khác. */
+    public Optional<EmailDetails> emailDetails(long orderId, long userId) {
+        return jdbc.query("""
+                SELECT u.email, i.product_id, p.name
+                FROM orders o
+                JOIN customers c ON c.id = o.customer_id AND c.active
+                JOIN users u ON u.id = c.user_id AND u.id = o.created_by
+                JOIN roles r ON r.id = u.role_id AND r.code = 'CUSTOMER'
+                JOIN order_items i ON i.order_id = o.id
+                JOIN products p ON p.id = i.product_id
+                WHERE o.id = :orderId AND u.id = :userId AND u.status = 'ACTIVE'
+                  AND trim(u.email) <> ''
+                """, Map.of("orderId", orderId, "userId", userId), rows -> {
+            if (!rows.next()) return Optional.empty();
+            String recipient = rows.getString("email");
+            Map<Long, String> names = new HashMap<>();
+            do {
+                names.put(rows.getLong("product_id"), rows.getString("name"));
+            } while (rows.next());
+            return Optional.of(new EmailDetails(recipient, names));
+        });
     }
 
     public IdPage search(OrderSearch search, PageRequestParams page) {
