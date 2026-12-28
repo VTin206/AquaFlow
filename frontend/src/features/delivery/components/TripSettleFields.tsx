@@ -2,6 +2,7 @@ import { Form, InputNumber } from 'antd'
 import { TextArea } from '@/shared/components/TextArea'
 import { currency } from '@/shared/utils/format'
 import type { SettlementInput } from '../deliveryApi'
+import { AmountInput } from './AmountInput'
 
 export type ExpectedHandover = { cash: number; bottles: number; deposit: number }
 
@@ -28,17 +29,9 @@ export function TripSettleFields({ expected }: { expected?: ExpectedHandover }) 
 
   const input = (row: Row, field: Field, label: string) => (
     <Form.Item name={field} noStyle rules={[{ required: true, message: `Nhập ${label.toLowerCase()}.` }]}>
-      <InputNumber<number>
+      <AmountInput
+        money={row.money}
         aria-label={label}
-        min={0}
-        max={row.money ? 999999999999 : 2147483647}
-        precision={0}
-        controls={false}
-        inputMode="numeric"
-        formatter={(value) => `${value ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-        parser={(value) => Number((value ?? '').replace(/\D/g, ''))}
-        suffix={row.money ? '₫' : 'vỏ'}
-        onFocus={(event) => event.target.select()}
         // Số nhận thường bằng số báo: gõ một ô là đủ, chỉ sửa ô bên phải khi thiếu hoặc thừa.
         onChange={(value) => {
           if (field === row.reported && !form.isFieldTouched(row.confirmed)) form.setFieldValue(row.confirmed, value)

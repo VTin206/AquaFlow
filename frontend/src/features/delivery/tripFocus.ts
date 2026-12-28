@@ -25,7 +25,7 @@ export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): { 
     if (preparing) {
       return {
         next: 'dispatch',
-        focus: { tone: 'action', title: `Cần xuất kho ${preparing} đơn`, description: 'Xuất kho xong thì tài xế mới khởi hành được.' },
+        focus: { tone: 'action', title: `Cần xuất kho ${preparing} đơn`, description: 'Khởi hành sẽ xuất kho cả chuyến.' },
       }
     }
     if (trip.orders.some((order) => order.orderStatus !== 'OUT_FOR_DELIVERY')) {

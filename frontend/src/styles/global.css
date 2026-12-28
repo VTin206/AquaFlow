@@ -2554,6 +2554,13 @@ body {
   gap: 10px 12px;
   margin-bottom: 16px;
 }
+/* Thu tại điểm giao: tên loại vỏ dài nên được xuống dòng thay vì ép ô nhập. */
+.af-settle-collect {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+.af-settle .ant-form-item {
+  margin: 0;
+}
 .af-settle-row {
   display: contents;
 }
