@@ -2546,6 +2546,31 @@ body {
   justify-content: flex-end;
   margin-bottom: 8px;
 }
+/* Đối soát chuyến: khoản | phải nộp | thực nhận, chênh lệch hiện dưới ô thực nhận. */
+.af-settle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 16px;
+}
+.af-settle-row {
+  display: contents;
+}
+.af-settle-head {
+  color: var(--af-text-secondary);
+  font-size: var(--af-fs-sm);
+}
+.af-settle-row .ant-input-number {
+  width: 100%;
+}
+.af-settle-row strong {
+  font-variant-numeric: tabular-nums;
+}
+.af-settle-row small {
+  grid-column: 3;
+  margin-top: -6px;
+}
 .af-trip-stop-actions {
   align-items: center;
   display: flex;
