@@ -2,12 +2,17 @@
 
 Backend dùng **một Gmail của cửa hàng** để gửi thư cho khách. Gmail này là **người gửi**; khách chỉ là người nhận và không phải cung cấp mật khẩu gì.
 
-Khi đã cấu hình, hai chức năng sau sẽ chạy:
+Mỗi chức năng gửi email có một biến bật riêng.
 
 | Chức năng | Biến bật | Khách nhận gì |
 | --- | --- | --- |
 | Quên mật khẩu | `PASSWORD_RESET_ENABLED=true` | Liên kết đặt lại mật khẩu, hiệu lực 15 phút |
 | Xác nhận email khi đăng ký | `REGISTRATION_VERIFY_EMAIL=true` | Mã 6 số, hiệu lực 10 phút |
+| Thông báo đặt hàng | `ORDER_EMAIL_ENABLED=true` | Mã đơn, trạng thái, sản phẩm, chi phí và thông tin giao nhận |
+
+Email đặt hàng mặc định tắt. Khi bật, backend dùng SMTP của cửa hàng và gửi đến email tài khoản khách đặt qua website hoặc xác nhận đơn nháp trên chat web. Hệ thống bỏ qua đơn vãng lai, đơn nhân viên tạo và đơn Zalo. Thư ghi trạng thái khi tạo đơn, kể cả khi cửa hàng chưa xác nhận do thiếu hàng.
+
+Backend chỉ đưa thư vào hàng đợi sau khi lưu đơn thành công. Nếu SMTP lỗi hoặc hàng đợi đầy, đơn vẫn được lưu và backend ghi cảnh báo theo ID đơn. Hàng đợi nằm trong bộ nhớ, không tự gửi lại khi lỗi hoặc khi dịch vụ khởi động lại.
 
 Chưa cấu hình thì: quên mật khẩu báo "chưa sẵn sàng", còn đăng ký vẫn tạo tài khoản ngay mà không hỏi mã. Máy nào chưa có Gmail vẫn chạy và demo được bình thường.
 
@@ -48,7 +53,8 @@ Lưu ý: **đổi mật khẩu Gmail thì mọi mật khẩu ứng dụng bị t
 Mở file `.env` ở **thư mục gốc** của dự án (cùng chỗ với `.env.example`; chưa có thì chép `.env.example` thành `.env`). Sửa các dòng sau:
 
 ```dotenv
-# Bật quên mật khẩu và mã xác nhận khi đăng ký
+# Chọn các tính năng gửi email cần bật
+ORDER_EMAIL_ENABLED=true
 PASSWORD_RESET_ENABLED=true
 REGISTRATION_VERIFY_EMAIL=true
 
@@ -65,7 +71,7 @@ SMTP_FROM=aquaflow.cuahang@gmail.com
 
 - `SMTP_USERNAME` và `SMTP_FROM` đều là Gmail cửa hàng.
 - `SMTP_PASSWORD` là mật khẩu ứng dụng 16 chữ ở bước 3, **không phải** mật khẩu đăng nhập Gmail.
-- Chỉ muốn bật một chức năng thì để chức năng kia là `false`.
+- Mỗi chức năng có cờ bật riêng. Đặt `false` cho những chức năng chưa dùng.
 
 > ⚠️ **Không commit file `.env`** (Git đã bỏ qua file này). Gửi mật khẩu ứng dụng cho thành viên khác qua tin nhắn riêng. Không dán vào issue, PR hay nhóm chat có người ngoài. Nếu lỡ lộ, vào <https://myaccount.google.com/apppasswords> xóa mật khẩu đó rồi tạo mật khẩu mới.
 
@@ -116,7 +122,8 @@ Không thấy mail thì xem thêm thư mục **Thư rác / Spam**.
 
 ## Khi triển khai (production)
 
-- Điền cùng các biến trên vào `.env.prod`. `docker-compose.prod.yml` đã chuyển `PASSWORD_RESET_ENABLED`, `REGISTRATION_VERIFY_EMAIL`, `FRONTEND_URL` và `SMTP_*` vào container backend.
+- Điền cùng các biến trên vào `.env.prod`. `docker-compose.prod.yml` đã chuyển `ORDER_EMAIL_ENABLED`, `PASSWORD_RESET_ENABLED`, `REGISTRATION_VERIFY_EMAIL`, `FRONTEND_URL` và `SMTP_*` vào container backend.
+- [Railway](https://docs.railway.com/networking/outbound-networking) chặn SMTP trên gói Free, Trial và Hobby. Các gói này cần tích hợp dịch vụ gửi mail qua HTTPS trước khi bật gửi thư.
 - `FRONTEND_URL` phải là tên miền HTTPS thật của cửa hàng.
 - Sửa biến môi trường thì phải tạo lại container (`docker compose --env-file .env.prod -f docker-compose.prod.yml up -d`). Chỉ `restart` thì container vẫn dùng biến cũ.
 

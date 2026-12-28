@@ -33,6 +33,7 @@ import com.aquaflow.inventory.domain.Product;
 import com.aquaflow.inventory.repository.ProductRepository;
 import com.aquaflow.shared.api.ConflictException;
 import com.aquaflow.shared.api.NotFoundException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,6 +57,7 @@ public class OrderService {
     private final DeliveryRepository deliveryRepository;
     private final RedeliveryReservationService redeliveryReservations;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -66,7 +68,8 @@ public class OrderService {
             com.aquaflow.workspace.repository.StoreSettingsRepository storeSettings,
             DeliveryRepository deliveryRepository,
             RedeliveryReservationService redeliveryReservations,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.stockReservationService = stockReservationService;
@@ -76,6 +79,7 @@ public class OrderService {
         this.deliveryRepository = deliveryRepository;
         this.redeliveryReservations = redeliveryReservations;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -106,11 +110,7 @@ public class OrderService {
                     "Customer profile not found for current account");
         }
 
-        return autoConfirm(createOrder(
-                request,
-                customerId,
-                userId,
-                OrderChannel.WEB));
+        return placeCustomerOrder(request, customerId, userId, OrderChannel.WEB);
     }
 
     @Transactional
@@ -119,8 +119,19 @@ public class OrderService {
             throw new BadRequestException("Expected a message order");
         }
         // Như đơn web: đủ hàng thì giữ hàng và xác nhận ngay, thiếu thì đơn chờ cửa hàng xử lý thay vì từ chối khách.
-        return autoConfirm(createOrder(request, customerId, userId, OrderChannel.MESSAGE));
+        return placeCustomerOrder(request, customerId, userId, OrderChannel.MESSAGE);
     }
+
+    private OrderResponse placeCustomerOrder(OrderCreateRequest request, Long customerId, Long userId,
+            OrderChannel channel) {
+        var order = autoConfirm(createOrder(request, customerId, userId, channel));
+        if (customerId != null && userId != null) {
+            events.publishEvent(new OrderPlaced(order));
+        }
+        return order;
+    }
+
+    record OrderPlaced(OrderResponse order) {}
 
     /** Mọi đơn giao tận nơi, kể cả đơn nhân viên nhận qua điện thoại, tính phí giao theo số bình và số tầng. */
     static boolean quotesDeliveryFee(FulfillmentType fulfillmentType) {
