@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Empty, Pagination, Popconfirm, Result, Select, Skeleton, Tag } from 'antd'
 import { CopyOrderCode } from './components/CopyOrderCode'
 import { ShellDepositRow } from './components/ShellDepositRow'
-import { wantsShellDeposit } from './checkoutChoices'
+import { visibleNote, wantsShellDeposit } from './checkoutChoices'
 import { ChevronRight, Phone, RefreshCw, RotateCcw, ShoppingBag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useOutletContext, useParams } from 'react-router'
@@ -36,13 +36,6 @@ const productName = (products: Products, id: number) => products.find((product) 
 const StatusTag = ({ status }: { status: LiveOrder['status'] }) => (
   <Tag color={statusColor[orderStatusLabels[status] as StaffOrderStatus]}>{orderStatusLabels[status]}</Tag>
 )
-/** Backend tự ghi số tầng vào ghi chú; giao tầng trệt (0) thì không cần hiện cho khách. */
-const visibleNote = (note: string | null) =>
-  (note ?? '')
-    .split('\n')
-    .filter((line) => line.trim() !== 'Số tầng đi thang bộ: 0')
-    .join('\n')
-    .trim()
 /** Địa chỉ giao kèm phường/xã (API trả hai trường riêng). */
 const fullAddress = (order: LiveOrder) => {
   if (!order.deliveryAddress) return 'Nhận tại cửa hàng'
@@ -312,7 +305,7 @@ export function CustomerOrderPage() {
                 {visibleNote(order.note) && (
                   <>
                     <dt>Ghi chú</dt>
-                    <dd>{visibleNote(order.note)}</dd>
+                    <dd className="af-pre-line">{visibleNote(order.note)}</dd>
                   </>
                 )}
               </dl>

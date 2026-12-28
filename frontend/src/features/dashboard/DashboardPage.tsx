@@ -370,11 +370,9 @@ export function DashboardPage() {
                           {withWindowEnd(appointmentLabel(order.appointment), order.appointmentUntil)}
                         </time>
                         <div className="af-cell-stack">
-                          <span>
-                            {order.customer} <small>{order.code ?? order.id}</small>
-                          </span>
-                          <small>
-                            {order.status} · {order.address || order.items}
+                          <span title={order.customer}>{order.customer}</span>
+                          <small title={order.address || order.items}>
+                            {order.code ?? order.id} · {order.status} · {order.address || order.items}
                           </small>
                         </div>
                         <ViewButton subject={`đơn ${order.code ?? order.id}`} onClick={() => setOpenedOrder(order.id)} />

@@ -351,7 +351,7 @@
   text-align: right;
 }
 .af-share-chart-legend small {
-  min-width: 56px;
+  min-width: 20px;
   color: var(--af-text-tertiary);
   text-align: right;
 }
@@ -430,4 +430,19 @@
 }
 .af-report-search {
   width: min(100%, 280px);
+}
+/* Điện thoại: tên thẻ giữ đủ chữ, nhóm nút Ngày/Tuần/Tháng xuống hàng dưới. */
+@media (max-width: 575px) {
+  .af-report-period-card .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-block: 10px;
+  }
+  .af-report-period-card .ant-card-head .ant-card-head-title {
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+  .af-report-period-card .ant-card-head .ant-card-extra {
+    margin-inline-start: 0;
+  }
 }

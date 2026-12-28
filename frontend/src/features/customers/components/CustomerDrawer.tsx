@@ -87,7 +87,7 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
               <MapLink address={[address.line, address.area].filter(Boolean).join(', ')} />{' '}
               {address.recipientName && (
                 <small>
-                  ({address.recipientName} · {formatPhone(address.recipientPhone)})
+                  ({address.recipientName} · <span className="af-nowrap">{formatPhone(address.recipientPhone)})</span>
                 </small>
               )}{' '}
               {address.isDefault && <Tag color="blue">Mặc định</Tag>}

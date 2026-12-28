@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Ban, CircleArrowRight, CircleCheck, Clock3, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { MapLink } from '@/shared/address/MapLink'
+import { visibleNote } from '@/features/shop/checkoutChoices'
 import { useStaff } from '@/features/auth/useStaff'
 import { currency, formatPhone } from '@/shared/utils/format'
 import type { OrderFocus } from '../orderFocus'
@@ -36,6 +37,7 @@ export function OrderParty({ order }: { order: Order }) {
   const delivery = order.method === 'Giao tận nơi'
   const staff = useStaff()
   const canOpenCustomer = Boolean(order.customerId) && staff?.role !== 'DELIVERY_STAFF'
+  const note = visibleNote(order.note)
   const place = [order.address, order.floor ? `lầu ${order.floor} (thang bộ)` : '', order.area].filter(Boolean).join(' · ')
   return (
     <section className="af-order-party" aria-label="Người nhận">
@@ -53,6 +55,7 @@ export function OrderParty({ order }: { order: Order }) {
       {delivery && place && (
         <p>
           {place}
+          {'\u2060'}
           <MapLink address={[order.address, order.area].filter(Boolean).join(', ')} />
         </p>
       )}
@@ -61,9 +64,10 @@ export function OrderParty({ order }: { order: Order }) {
           <span>Hẹn giao</span> {formatDeliveryWindow(order.appointment, order.appointmentUntil)}
         </p>
       )}
-      {order.note && (
-        <p>
-          <span>Ghi chú</span> {order.note}
+      {note && (
+        <p className="af-pre-line">
+          <span>Ghi chú</span>
+          {note}
         </p>
       )}
     </section>

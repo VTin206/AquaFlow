@@ -155,7 +155,7 @@ export function WaitingOrdersCard({ orders, loading, selected, onSelect, onCreat
             {
               title: 'Phường',
               key: 'area',
-              width: 180,
+              width: 165,
               // Một dòng; tên dài thì cắt và hiện đủ khi rê chuột.
               ellipsis: { showTitle: true },
               render: (_, order) => order.area ?? <Typography.Text type="secondary">—</Typography.Text>,
@@ -171,7 +171,7 @@ export function WaitingOrdersCard({ orders, loading, selected, onSelect, onCreat
             {
               title: 'Cần thu',
               dataIndex: 'due',
-              width: 130,
+              width: 145,
               align: 'right',
               render: (due: number | null) => (due === null ? 'Thu một phần' : <Money value={due} tone={dueTone(due)} />),
             },

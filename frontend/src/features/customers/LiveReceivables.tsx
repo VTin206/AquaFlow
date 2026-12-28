@@ -134,7 +134,7 @@ export function LiveReceivables() {
             size="small"
             dataSource={orders.data}
             pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
-            scroll={{ x: 560 }}
+            scroll={narrow ? undefined : { x: 560 }}
             locale={{ emptyText: 'Không có đơn nào còn phải thu hoặc cần hoàn.' }}
             columns={[
               {
@@ -146,11 +146,27 @@ export function LiveReceivables() {
                 ),
               },
               { title: 'Đã thu', dataIndex: 'paid', render: (value: number) => <Money value={value} />, align: 'right' },
-              { title: 'Còn phải thu', dataIndex: 'due', render: amount('due'), align: 'right' },
-              { title: 'Cần hoàn', dataIndex: 'refundDue', render: amount('refund'), align: 'right' },
+              {
+                title: 'Còn phải thu',
+                dataIndex: 'due',
+                align: 'right',
+                render: (due: number, item) => (
+                  <>
+                    {amount('due')(due)}
+                    {narrow && item.refundDue > 0 && (
+                      <div>
+                        <Money value={item.refundDue} tone="refund" prefix="Hoàn " />
+                      </div>
+                    )}
+                  </>
+                ),
+              },
+              { title: 'Cần hoàn', dataIndex: 'refundDue', render: amount('refund'), align: 'right', responsive: ['md'] },
               {
                 title: 'Thao tác',
                 key: 'actions',
+                // Điện thoại: bấm mã đơn để xem, như bảng công nợ bên ngoài.
+                responsive: ['md'],
                 width: 112,
                 align: 'center' as const,
                 render: (_, item) => <ViewButton subject={`đơn ${item.orderCode}`} onClick={() => setOrderId(item.orderId)} />,

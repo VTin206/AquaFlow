@@ -3,7 +3,7 @@ export const modalWidth = { small: 600, medium: 760, large: 960 } as const
 
 /** Thân hộp thoại tự cuộn để nút và tổng tiền ở thanh dưới luôn nhìn thấy. */
 export const modalScrollBody = {
-  body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto', overflowX: 'hidden', paddingRight: 8 },
+  body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto', overflowX: 'hidden', paddingRight: 8, marginRight: -8 },
 } as const
 
 /** Hộp thoại danh mục (loại sản phẩm, loại vỏ): vừa một hàng tìm kiếm, bộ lọc và nút thêm. */

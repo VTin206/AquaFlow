@@ -292,7 +292,6 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
         size="small"
         dataSource={data.types.filter((t) => t.held !== 0)}
         pagination={false}
-        scroll={{ x: 400 }}
         locale={{ emptyText: 'Khách không giữ vỏ nào.' }}
         columns={[
           { title: 'Loại vỏ', dataIndex: 'name' },
@@ -307,7 +306,7 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
         size="small"
         dataSource={data.entries}
         pagination={{ pageSize: 8, hideOnSinglePage: true }}
-        scroll={{ x: 650 }}
+        scroll={{ x: 780 }}
         locale={{ emptyText: 'Chưa có giao dịch vỏ hoặc tiền cọc.' }}
         columns={[
           { title: 'Thời điểm', dataIndex: 'at', width: 140, render: (value) => dayjs(value).format('HH:mm DD/MM/YYYY') },
@@ -322,7 +321,7 @@ export function LiveBottleLedger({ customerId }: { customerId: number | string }
           },
           { title: 'Vỏ', dataIndex: 'bottles', align: 'right', width: 70, render: (value: number) => signed(value, String) },
           { title: 'Tiền cọc', dataIndex: 'deposit', align: 'right', width: 120, render: (value: number) => signed(value, currency) },
-          { title: 'Người ghi', dataIndex: 'actor' },
+          { title: 'Người ghi', dataIndex: 'actor', width: 150 },
           // Chỉ dòng ghi qua sổ (id dạng UUID) mới hủy được; dòng đã hủy, dòng hủy và dòng do chuyến giao ghi thì không.
           ...(canVoid
             ? [

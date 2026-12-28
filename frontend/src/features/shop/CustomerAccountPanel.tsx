@@ -245,7 +245,9 @@ export function CustomerAccountPanel() {
               <li key={address.id}>
                 <div>
                   <strong>
-                    {address.recipientName} · {formatPhone(address.recipientPhone)} {address.isDefault && <Tag color="blue">Mặc định</Tag>}
+                    {address.recipientName}
+                    {'\u00a0'}· <span className="af-nowrap">{formatPhone(address.recipientPhone)}</span>{' '}
+                    {address.isDefault && <Tag color="blue">Mặc định</Tag>}
                   </strong>
                   <span>
                     {address.addressLine}, {address.area}

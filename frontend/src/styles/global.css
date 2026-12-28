@@ -46,6 +46,8 @@ body {
   font-size: var(--af-fs-base);
   margin: 0;
   -webkit-font-smoothing: antialiased;
+  /* Tránh để một chữ mồ côi ở dòng cuối (ví dụ "lít"). */
+  text-wrap: pretty;
 }
 
 /* ---------- Khung ứng dụng ---------- */
@@ -860,6 +862,10 @@ body {
   font-size: var(--af-fs-sm);
   white-space: normal;
 }
+/* Năm nhóm đơn trên điện thoại: bớt lề ngang để tên nhóm không vỡ thành ba dòng. */
+.af-order-groups .ant-segmented-item-label:has(.af-order-group) {
+  padding-inline: 2px;
+}
 .af-global-search ul {
   display: grid;
   gap: 2px;
@@ -1080,6 +1086,9 @@ body {
 .af-nowrap {
   white-space: nowrap;
 }
+.af-pre-line {
+  white-space: pre-line;
+}
 /* Mã chứng từ dài trong ô hẹp: cắt bằng "…", rê chuột xem đủ. */
 .af-ref-link.ant-btn {
   max-width: 100%;
@@ -1120,6 +1129,20 @@ body {
 .af-table-flush .ant-pagination {
   padding-inline: 20px;
 }
+/* Điện thoại: nút trang sát nhau hơn để nút "trang sau" không rớt lẻ xuống dòng. */
+@media (max-width: 575px) {
+  .af-data-table .ant-pagination {
+    padding-inline: 12px;
+  }
+  .af-data-table .ant-pagination .ant-pagination-item,
+  .af-data-table .ant-pagination .ant-pagination-prev,
+  .af-data-table .ant-pagination .ant-pagination-next,
+  .af-data-table .ant-pagination .ant-pagination-jump-next,
+  .af-data-table .ant-pagination .ant-pagination-jump-prev {
+    margin-inline-end: 2px;
+    min-width: 32px;
+  }
+}
 
 .af-cell-stack {
   min-width: 0;
@@ -1128,6 +1151,9 @@ body {
   color: var(--af-text-strong);
   display: block;
   font-weight: 500;
+}
+.af-cell-stack > strong {
+  display: block;
 }
 .af-cell-stack > small {
   color: var(--af-text-tertiary);
@@ -1221,6 +1247,22 @@ body {
 .af-dash-revenue .af-card {
   height: 100%;
 }
+/* Thẻ hẹp: vòng nhỏ lại, tên sản phẩm được hai dòng nên đọc đủ thay vì "Nước…". */
+.af-dash-revenue .af-share-chart-pie {
+  flex-basis: 160px;
+  width: 160px;
+}
+.af-dash-revenue .af-share-chart-total {
+  padding: 0 36px;
+}
+.af-dash-revenue .af-share-chart-legend span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.3;
+  white-space: normal;
+}
 .af-dash-tasks,
 .af-dash-shipping {
   list-style: none;
@@ -1273,7 +1315,7 @@ body {
 }
 .af-dash-shipping li {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 82px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 10px 0;
@@ -1516,6 +1558,23 @@ body {
 .af-bar-column:last-child .af-bar-label {
   right: 0;
 }
+/* Điện thoại: thứ và ngày xếp hai dòng để bảy nhãn không đè lên nhau. */
+@media (max-width: 575px) {
+  .af-bar-chart {
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+  .af-bar-column .af-bar-label {
+    bottom: auto;
+    font-size: var(--af-fs-xs);
+    left: 0;
+    line-height: 1.25;
+    right: 0;
+    text-align: center;
+    top: calc(100% + 6px);
+    white-space: normal;
+  }
+}
 
 /* ---------- Sản phẩm ---------- */
 .af-catalog-heading,
@@ -1632,6 +1691,22 @@ body {
 }
 .af-product-footer .af-money {
   font-weight: 800;
+}
+/* Hai thẻ một hàng trên điện thoại: đơn vị tính nhỏ lại để giá dài không tràn khỏi thẻ. */
+@media (max-width: 575px) {
+  .af-product-footer .af-money .ant-typography {
+    font-size: var(--af-fs-xs);
+  }
+  .af-product-footer .af-money {
+    font-size: var(--af-fs-sm);
+  }
+}
+/* Nội dung dài hơn chỗ trống bên phải nhãn thì xuống hàng dưới, không bị ép thành cột hẹp. */
+.af-settings-card .ant-descriptions-item-container {
+  flex-wrap: wrap;
+}
+.af-settings-card .ant-descriptions-item-container > .ant-descriptions-item-content {
+  flex: 0 1 auto;
 }
 .af-product-footer .af-money .ant-typography {
   font-weight: 400;
@@ -1973,6 +2048,7 @@ body {
   margin-left: 4px;
 }
 .af-board-row .af-cell-stack > small {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2002,7 +2078,8 @@ body {
 }
 @media (max-width: 767px) {
   .af-board-row {
-    grid-template-columns: 72px minmax(0, 1fr) auto;
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    gap: 4px 12px;
   }
   .af-board-row > :nth-child(3) {
     grid-column: 2 / 3;
@@ -2157,6 +2234,10 @@ body {
 .af-form-section:first-child > .af-form-section-title {
   margin-top: 0;
 }
+/* Khối dán tin nhắn cách nhóm "Khách hàng" ngay dưới như các nhóm khác. */
+.af-intake-message {
+  margin-bottom: 20px;
+}
 .af-order-line-form {
   align-items: start;
   display: grid;
@@ -2274,6 +2355,15 @@ body {
 .ant-table-wrapper.af-table-dense .ant-table-tbody > tr > td:not(:first-child),
 .ant-table-wrapper.af-table-dense .ant-table-tbody > tr > td:not(:first-child) * {
   white-space: nowrap;
+}
+.ant-table-wrapper.af-table-dense .ant-table-tbody > tr > td:not(:first-child) .af-cell-clamp {
+  /* Ô chữ dài được hai dòng rồi mới "…", không bị cắt ngang chữ. */
+  white-space: normal;
+}
+/* Bảng nhiều cột ngắn: thu khoảng cách giữa các cột để cột cuối không bị khuất. */
+.ant-table-wrapper.af-table-snug .ant-table .ant-table-thead > tr > th:not(:first-child),
+.ant-table-wrapper.af-table-snug .ant-table .ant-table-tbody > tr > td:not(:first-child) {
+  padding-inline: 8px;
 }
 .ant-table-wrapper.af-table-dense .ant-table-tbody .ant-btn {
   height: 28px;
@@ -2751,6 +2841,7 @@ body {
   color: var(--af-text-tertiary);
 }
 .af-modal-total strong {
+  white-space: nowrap;
   color: var(--af-text-strong);
   font-size: var(--af-fs-xl);
   font-variant-numeric: tabular-nums;
@@ -3555,6 +3646,7 @@ html:has(.af-shell) body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-left: auto;
   max-width: 100%;
 }
 .af-staff-filters > .ant-select {

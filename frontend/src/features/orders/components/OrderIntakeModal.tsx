@@ -217,11 +217,11 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
   const isNewPhone = !customer && !lastOrder && phoneDigits(typed).length >= 10
   const customerFacts = customer
     ? [
-      customerCode(customer),
-      `${customer.orders} đơn`,
-      `đang giữ ${customer.bottlesHeld} vỏ`,
-      ...(customer.debt > 0 ? [`còn nợ ${currency(customer.debt)}`] : []),
-    ].join(' · ')
+        customerCode(customer),
+        `${customer.orders} đơn`,
+        `đang giữ ${customer.bottlesHeld} vỏ`,
+        ...(customer.debt > 0 ? [`còn nợ ${currency(customer.debt)}`] : []),
+      ].join(' · ')
     : ''
 
   return (
@@ -267,13 +267,13 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
             editing
               ? intakeValuesOf(editing)
               : {
-                phone: defaultCustomer?.phone,
-                customer: defaultCustomer?.name,
-                method: 'Giao tận nơi',
-                channel: 'Điện thoại',
-                stairFloor: 0,
-                lines: [{ quantity: 1 }],
-              }
+                  phone: defaultCustomer?.phone,
+                  customer: defaultCustomer?.name,
+                  method: 'Giao tận nơi',
+                  channel: 'Điện thoại',
+                  stairFloor: 0,
+                  lines: [{ quantity: 1 }],
+                }
           }
           // Lỗi nằm ở phần đang thu gọn thì mở ra để nhân viên thấy.
           onFinishFailed={() => setEditingFor(customer?.id)}
@@ -312,46 +312,48 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
         >
           {canPasteMessage && (
             <FormSection title="Nhập từ tin nhắn">
-              {!showMessageInput ? (
-                <Button onClick={() => setShowMessageInput(true)}>Dán tin nhắn</Button>
-              ) : (
-                <>
-                  <Form.Item label="Tin nhắn đặt hàng" htmlFor="manual-order-message" style={{ marginBottom: 12 }}>
-                    <TextArea
-                      id="manual-order-message"
-                      value={pastedMessage}
-                      onChange={(event) => setPastedMessage(event.target.value)}
-                      placeholder="Dán nội dung đặt hàng của khách"
-                      maxLength={2000}
-                      rows={3}
-                    />
-                  </Form.Item>
-                  {preview.error && <Alert type="error" showIcon title={preview.error.message} style={{ marginBottom: 12 }} />}
-                  <Button
-                    type="primary"
-                    loading={preview.isPending}
-                    disabled={!pastedMessage.trim() || loadingProducts}
-                    onClick={fillFromMessage}
-                  >
-                    Phân tích và điền form
-                  </Button>
-                </>
-              )}
-              {previewWarnings.length > 0 && (
-                <Alert
-                  type="warning"
-                  showIcon
-                  title="Cần kiểm tra trước khi tạo đơn"
-                  description={
-                    <ul>
-                      {previewWarnings.map((warning, index) => (
-                        <li key={index}>{warning}</li>
-                      ))}
-                    </ul>
-                  }
-                  style={{ marginTop: 12 }}
-                />
-              )}
+              <div className="af-intake-message">
+                {!showMessageInput ? (
+                  <Button onClick={() => setShowMessageInput(true)}>Dán tin nhắn</Button>
+                ) : (
+                  <>
+                    <Form.Item label="Tin nhắn đặt hàng" htmlFor="manual-order-message" style={{ marginBottom: 12 }}>
+                      <TextArea
+                        id="manual-order-message"
+                        value={pastedMessage}
+                        onChange={(event) => setPastedMessage(event.target.value)}
+                        placeholder="Dán nội dung đặt hàng của khách"
+                        maxLength={2000}
+                        rows={3}
+                      />
+                    </Form.Item>
+                    {preview.error && <Alert type="error" showIcon title={preview.error.message} style={{ marginBottom: 12 }} />}
+                    <Button
+                      type="primary"
+                      loading={preview.isPending}
+                      disabled={!pastedMessage.trim() || loadingProducts}
+                      onClick={fillFromMessage}
+                    >
+                      Phân tích và điền form
+                    </Button>
+                  </>
+                )}
+                {previewWarnings.length > 0 && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    title="Cần kiểm tra trước khi tạo đơn"
+                    description={
+                      <ul>
+                        {previewWarnings.map((warning, index) => (
+                          <li key={index}>{warning}</li>
+                        ))}
+                      </ul>
+                    }
+                    style={{ marginTop: 12 }}
+                  />
+                )}
+              </div>
             </FormSection>
           )}
           {customersQuery.isError && (
@@ -554,11 +556,11 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                                   options={[
                                     ...(keepLegacy
                                       ? [
-                                        {
-                                          value: 'legacy',
-                                          label: `Giữ giờ cũ ${withWindowEnd(legacy.format('HH:mm'), legacyUntil?.toISOString())}`,
-                                        },
-                                      ]
+                                          {
+                                            value: 'legacy',
+                                            label: `Giữ giờ cũ ${withWindowEnd(legacy.format('HH:mm'), legacyUntil?.toISOString())}`,
+                                          },
+                                        ]
                                       : []),
                                     ...DELIVERY_SLOTS.map((slot) => ({
                                       value: slot.key,
@@ -613,7 +615,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                                 {
                                   validator: (_, value) =>
                                     value === undefined ||
-                                      lines.filter((line, other) => other !== field.name && line?.productId === value).length === 0
+                                    lines.filter((line, other) => other !== field.name && line?.productId === value).length === 0
                                       ? Promise.resolve()
                                       : Promise.reject(new Error('Sản phẩm đã có ở dòng khác; tăng số lượng thay vì thêm dòng.')),
                                 },

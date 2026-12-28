@@ -58,9 +58,7 @@ export function ArticlesPage() {
     const ok = await confirm({
       title: `Xóa bài "${article.title}"?`,
       content: (
-        <p>
-          Bài bị xóa hẳn, link {shopPath(article)} không mở được nữa. Muốn giữ lại để đăng sau thì sửa bài và chuyển về bản nháp.
-        </p>
+        <p>Bài bị xóa hẳn, link {shopPath(article)} không mở được nữa. Muốn giữ lại để đăng sau thì sửa bài và chuyển về bản nháp.</p>
       ),
       okText: 'Xóa bài',
       danger: true,
@@ -94,11 +92,11 @@ export function ArticlesPage() {
           />
           <Table<Article>
             rowKey="id"
-            className="af-article-table"
+            className="af-article-table af-table-snug"
             tableLayout="fixed"
             loading={query.isPending}
             dataSource={rows}
-            scroll={{ x: 854 }}
+            scroll={{ x: 800 }}
             locale={{ emptyText: 'Chưa có bài viết nào.' }}
             columns={[
               {
@@ -114,7 +112,7 @@ export function ArticlesPage() {
                   </div>
                 ),
               },
-              { title: 'Loại', dataIndex: 'kind', width: 124, render: (kind: ArticleKind) => kindLabels[kind] },
+              { title: 'Loại', dataIndex: 'kind', width: 100, render: (kind: ArticleKind) => kindLabels[kind] },
               {
                 title: 'Trạng thái',
                 dataIndex: 'published',
@@ -127,11 +125,11 @@ export function ArticlesPage() {
                 width: 120,
                 render: (value: string | null) => (value ? articleDate(value) : '—'),
               },
-              { title: 'Sửa lần cuối', dataIndex: 'updatedAt', width: 140, render: (value: string) => relativeDateTime(value) },
+              { title: 'Sửa lần cuối', dataIndex: 'updatedAt', width: 115, render: (value: string) => relativeDateTime(value) },
               {
                 title: 'Thao tác',
                 key: 'actions',
-                width: 170,
+                width: 156,
                 align: 'center' as const,
                 render: (_, article) => (
                   <Space size={4}>

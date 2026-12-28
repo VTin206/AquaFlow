@@ -49,4 +49,12 @@ export function checkoutNote(place: DeliveryPlace, payment: PaymentChoice, note?
 }
 
 /** Khách đã báo chưa có vỏ khi đặt đơn này (đọc lại từ ghi chú do checkoutNote ghi). */
+/** Ghi chú để hiện: backend tự thêm dòng số tầng, giao tầng trệt (0) thì dòng đó không cần hiện. */
+export const visibleNote = (note?: string | null) =>
+  (note ?? '')
+    .split('\n')
+    .filter((line) => line.trim() !== 'Số tầng đi thang bộ: 0')
+    .join('\n')
+    .trim()
+
 export const wantsShellDeposit = (note?: string | null) => Boolean(note?.includes(DEPOSIT_NOTE))

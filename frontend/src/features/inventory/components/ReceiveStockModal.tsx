@@ -393,7 +393,7 @@ function ReceiptDialog({ open, onClose, defaultProductId, defaultLines, receipt 
                           <Col xs={8} md={5}>
                             <Form.Item
                               name={[field.name, 'costPrice']}
-                              label="Giá vốn / đơn vị"
+                              label="Giá vốn"
                               rules={[
                                 { required: true, message: 'Nhập giá.' },
                                 { type: 'integer', min: 0 },
