@@ -142,7 +142,7 @@ export function Sidebar({ onNavigate, collapsed = false, onToggleCollapse }: Sid
         <p>Quy trình một đơn giao hàng:</p>
         <ol className="af-help-steps">
           <li>
-            <strong>Đơn hàng:</strong> tạo đơn hoặc nhận đơn từ trang khách, xác nhận rồi chuẩn bị hàng.
+            <strong>Đơn hàng:</strong> tạo đơn hoặc nhận đơn từ trang khách, đủ hàng thì đơn tự xác nhận.
           </li>
           <li>
             <strong>Giao hàng:</strong> xếp đơn vào chuyến, xuất kho và theo dõi chuyến.

@@ -10,7 +10,7 @@ All endpoints require a Bearer JWT. `ADMIN` and `SALES_STAFF` manage trips. `DEL
 - `GET /api/v1/delivery/trips` lists all trips to store staff and only the signed-in driver's trips to delivery staff.
 - `GET /api/v1/delivery/trips/{id}` returns a trip after checking driver ownership.
 - `PUT /api/v1/delivery/trips/{id}/driver` assigns an active delivery driver.
-- `POST /api/v1/delivery/trips/{id}/orders` assigns a `DELIVERY` order in `PREPARING`:
+- `POST /api/v1/delivery/trips/{id}/orders` assigns a `CONFIRMED` `DELIVERY` order and moves it to `PREPARING`:
 
 ```json
 { "orderId": 123 }

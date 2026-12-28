@@ -22,7 +22,7 @@ Base `/api/v1/delivery`.
 | GET | `/trips/{id}` | Chi tiết chuyến, đơn, hàng theo lô và biên bản đối soát |
 | PATCH | `/trips/{id}` | `{status: "CANCELLED"}`; chỉ hủy chuyến `CREATED` |
 | PUT | `/trips/{id}/driver` | `{driverId}`; tài xế phải active và có role DELIVERY_STAFF |
-| POST | `/trips/{id}/orders` | `{orderId}`; gán đơn DELIVERY đang PREPARING, `201` + `Location` |
+| POST | `/trips/{id}/orders` | `{orderId}`; gán đơn DELIVERY đã CONFIRMED (tự chuyển sang PREPARING), `201` + `Location` |
 | POST | `/trips/{id}/dispatch` | Dispatch lần lượt từng Assignment active; mỗi Assignment có transaction riêng |
 | POST | `/trips/{id}/orders/{orderId}/dispatch` | Dispatch đúng Assignment này, độc lập với các đơn khác trong Trip; `201` + `Location` |
 | GET | `/trips/{id}/orders/{orderId}` | Chi tiết đơn trong chuyến |
@@ -34,7 +34,7 @@ Base `/api/v1/delivery`.
 | PUT | `/trips/{id}/settlement` | Ghi biên bản đối soát một lần, kết thúc chuyến |
 | GET | `/trips/{id}/settlement` | Biên bản đối soát (`404` nếu chưa có) |
 | GET | `/drivers` | Tài xế đang hoạt động; chỉ ADMIN |
-| GET | `/available-orders` | Đơn DELIVERY đang PREPARING hoặc đủ điều kiện redelivery sau kiểm nhận; chỉ ADMIN/SALES_STAFF |
+| GET | `/available-orders` | Đơn DELIVERY đã giữ hàng (CONFIRMED, PREPARING) chưa thuộc chuyến nào hoặc đủ điều kiện redelivery sau kiểm nhận; chỉ ADMIN/SALES_STAFF |
 
 Kết quả giao:
 
@@ -59,14 +59,14 @@ Biên bản ghi số liệu bàn giao thực tế, chưa thay thế module thanh
 ## Trạng thái và tồn kho
 
 - Chuyến: `CREATED → IN_PROGRESS → COMPLETED`; `CREATED → CANCELLED`.
-- Chỉ xếp đơn `DELIVERY` đang `PREPARING` vào Trip `CREATED`; một đơn không được có Assignment hoạt động thứ hai.
+- Chỉ xếp đơn `DELIVERY` đã `CONFIRMED` vào Trip `CREATED`; đơn tự chuyển sang `PREPARING` khi lên chuyến (đơn cũ đang `PREPARING` vẫn xếp được); một đơn không được có Assignment hoạt động thứ hai.
 - Chỉ Dispatch khi Trip có nhân viên phụ trách đang hoạt động. Endpoint Trip-wide gọi từng Assignment bằng transaction riêng.
 - Dispatch riêng Assignment yêu cầu chính đơn đó đang `PREPARING` và Assignment thuộc Trip mục tiêu, active; thất bại ở Assignment khác không rollback đơn đã Dispatch trước đó.
 - API Dispatch theo đơn cũng kiểm tra Assignment hoạt động, Trip `CREATED` và tài xế hợp lệ; không thể xuất DELIVERY trước khi gán Trip.
 - Khởi hành yêu cầu nhân viên phụ trách active, có đơn và mọi đơn đã Dispatch. Chi tiết hàng lấy từ phiếu xuất gốc; không trừ tồn lần nữa.
 - Giao thành công: đơn `DELIVERED`, ghi thời gian nhận và số hàng đã giao; thanh toán giữ nguyên.
 - Giao thất bại: giữ `OUT_FOR_DELIVERY`, bật `delivery_failed`, lưu lý do. Có thể ghi lần giao tiếp trên cùng chuyến.
-- Hủy Trip trước Dispatch giải phóng Assignment, giữ đơn `PREPARING` để điều phối lại.
+- Hủy Trip hoặc bỏ đơn khỏi Trip trước Dispatch giải phóng Assignment và đưa đơn về `CONFIRMED`, vẫn giữ hàng, để sửa hoặc điều phối lại.
 - Đơn giao thất bại chỉ được xếp giao lại sau khi kho nhận và kiểm tra hàng hoàn; hàng bán được cần reservation mới, lịch sử Dispatch cũ được giữ nguyên.
 - Các thao tác ghi khóa chuyến; thêm đơn còn khóa đơn. Unique index ngăn một đơn xuất hiện ở hai chuyến hoạt động.
 

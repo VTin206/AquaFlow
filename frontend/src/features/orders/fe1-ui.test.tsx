@@ -158,7 +158,7 @@ beforeEach(() => {
 
 describe('counter handover', () => {
   const staff = { name: 'Sales', email: 'sales@test.com', role: 'SALES_STAFF' }
-  const counter: LiveOrder = { ...order, channel: 'COUNTER', fulfillmentType: 'COUNTER' }
+  const counter: LiveOrder = { ...order, channel: 'COUNTER', fulfillmentType: 'COUNTER', status: 'CONFIRMED' }
   const receipt: DispatchReceipt = {
     id: 1,
     orderId: 12,
@@ -167,9 +167,9 @@ describe('counter handover', () => {
     orderStatus: 'DELIVERED',
     items: [],
   }
-  const show = (value = counter, role = 'SALES_STAFF') => {
+  const show = (value = counter, role = 'SALES_STAFF', history: unknown[] = []) => {
     vi.mocked(orderApi.detail).mockResolvedValue(value)
-    vi.mocked(orderDeliveryHistory).mockResolvedValue([])
+    vi.mocked(orderDeliveryHistory).mockResolvedValue(history as Awaited<ReturnType<typeof orderDeliveryHistory>>)
     render(
       <Providers user={{ ...staff, role }}>
         <LiveOrderDetails id={12} onClose={vi.fn()} />
@@ -206,7 +206,7 @@ describe('counter handover', () => {
     expect(orderApi.updateStatus).not.toHaveBeenCalled()
   }, 15000)
 
-  it('shows an API failure and keeps a preparing order available to retry', async () => {
+  it('shows an API failure and keeps the order available to retry', async () => {
     vi.mocked(dispatchApi.create).mockRejectedValue(new ApiError(409, 'Lô hàng đã hết hạn'))
     show(counter, 'ADMIN')
     fireEvent.click(await screen.findByRole('button', { name: /Bàn giao tại quầy/ }))
@@ -228,17 +228,32 @@ describe('counter handover', () => {
     expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull()
   })
 
-  it.each(['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'] as const)('does not offer handover for %s', async (status) => {
+  it('still hands over an old order left in PREPARING', async () => {
+    show({ ...counter, status: 'PREPARING' })
+    expect(await screen.findByRole('button', { name: /Bàn giao tại quầy/ })).toBeTruthy()
+  })
+
+  it.each(['PENDING', 'DELIVERED', 'CANCELLED'] as const)('does not offer handover for %s', async (status) => {
     show({ ...counter, status })
     await screen.findByText('Đơn ORDER-12')
     expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull()
   })
 
   it('keeps delivery orders on the trip workflow', async () => {
-    show(order)
+    show({ ...order, status: 'CONFIRMED' })
     // Đơn giao tận nơi được chuyển sang màn hình quản lý chuyến, không bàn giao tại quầy.
     expect(await screen.findByRole('button', { name: 'Xếp chuyến' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Bàn giao tại quầy/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Bàn giao tại quầy|Chuẩn bị hàng/ })).toBeNull()
+  })
+
+  it('opens the trip once the delivery order is on one that has not left', async () => {
+    show(order, 'SALES_STAFF', [
+      { trip: { id: 31, status: 'CREATED', orders: [] }, assignment: { orderId: 12, latestAttempt: null }, attempts: [] },
+    ])
+    const button = await screen.findByRole('button', { name: 'Xem chuyến' })
+    expect(button.closest('a')?.getAttribute('href')).toBe('/delivery?tripId=31')
+    expect(screen.getByText('Đã xếp chuyến, chờ khởi hành')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Xếp chuyến' })).toBeNull()
   })
 
   it.each(['CUSTOMER', 'DELIVERY_STAFF'])('does not offer handover to %s', (role) => {

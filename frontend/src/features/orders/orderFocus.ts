@@ -7,7 +7,7 @@ export type OrderFocus = { tone: 'action' | 'alert' | 'waiting' | 'done' | 'mute
 export function liveOrderFocus(
   order: Pick<LiveOrder, 'status' | 'fulfillmentType' | 'paymentStatus'>,
   failureReason?: string | null,
-  /** Đơn đang giao mà không thuộc chuyến nào, ví dụ đơn xuất kho từ trước khi có chuyến giao. */
+  /** Đơn chờ giao hoặc đang giao mà không nằm trên chuyến nào, ví dụ đơn xuất kho từ trước khi có chuyến giao. */
   withoutTrip = false,
 ): OrderFocus {
   const open = !['DELIVERED', 'COMPLETED', 'CANCELLED'].includes(order.status)
@@ -18,10 +18,12 @@ export function liveOrderFocus(
     case 'PENDING':
       return { tone: 'action', title: 'Cần xác nhận đơn', description: 'Kiểm tra thông tin với khách rồi xác nhận để giữ hàng trong kho.' }
     case 'CONFIRMED':
-      return { tone: 'action', title: 'Cần soạn hàng', description: 'Hàng đã được giữ trong kho.' }
     case 'PREPARING':
+      if (order.fulfillmentType === 'DELIVERY' && order.status === 'PREPARING' && !withoutTrip) {
+        return { tone: 'waiting', title: 'Đã xếp chuyến, chờ khởi hành' }
+      }
       return order.fulfillmentType === 'DELIVERY'
-        ? { tone: 'action', title: 'Cần xếp vào chuyến giao', description: 'Quản lý xuất kho cả chuyến ở trang Giao hàng.' }
+        ? { tone: 'action', title: 'Cần xếp vào chuyến giao', description: 'Hàng đã được giữ trong kho.' }
         : { tone: 'action', title: 'Chờ bàn giao tại quầy', description: 'Kiểm tra đủ hàng rồi xác nhận bàn giao khi khách nhận hàng.' }
     case 'OUT_FOR_DELIVERY':
       if (withoutTrip) {

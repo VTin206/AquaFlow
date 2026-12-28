@@ -27,16 +27,7 @@ import { OrderIntakeModal } from '@/features/orders/components/OrderIntakeModal'
 import { Pencil } from 'lucide-react'
 import { tripLabels } from '@/features/delivery/deliveryApi'
 import { catalogApi } from './catalogApi'
-import {
-  canCancel,
-  canConfirm,
-  canPrepare,
-  confirmOrderHint,
-  orderApi,
-  paymentStatusLabels,
-  channelLabels,
-  paymentMethodLabels,
-} from './orderApi'
+import { canCancel, canConfirm, confirmOrderHint, orderApi, paymentStatusLabels, channelLabels, paymentMethodLabels } from './orderApi'
 import { explainStockShortage } from './stockShortage'
 import { invalidateLiveData } from './invalidateLiveData'
 import { canDispatch, canHandover, dispatchApi } from './dispatchApi'
@@ -101,16 +92,12 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
   })
   const { allowed: canSeeTrips, query: trips } = useOrderDeliveryHistory(id)
   const update = useMutation({
-    mutationFn: (status: 'CONFIRMED' | 'PREPARING' | 'CANCELLED') =>
+    mutationFn: (status: 'CONFIRMED' | 'CANCELLED') =>
       orderApi.updateStatus(id, status).catch((error) => explainStockShortage(error, queryClient)),
     onSuccess: (order) => {
       void invalidateLiveData(queryClient)
       message.success(
-        order.status === 'CONFIRMED'
-          ? `Đã xác nhận đơn ${order.orderCode} và giữ hàng trong kho.`
-          : order.status === 'PREPARING'
-            ? `Đơn ${order.orderCode} chuyển sang "Đang chuẩn bị".`
-            : `Đã hủy đơn ${order.orderCode}.`,
+        order.status === 'CONFIRMED' ? `Đã xác nhận đơn ${order.orderCode} và giữ hàng trong kho.` : `Đã hủy đơn ${order.orderCode}.`,
       )
     },
     // Đơn có thể đã đổi trạng thái ở nơi khác (409): tải lại để hiện trạng thái mới.
@@ -147,6 +134,8 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
   const canPrint = Boolean(catalog.data && settings && payments.data)
   const lastAttempt = trips.data?.at(-1)?.assignment.latestAttempt
   const lastTrip = trips.data?.at(-1)?.trip
+  /** Chuyến chưa khởi hành đang chở đơn này. */
+  const waitingTrip = order?.status === 'PREPARING' && lastTrip?.status === 'CREATED' ? lastTrip : undefined
 
   const moreItems: MenuProps['items'] =
     viewOrder && viewOrder.status !== 'Đã hủy'
@@ -201,22 +190,6 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
             Xác nhận đơn
           </Button>
         </Popconfirm>
-      ) : canPrepare(order) ? (
-        <Popconfirm
-          title={`Chuẩn bị hàng cho đơn ${order.orderCode}?`}
-          description={
-            order.fulfillmentType === 'DELIVERY'
-              ? 'Đơn chuyển sang "Đang chuẩn bị" để soạn hàng trước khi xuất giao.'
-              : 'Đơn chuyển sang "Đang chuẩn bị" để soạn hàng cho khách.'
-          }
-          okText="Chuẩn bị"
-          cancelText="Chưa"
-          onConfirm={() => update.mutate('PREPARING')}
-        >
-          <Button type="primary" loading={update.isPending && update.variables === 'PREPARING'} disabled={update.isPending}>
-            Chuẩn bị hàng
-          </Button>
-        </Popconfirm>
       ) : canHandover(order) ? (
         <Popconfirm
           title={`Bàn giao đơn ${order.orderCode} tại quầy?`}
@@ -234,9 +207,9 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
           </Button>
         </Popconfirm>
       ) : canDispatch(order) ? (
-        <Link to="/delivery" onClick={onClose}>
+        <Link to={waitingTrip ? `/delivery?tripId=${waitingTrip.id}` : '/delivery'} onClick={onClose}>
           <Button type="primary" disabled={update.isPending}>
-            Xếp chuyến
+            {waitingTrip ? 'Xem chuyến' : 'Xếp chuyến'}
           </Button>
         </Link>
       ) : null
@@ -448,7 +421,7 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
           ? liveOrderFocus(
               order,
               lastAttempt?.outcome === 'FAILED' ? (lastAttempt.failureReason ?? null) : undefined,
-              order.fulfillmentType === 'DELIVERY' && trips.isSuccess && !trips.data.length,
+              order.fulfillmentType === 'DELIVERY' && trips.isSuccess && (order.status === 'PREPARING' ? !waitingTrip : !trips.data.length),
             )
           : undefined
       }
@@ -466,7 +439,7 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
       sections={moreSections}
       cancelAction={
         <>
-          {/* Đơn web tự xác nhận khi đủ hàng nên đơn đã xác nhận (chưa chuẩn bị) vẫn sửa được; hàng giữ lại theo dòng mới. */}
+          {/* Đơn tự xác nhận khi đủ hàng nên đơn đã xác nhận (chưa lên chuyến) vẫn sửa được; hàng giữ lại theo dòng mới. */}
           {order && canEdit && (order.status === 'PENDING' || order.status === 'CONFIRMED') && (
             <Button type="text" icon={<Pencil size={15} />} disabled={busy} onClick={() => setEditingOrder(true)}>
               Sửa đơn

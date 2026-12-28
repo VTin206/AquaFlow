@@ -50,7 +50,7 @@ type OrderIntakeModalProps = {
   onCreated?: (id: string) => void
   /** Tạo đơn từ hồ sơ khách. */
   defaultCustomer?: Customer
-  /** Sửa đơn chưa chuẩn bị hàng: điền sẵn đơn, khóa kênh và hình thức nhận, lưu đè thay vì tạo mới. */
+  /** Sửa đơn chưa lên chuyến: điền sẵn đơn, khóa kênh và hình thức nhận, lưu đè thay vì tạo mới. */
   editing?: LiveOrder
 }
 
@@ -230,7 +230,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
       title={editing ? `Sửa đơn ${editing.orderCode}` : 'Tiếp nhận đơn hàng'}
       width={modalWidth.large}
       styles={modalScrollBody}
-      okText={editing ? 'Lưu thay đổi' : 'Tạo đơn chờ xác nhận'}
+      okText={editing ? 'Lưu thay đổi' : 'Tạo đơn'}
       cancelText="Hủy"
       okButtonProps={{ disabled: loadingProducts || Boolean(productsError) || preview.isPending }}
       confirmLoading={saving}
@@ -297,8 +297,9 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
             submit.mutate(
               { values, customerId: customer?.id },
               {
-                onSuccess: ({ id, code }) => {
-                  message.success(`Đã tạo đơn ${code}. Đơn đang chờ xác nhận.`)
+                onSuccess: ({ id, code, waiting }) => {
+                  if (waiting) message.warning(`Đã tạo đơn ${code}. Kho chưa đủ hàng nên đơn chờ xác nhận.`)
+                  else message.success(`Đã tạo đơn ${code} và giữ hàng trong kho.`)
                   onClose()
                   onCreated?.(id)
                 },
@@ -681,8 +682,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
                   <TextArea aria-label="Ghi chú" rows={3} maxLength={500} placeholder="Hướng dẫn tìm địa chỉ, lưu ý giao nhận..." />
                 </Form.Item>
                 <p className="af-form-hint">
-                  Đơn mới ở trạng thái chờ xác nhận. Tồn kho được kiểm tra và giữ hàng khi xác nhận đơn.
-                  {' Khách chưa có vỏ để đổi đặt cọc riêng khi nhận hàng, không gộp vào tiền hàng.'}
+                  Khách chưa có vỏ để đổi đặt cọc riêng khi nhận hàng, không gộp vào tiền hàng.
                 </p>
               </FormSection>
             </div>

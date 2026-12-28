@@ -1,9 +1,13 @@
 package com.aquaflow.customer.order;
 
 import com.aquaflow.customer.order.api.dto.GuestOrderCreateRequest;
+import com.aquaflow.customer.order.api.dto.OrderCreateRequest;
 import com.aquaflow.customer.order.api.dto.OrderItemRequest;
 import com.aquaflow.customer.order.api.dto.OrderUpdateRequest;
+import com.aquaflow.customer.order.application.OrderDispatchService;
 import com.aquaflow.customer.order.application.OrderService;
+import com.aquaflow.customer.order.domain.FulfillmentType;
+import com.aquaflow.customer.order.domain.OrderChannel;
 import com.aquaflow.customer.order.domain.OrderStatus;
 import com.aquaflow.shared.api.ConflictException;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +65,25 @@ class WebOrderAutoConfirmPostgresIntegrationTest {
         long id = place(3);
         assertThat(status(id)).isEqualTo(OrderStatus.CONFIRMED);
         assertThat(reserved()).isEqualTo(3);
+    }
+
+    @Autowired OrderDispatchService dispatches;
+
+    @Test void staffOrderConfirmsRightAwayAndACounterOrderIsHandedOverWithoutAPreparingStep() {
+        long staff = jdbc.queryForObject("INSERT INTO users(role_id,full_name,email,password_hash) VALUES "
+                + "((SELECT id FROM roles WHERE code='ADMIN'),'Thu ngân',?,'unused') RETURNING id", Long.class, UUID.randomUUID() + "@auto.test");
+        java.util.function.IntFunction<OrderCreateRequest> counter = quantity -> new OrderCreateRequest(null, OrderChannel.COUNTER,
+                FulfillmentType.COUNTER, "Khách", null, null, null, null, List.of(new OrderItemRequest(productId, quantity)), null);
+        long enough = orders.createForStaff(counter.apply(3), staff).id();
+        long tooMany = orders.createForStaff(counter.apply(3), staff).id(); // chỉ còn 2
+        assertThat(status(enough)).isEqualTo(OrderStatus.CONFIRMED);
+        assertThat(status(tooMany)).isEqualTo(OrderStatus.PENDING);
+        assertThat(reserved()).isEqualTo(3);
+
+        dispatches.create(enough, staff);
+        assertThat(status(enough)).isEqualTo(OrderStatus.DELIVERED);
+        assertThat(jdbc.queryForObject("SELECT on_hand FROM inventory_balances WHERE batch_id = ?", Integer.class, batchId)).isEqualTo(2);
+        assertThatThrownBy(() -> dispatches.create(tooMany, staff)).isInstanceOf(ConflictException.class);
     }
 
     @Test void shortStockWaitsForTheStoreWithoutReservingAnything() {

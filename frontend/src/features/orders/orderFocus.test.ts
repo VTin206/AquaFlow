@@ -10,11 +10,12 @@ const live = (status: Parameters<typeof liveOrderFocus>[0]['status'], fulfillmen
 describe('liveOrderFocus', () => {
   it('asks for the next step while the order needs staff', () => {
     expect(liveOrderFocus(live('PENDING'))).toMatchObject({ tone: 'action', title: 'Cần xác nhận đơn' })
-    expect(liveOrderFocus(live('CONFIRMED'))).toMatchObject({ tone: 'action', title: 'Cần soạn hàng' })
-    expect(liveOrderFocus(live('PREPARING'))).toMatchObject({ tone: 'action', title: 'Cần xếp vào chuyến giao' })
+    expect(liveOrderFocus(live('CONFIRMED'))).toMatchObject({ tone: 'action', title: 'Cần xếp vào chuyến giao' })
+    expect(liveOrderFocus(live('PREPARING'))).toMatchObject({ tone: 'waiting', title: 'Đã xếp chuyến, chờ khởi hành' })
   })
 
   it('does not ask to schedule a trip for counter orders', () => {
+    expect(liveOrderFocus(live('CONFIRMED', 'COUNTER'))).toMatchObject({ tone: 'action', title: 'Chờ bàn giao tại quầy' })
     expect(liveOrderFocus(live('PREPARING', 'COUNTER'))).toMatchObject({ tone: 'action', title: 'Chờ bàn giao tại quầy' })
   })
 

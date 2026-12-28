@@ -291,14 +291,12 @@ export function useCustomerOrders(customerId: string | undefined) {
   })
 }
 
-/** Xác nhận đơn, chuyển đơn sang chuẩn bị hàng; `refresh` làm mới danh sách sau khi xử lý xong một loạt. */
+/** Xác nhận đơn; `refresh` làm mới danh sách sau khi xử lý xong một loạt. */
 export function useOrderStepRequests() {
   const queryClient = useQueryClient()
-  const update = (order: Order, status: 'CONFIRMED' | 'PREPARING'): Promise<unknown> =>
-    orderApi.updateStatus(Number(order.id), status).catch((error) => explainStockShortage(error, queryClient))
   return {
-    confirm: (order: Order) => update(order, 'CONFIRMED'),
-    prepare: (order: Order) => update(order, 'PREPARING'),
+    confirm: (order: Order): Promise<unknown> =>
+      orderApi.updateStatus(Number(order.id), 'CONFIRMED').catch((error) => explainStockShortage(error, queryClient)),
     refresh: () => void invalidateLiveData(queryClient),
   }
 }

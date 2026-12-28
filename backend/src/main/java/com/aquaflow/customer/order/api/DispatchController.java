@@ -21,7 +21,7 @@ public class DispatchController {
     public DispatchController(OrderDispatchService service) { this.service = service; }
 
     @PostMapping
-    @Operation(summary = "Create a full dispatch for a PREPARING order (ADMIN or SALES_STAFF)")
+    @Operation(summary = "Create a full dispatch for an order on a trip or a confirmed counter order (ADMIN or SALES_STAFF)")
     public ResponseEntity<DispatchResponse> create(@PathVariable Long orderId,
                                                    @AuthenticationPrincipal AuthUserDetails principal) {
         var result = service.create(orderId, principal.user().getId());
