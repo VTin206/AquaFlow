@@ -79,6 +79,18 @@ class ShopArticlePostgresIntegrationTest {
     }
 
     @Test
+    void privacyPolicyIsPublicAndListedAfterTheOtherPolicies() throws Exception {
+        assertThat(publicSlugs("POLICY")).containsSubsequence("thanh-toan", "bao-mat");
+        mvc.perform(get("/api/v1/shop-articles/bao-mat"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kind").value("POLICY"))
+                .andExpect(jsonPath("$.title").value("Chính sách bảo mật"))
+                .andExpect(jsonPath("$.icon").value("shield-check"))
+                .andExpect(jsonPath("$.body").value(org.hamcrest.Matchers.startsWith("## Thông tin thu thập\n")))
+                .andExpect(jsonPath("$.body").value(org.hamcrest.Matchers.endsWith("Cập nhật: 29/12/2026")));
+    }
+
+    @Test
     void draftsStayHiddenUntilPublishedAndHidingRemovesThemAgain() throws Exception {
         JsonNode draft = body(send(post(ADMIN_API), adminToken, article("NEWS", "", "Khuyến mãi " + tag, false, null, null))
                 .andExpect(status().isCreated())
