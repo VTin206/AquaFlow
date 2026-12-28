@@ -85,6 +85,30 @@
   line-height: 1.5;
   white-space: pre-wrap;
 }
+/* Sản phẩm trong câu trả lời: mỗi loại một dòng, tên bên trái, giá bên phải. */
+.chat-products {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-products li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--af-border);
+}
+.chat-products li:last-child {
+  border-bottom: 0;
+}
+.chat-products strong {
+  flex: none;
+  white-space: nowrap;
+}
+.chat-products .is-more {
+  color: var(--af-text-secondary);
+}
 .chat-bubble time {
   display: block;
   margin-top: 2px;
@@ -282,6 +306,7 @@ button.chat-draft-row:focus-visible,
 }
 /* Dòng còn thiếu: biểu tượng và chữ cam, không thêm hộp. */
 .chat-draft-row.is-missing > svg,
+.chat-draft-row.is-missing .ant-picker-suffix,
 .chat-draft-row.is-missing .chat-draft-value,
 .chat-draft-row.is-missing .ant-picker-input input::placeholder {
   color: var(--af-warning);
@@ -293,6 +318,18 @@ button.chat-draft-row:focus-visible,
 }
 .draft-slot .ant-picker {
   padding: 0;
+}
+/* Ô giờ giao trông như các dòng khác: không viền khi đang chọn, chữ đổi màu là đủ. */
+.chat-page .draft-slot .ant-picker,
+.chat-page .draft-slot .ant-picker-focused {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  outline: 0;
+}
+.chat-draft-row .draft-slot .ant-picker-focused .ant-picker-input input,
+.chat-draft-row .draft-slot .ant-picker-focused .ant-picker-input input::placeholder {
+  color: var(--af-primary);
 }
 .draft-slot .ant-picker-input input {
   font-weight: 600;

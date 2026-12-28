@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { DatePicker, Radio } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
+import { ChevronRight } from 'lucide-react'
 import {
   DELIVERY_SLOTS,
   slotOf,
@@ -40,6 +41,7 @@ export function DraftDeliverySlot({ at, until, disabled, onChange }: Props) {
       <DatePicker
         aria-label="Ngày và khung giờ giao"
         variant="borderless"
+        suffixIcon={<ChevronRight size={16} aria-hidden />}
         classNames={{ popup: { root: 'draft-slot-popup' } }}
         needConfirm
         inputReadOnly

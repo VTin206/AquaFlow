@@ -8,6 +8,7 @@ import { currency } from '@/shared/utils/format'
 import { isEditable } from './chatDraft'
 import { ChatDraftPanel } from './components/ChatDraftPanel'
 import { ChatSuggestions } from './components/ChatSuggestions'
+import { ShopReply } from './components/ShopReply'
 import { messageOrderApi, type ChatMessage, type OrderDraft } from './messageOrderApi'
 import { useBestSellerIds, useShopProducts } from './shopService'
 import { useChatDraft } from './useChatDraft'
@@ -225,7 +226,7 @@ export function MessageOrderChatPage() {
             )}
             {messages.map((message) => (
               <article key={message.id} className={`chat-bubble ${message.direction === 'INBOUND' ? 'from-customer' : 'from-shop'}`}>
-                <p>{message.content}</p>
+                {message.direction === 'INBOUND' ? <p>{message.content}</p> : <ShopReply content={message.content} />}
                 <time>{clock(message.createdAt)}</time>
               </article>
             ))}
