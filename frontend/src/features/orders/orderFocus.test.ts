@@ -25,7 +25,7 @@ describe('liveOrderFocus', () => {
       title: 'Lần giao gần nhất thất bại',
       description: 'Khách vắng nhà',
     })
-    expect(liveOrderFocus(live('OUT_FOR_DELIVERY'), null).description).toBe('Tài xế không ghi lý do.')
+    expect(liveOrderFocus(live('OUT_FOR_DELIVERY'), null).description).toBe('Chưa ghi lý do.')
   })
 
   it('warns when a dispatched order has no trip to record a result on', () => {

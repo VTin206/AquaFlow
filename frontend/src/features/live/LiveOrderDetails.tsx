@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
@@ -40,7 +40,7 @@ import { useCopyOrderMessage } from '@/features/orders/useCopyOrderMessage'
 import { useOrderDeliveryHistory } from '@/features/orders/useOrderDeliveryHistory'
 import { useSettings } from '@/features/settings/settingsService'
 import { usePrinter } from '@/shared/print/usePrinter'
-import { LiveOrderPayments } from './LiveOrderPayments'
+import { LiveOrderPayments, type OrderPaymentsHandle } from './LiveOrderPayments'
 import { useOrderPayments } from './paymentApi'
 import { LiveOrderReturnModal } from './LiveOrderReturnModal'
 import { useOrderDepositLabel } from './bottleDeposits'
@@ -124,6 +124,7 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
   })
   const busy = update.isPending || handover.isPending
   const printer = usePrinter()
+  const paymentsRef = useRef<OrderPaymentsHandle>(null)
   // Tải sẵn mức cọc theo loại vỏ để phiếu giao in được ngay.
   const depositOf = useOrderDepositLabel()
   const copyMessage = useCopyOrderMessage()
@@ -137,9 +138,15 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
   /** Chuyến chưa khởi hành đang chở đơn này. */
   const waitingTrip = order?.status === 'PREPARING' && lastTrip?.status === 'CREATED' ? lastTrip : undefined
 
+  // Đơn giao chưa xong thu tiền trên chuyến để tính vào đối soát; ghi thu ở đơn chỉ dành cho khách trả trước nên nằm trong menu.
+  const paidOnTrip = order?.fulfillmentType === 'DELIVERY' && ['CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY'].includes(order.status)
+
   const moreItems: MenuProps['items'] =
     viewOrder && viewOrder.status !== 'Đã hủy'
       ? [
+          ...(paidOnTrip && payments.data && payments.data.balance.due > 0
+            ? [{ key: 'collect', label: 'Ghi nhận thu tiền', onClick: () => paymentsRef.current?.collect() }]
+            : []),
           {
             key: 'copy',
             label: 'Sao chép tin nhắn xác nhận',
@@ -271,7 +278,7 @@ export function LiveOrderDetails({ id, onClose }: { id: number; onClose: () => v
             ]
               .filter(Boolean)
               .join(' · ') || undefined,
-          children: <LiveOrderPayments orderId={id} />,
+          children: <LiveOrderPayments ref={paymentsRef} orderId={id} collectInMenu={paidOnTrip} />,
         },
         ...(order.fulfillmentType === 'DELIVERY' && canSeeTrips
           ? [

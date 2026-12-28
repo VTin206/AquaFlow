@@ -246,6 +246,23 @@ describe('counter handover', () => {
     expect(screen.queryByRole('button', { name: /Bàn giao tại quầy|Chuẩn bị hàng/ })).toBeNull()
   })
 
+  it('keeps collecting money in the menu while a delivery order is not finished', async () => {
+    show({ ...order, status: 'CONFIRMED' })
+    await screen.findByText('Chưa có phiếu thanh toán.')
+    expect(screen.queryByRole('button', { name: 'Ghi nhận thu tiền' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Thao tác khác/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Ghi nhận thu tiền' }))
+    expect(((await screen.findByLabelText('Số tiền')) as HTMLInputElement).value).toBe('10000.00')
+  })
+
+  it.each([
+    ['a counter order', { ...counter }],
+    ['a delivered order with money due', { ...order, status: 'DELIVERED' as const }],
+  ])('shows the collect button directly on %s', async (_, value) => {
+    show(value)
+    expect(await screen.findByRole('button', { name: 'Ghi nhận thu tiền' })).toBeTruthy()
+  })
+
   it('opens the trip once the delivery order is on one that has not left', async () => {
     show(order, 'SALES_STAFF', [
       { trip: { id: 31, status: 'CREATED', orders: [] }, assignment: { orderId: 12, latestAttempt: null }, attempts: [] },

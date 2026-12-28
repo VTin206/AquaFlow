@@ -168,7 +168,7 @@ test('live API adapters match the backend contract and never fall back to demo d
   const { catalogApi } = await import('/src/features/live/catalogApi.ts')
   const { guestOrderApi } = await import('/src/features/live/guestOrderApi.ts')
   const { customerApi } = await import('/src/features/live/customerApi.ts')
-  const { canCancel, canPrepare, orderApi, orderStatusLabels, paymentStatusLabels } = await import('/src/features/live/orderApi.ts')
+  const { canCancel, canConfirm, orderApi, orderStatusLabels, paymentStatusLabels } = await import('/src/features/live/orderApi.ts')
   const { toGuestOrderInput, toShopProduct } = await import('/src/features/shop/shopService.ts')
 
   assert.deepEqual(await catalogApi.products(), [product])
@@ -212,7 +212,7 @@ test('live API adapters match the backend contract and never fall back to demo d
   assert.equal(paymentStatusLabels.PARTIALLY_PAID, 'Thanh toán một phần')
   for (const status of ['PENDING', 'CONFIRMED', 'PREPARING']) assert.equal(canCancel({ status }), true)
   for (const status of ['OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED', 'CANCELLED']) assert.equal(canCancel({ status }), false)
-  for (const status of Object.keys(orderStatusLabels)) assert.equal(canPrepare({ status }), status === 'CONFIRMED')
+  for (const status of Object.keys(orderStatusLabels)) assert.equal(canConfirm({ status }), status === 'PENDING')
   // order list/detail preserve backend status, item prices, discount and total
   // live cancel and prepare actions match backend policy; cancel stays unavailable after dispatch
 
