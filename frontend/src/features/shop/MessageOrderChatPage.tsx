@@ -5,7 +5,7 @@ import { ChevronUp, MessageCircle, SendHorizontal } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '@/shared/api/client'
 import { currency } from '@/shared/utils/format'
-import { isEditable } from './chatDraft'
+import { composerHint, isEditable } from './chatDraft'
 import { ChatDraftPanel } from './components/ChatDraftPanel'
 import { ChatSuggestions } from './components/ChatSuggestions'
 import { ShopReply } from './components/ShopReply'
@@ -68,6 +68,7 @@ export function MessageOrderChatPage() {
   useEffect(scrollToEnd, [messages, pending, loading, scrollToEnd])
 
   const busy = Boolean(pending || action)
+  const hint = busy || needsRefresh ? 'Nhập tin nhắn…' : composerHint(draft)
 
   async function send() {
     const text = content.trim()
@@ -261,8 +262,9 @@ export function MessageOrderChatPage() {
                 event.preventDefault()
                 void send()
               }}
-              placeholder="Nhập tin nhắn…"
-              autoSize={{ minRows: 1, maxRows: 4 }}
+              placeholder={hint}
+              // antd chỉ đo lại chiều cao khi value hoặc số dòng đổi; thêm phần lẻ theo hint để cú pháp dài không bị cắt.
+              autoSize={{ minRows: 1, maxRows: 4 + hint.length / 1000 }}
               maxLength={2000}
               enterKeyHint="send"
               aria-label="Nội dung tin nhắn"

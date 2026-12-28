@@ -12,7 +12,7 @@ const PHONE = /^(?:0\d{9,10}|\+84\d{9,10})$/
 
 export type DraftPart = 'items' | 'address' | 'time' | 'recipient'
 
-export const isEditable = (draft: OrderDraft) => draft.status === 'READY' || draft.status === 'NEEDS_INFO'
+export const isEditable = (draft: Pick<OrderDraft, 'status'>) => draft.status === 'READY' || draft.status === 'NEEDS_INFO'
 export const hasWard = (area?: string | null) => Boolean(area && deliveryWards.includes(area))
 
 const partWords: [DraftPart, RegExp][] = [
@@ -31,6 +31,27 @@ export function missingParts(draft: Pick<OrderDraft, 'missingInformation'>): Set
     if (match) parts.add(match[0])
   }
   return parts
+}
+
+const hintWords: [RegExp, string][] = [
+  [/san pham/, '[Số lượng] [Sản phẩm]'],
+  [/ten nguoi/, '[Tên]'],
+  [/dien thoai/, '[SĐT]'],
+  [/dia chi/, '[Địa chỉ]'],
+  [/phuong|khu vuc/, '[Phường]'],
+  [/^ngay giao$/, '[Ngày giao]'],
+  [/^khung gio/, '[Từ giờ - đến giờ]'],
+  [/gio|ngay/, '[Ngày giao], [Từ giờ - đến giờ]'],
+]
+
+/** Chữ mờ trong ô chat: cú pháp cho đúng những phần đơn còn thiếu; chưa có đơn thì là cú pháp đặt hàng. */
+export function composerHint(draft: Pick<OrderDraft, 'status' | 'missingInformation'> | null): string {
+  if (!draft || !isEditable(draft)) return '[Số lượng] [Sản phẩm], [Địa chỉ], [Ngày giao], [Từ giờ - đến giờ]'
+  const hints = draft.missingInformation.flatMap((info) => {
+    const text = normalizeSearch(info)
+    return hintWords.find(([words]) => words.test(text))?.[1] ?? []
+  })
+  return hints.join(', ') || 'Nhập tin nhắn…'
 }
 
 /** Dữ liệu gửi đi khi lưu nháp. SĐT hay phường không hợp lệ thì để trống: backend từ chối cả lần lưu nếu gửi nguyên. */

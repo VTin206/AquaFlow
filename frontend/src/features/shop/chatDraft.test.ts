@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 import { expect, test } from 'vitest'
-import { missingParts, nextSlots, toDraftUpdate, withProduct } from './chatDraft'
+import { composerHint, missingParts, nextSlots, toDraftUpdate, withProduct } from './chatDraft'
 import type { OrderDraft } from './messageOrderApi'
 
 test('xếp câu còn thiếu của backend vào đúng dòng của đơn', () => {
@@ -15,6 +15,20 @@ test('xếp câu còn thiếu của backend vào đúng dòng của đơn', () =
     'ngày và giờ giao trong tương lai',
   ])
     expect(parts([time])).toEqual(['time'])
+})
+
+test('chữ mờ trong ô chat là cú pháp của đúng phần còn thiếu', () => {
+  const hint = (...missingInformation: string[]) => composerHint({ status: 'NEEDS_INFO', missingInformation })
+  expect(hint('tên người nhận', 'phường/xã giao hàng', 'ngày và giờ giao')).toBe('[Tên], [Phường], [Ngày giao], [Từ giờ - đến giờ]')
+  expect(hint('sản phẩm và số lượng', 'số điện thoại hợp lệ', 'địa chỉ giao hàng')).toBe('[Số lượng] [Sản phẩm], [SĐT], [Địa chỉ]')
+  expect(hint('ngày giao')).toBe('[Ngày giao]')
+  expect(hint('khung giờ giao (chỉ có ngày chưa đủ)')).toBe('[Từ giờ - đến giờ]')
+  expect(hint('khung giờ giao hợp lệ')).toBe('[Từ giờ - đến giờ]')
+  expect(hint('ngày và giờ giao trong tương lai')).toBe('[Ngày giao], [Từ giờ - đến giờ]')
+  expect(composerHint({ status: 'READY', missingInformation: [] })).toBe('Nhập tin nhắn…')
+  const start = '[Số lượng] [Sản phẩm], [Địa chỉ], [Ngày giao], [Từ giờ - đến giờ]'
+  expect(composerHint(null)).toBe(start)
+  expect(composerHint({ status: 'CONFIRMED', missingInformation: [] })).toBe(start)
 })
 
 test('gợi ý khung giờ bỏ khung đã bắt đầu và nối sang hôm sau', () => {
