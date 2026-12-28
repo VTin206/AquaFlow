@@ -91,6 +91,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/store-settings").hasAnyRole("ADMIN", "SALES_STAFF", "DELIVERY_STAFF")
                         .requestMatchers("/api/v1/store-settings/**").hasRole("ADMIN")
+                        // Phân tích tin nhắn khách để điền sẵn form nhận đơn: nhân viên bán hàng cũng nhận đơn nên được dùng.
+                        // Phải đứng trước /api/v1/admin/** vì quy tắc khớp đầu tiên được áp dụng.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/message-orders/preview").hasAnyRole("ADMIN", "SALES_STAFF")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         // Nhận trả hàng làm giảm doanh thu và có thể hoàn tiền: chỉ chủ cửa hàng.
                         .requestMatchers(HttpMethod.POST, "/api/v1/sales/orders/*/returns").hasRole("ADMIN")

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, App, AutoComplete, Button, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Segmented, Select } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { can } from '@/features/auth/permissions'
 import { useStaff } from '@/features/auth/useStaff'
 import { useMutation } from '@tanstack/react-query'
 import { customerCode, type Customer } from '@/features/customers/types'
@@ -68,7 +69,7 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
   const submit = useSubmitIntake()
   const saveEdit = useSaveOrderEdit()
   const staff = useStaff()
-  const canPasteMessage = staff?.role === 'ADMIN' && !editing
+  const canPasteMessage = Boolean(staff && can(staff.role, 'createOrder')) && !editing
   const [showMessageInput, setShowMessageInput] = useState(false)
   const [pastedMessage, setPastedMessage] = useState('')
   const [previewWarnings, setPreviewWarnings] = useState<string[]>([])
