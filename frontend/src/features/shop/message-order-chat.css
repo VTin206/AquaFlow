@@ -210,12 +210,34 @@
   display: grid;
   gap: 10px;
 }
+.draft-missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.draft-missing li {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #fff;
+  color: #7a4a0c;
+  font-size: 13px;
+}
+.draft-missing li::first-letter {
+  text-transform: uppercase;
+}
+/* Căn theo mép trên: dòng giá dưới ô chọn không đẩy ô số lượng lệch xuống. */
 .draft-item {
   display: grid;
   grid-template-columns: minmax(100px, 1fr) 74px auto;
   gap: 9px;
-  align-items: center;
+  align-items: start;
   font-size: 12px;
+}
+.draft-item select {
+  height: 42px;
 }
 .draft-item > div {
   display: grid;
@@ -246,6 +268,14 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+.draft-slot {
+  display: grid;
+  gap: 6px;
+}
+.draft-slot-error {
+  font-size: 12px;
+  color: var(--af-danger);
 }
 .draft-expiry {
   font-size: 11px;

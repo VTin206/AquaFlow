@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { MessageOrderChatPage } from './MessageOrderChatPage'
 import { messageOrderApi, type OrderDraft } from './messageOrderApi'
 import { ApiError } from '@/shared/api/client'
+import dayjs from 'dayjs'
+import { slotWindow } from '@/shared/utils/deliveryWindow'
 
 vi.mock('./messageOrderApi', () => ({
   messageOrderApi: { history: vi.fn(), send: vi.fn(), drafts: vi.fn(), draft: vi.fn(), update: vi.fn(), confirm: vi.fn(), cancel: vi.fn() },
@@ -83,7 +85,21 @@ test('loads website chat, sends a message and displays the system reply', async 
   expect(await screen.findByText('Bạn bổ sung địa chỉ giao giúp mình nhé.')).toBeTruthy()
 })
 
-test('saves an edited delivery time in Vietnam time before confirming', async () => {
+/** Mở lịch, chọn ngày (và khung nếu có) rồi bấm OK. */
+async function pickSlot(date: string, slot?: string) {
+  const input = await screen.findByLabelText('Ngày và khung giờ giao')
+  fireEvent.mouseDown(input)
+  fireEvent.click(input)
+  await screen.findByText('Sáng 08:00–11:00')
+  fireEvent.click(document.querySelector(`td[title="${date}"]`)!)
+  if (slot) fireEvent.click(screen.getByLabelText(slot))
+  expect(screen.queryByText('Lưu thay đổi trước khi gửi tin nhắn hoặc xác nhận.')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'OK' }))
+}
+
+test('saves an edited delivery slot before confirming', async () => {
+  const morning = slotWindow(dayjs('2030-03-04'), 'morning')
+  const afternoon = slotWindow(dayjs('2030-03-05'), 'afternoon')
   const draft: OrderDraft = {
     id: 8,
     channel: 'WEBSITE',
@@ -92,8 +108,8 @@ test('saves an edited delivery time in Vietnam time before confirming', async ()
     recipientPhone: '0901234567',
     deliveryAddress: '12 Lê Lợi',
     deliveryArea: 'Phường Bến Thành',
-    requestedDeliveryAt: '2026-12-17T02:00:00Z',
-    requestedDeliveryUntil: '2026-12-17T05:00:00Z',
+    requestedDeliveryAt: morning.from.toISOString(),
+    requestedDeliveryUntil: morning.until.toISOString(),
     phoneVerified: false,
     note: null,
     confirmedOrderId: null,
@@ -108,15 +124,20 @@ test('saves an edited delivery time in Vietnam time before confirming', async ()
     items: [{ productId: 1, productName: 'Aquafina', quantity: 1, unitPrice: 10000, lineTotal: 10000 }],
   }
   vi.mocked(messageOrderApi.drafts).mockResolvedValue([draft])
-  vi.mocked(messageOrderApi.update).mockResolvedValue({ ...draft, requestedDeliveryAt: '2026-12-17T03:00:00Z' })
+  vi.mocked(messageOrderApi.update).mockResolvedValue({
+    ...draft,
+    requestedDeliveryAt: afternoon.from.toISOString(),
+    requestedDeliveryUntil: afternoon.until.toISOString(),
+  })
   vi.mocked(messageOrderApi.confirm).mockResolvedValue({
     draft: { ...draft, status: 'CONFIRMED', confirmedOrderId: 22 },
     order: { orderCode: 'AF123', status: 'CONFIRMED' },
   })
   showChat()
-  const from = await screen.findByLabelText<HTMLInputElement>('Giao từ')
-  expect(from.value).toBe('2026-12-17T09:00')
-  fireEvent.change(from, { target: { value: '2026-12-17T10:00' } })
+  const picker = await screen.findByLabelText<HTMLInputElement>('Ngày và khung giờ giao')
+  expect(picker.value).toBe('04/03/2030 · Sáng 08:00–11:00')
+  await pickSlot('2030-03-05', 'Chiều 14:00–17:00')
+  await waitFor(() => expect(picker.value).toBe('05/03/2030 · Chiều 14:00–17:00'))
   const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Xác nhận đặt hàng' })
   expect(confirm.disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Lưu chỉnh sửa' }))
@@ -124,12 +145,45 @@ test('saves an edited delivery time in Vietnam time before confirming', async ()
     expect(messageOrderApi.update).toHaveBeenCalledWith(
       8,
       expect.objectContaining({
-        requestedDeliveryAt: '2026-12-17T10:00:00+07:00',
+        requestedDeliveryAt: afternoon.from.toISOString(),
+        requestedDeliveryUntil: afternoon.until.toISOString(),
       }),
     ),
   )
   fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đặt hàng' }))
   expect(await screen.findByText('Đã tạo đơn AF123.')).toBeTruthy()
+})
+
+test('blocks saving a new delivery date until a slot is chosen', async () => {
+  const at = dayjs('2030-03-04T09:00:00').toISOString()
+  const until = dayjs('2030-03-04T12:00:00').toISOString()
+  vi.mocked(messageOrderApi.drafts).mockResolvedValue([{ ...readyDraft, requestedDeliveryAt: at, requestedDeliveryUntil: until }])
+  showChat()
+  // Giờ khách nhắn không khớp khung nào vẫn hiện đúng.
+  expect((await screen.findByLabelText<HTMLInputElement>('Ngày và khung giờ giao')).value).toBe('04/03/2030 · 09:00–12:00')
+  await pickSlot('2030-03-05')
+  expect(await screen.findByText('Chọn khung giờ nhận hàng.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu chỉnh sửa' }))
+  expect(await screen.findByText('Chọn khung giờ nhận hàng trước khi lưu.')).toBeTruthy()
+  expect(messageOrderApi.update).not.toHaveBeenCalled()
+})
+
+test('keeps a chat-provided time untouched when other fields are saved', async () => {
+  vi.mocked(messageOrderApi.drafts).mockResolvedValue([readyDraft])
+  vi.mocked(messageOrderApi.update).mockResolvedValue(readyDraft)
+  showChat()
+  fireEvent.change(await screen.findByLabelText('Tên người nhận'), { target: { value: 'Mai' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu chỉnh sửa' }))
+  await waitFor(() =>
+    expect(messageOrderApi.update).toHaveBeenCalledWith(
+      8,
+      expect.objectContaining({
+        recipientName: 'Mai',
+        requestedDeliveryAt: readyDraft.requestedDeliveryAt,
+        requestedDeliveryUntil: readyDraft.requestedDeliveryUntil,
+      }),
+    ),
+  )
 })
 
 test('swaps, adds and removes draft products and saves the edited lines', async () => {
@@ -241,7 +295,6 @@ test('clears stale draft and reports sent message when refreshing its draft fail
   expect(screen.getByLabelText<HTMLTextAreaElement>('Nội dung tin nhắn').value).toBe('')
   expect(messageOrderApi.send).toHaveBeenCalledTimes(1)
 })
-
 
 test('requires refreshing history before retrying an uncertain send', async () => {
   vi.mocked(messageOrderApi.send).mockRejectedValueOnce(new Error('timeout'))

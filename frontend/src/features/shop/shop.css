@@ -2662,7 +2662,7 @@
   flex: 1 1 260px;
   min-width: 0;
 }
-/* Lịch chọn ngày giao: cột khung giờ bên phải lịch; màn hình hẹp thì xuống dưới. */
+/* Lịch chọn ngày giao: cột khung giờ bên phải lịch; màn hình hẹp thì xuống dưới, vẫn một cột để lịch không rộng quá màn hình. */
 .af-checkout-slot-panel {
   display: flex;
   align-items: stretch;
@@ -2680,8 +2680,6 @@
     flex-direction: column;
   }
   .af-checkout-slot-panel .af-checkout-slots {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     border-left: 0;
     border-top: 1px solid var(--af-border);
   }

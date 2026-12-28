@@ -3,13 +3,11 @@ import { Alert, Button, Input, Spin } from 'antd'
 import { useNavigate } from 'react-router'
 import { messageOrderApi, type ChatMessage, type DraftUpdate, type OrderDraft } from './messageOrderApi'
 import { useShopProducts } from './shopService'
+import { DraftDeliverySlot } from './components/DraftDeliverySlot'
 import { deliveryWards } from '@/shared/address/hcmWards'
 import { ApiError } from '@/shared/api/client'
 import './message-order-chat.css'
 
-const localDate = (value: string | null) =>
-  value ? new Date(new Date(value).getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 16) : ''
-const toIso = (value: string) => (value ? `${value}:00+07:00` : null)
 const isEditable = (draft: OrderDraft) => draft.status === 'READY' || draft.status === 'NEEDS_INFO'
 const statusLabels: Record<OrderDraft['status'], string> = {
   READY: 'Sẵn sàng xác nhận',
@@ -93,13 +91,17 @@ export function MessageOrderChatPage() {
     event.preventDefault()
     if (!selected) return
     const form = new FormData(event.currentTarget)
+    if (form.has('deliverySlotMissing')) {
+      setError('Chọn khung giờ nhận hàng trước khi lưu.')
+      return
+    }
     const update: DraftUpdate = {
       recipientName: String(form.get('recipientName') || ''),
       recipientPhone: String(form.get('recipientPhone') || '').trim() || null,
       deliveryAddress: String(form.get('deliveryAddress') || ''),
       deliveryArea: String(form.get('deliveryArea') || ''),
-      requestedDeliveryAt: toIso(String(form.get('requestedDeliveryAt') || '')),
-      requestedDeliveryUntil: toIso(String(form.get('requestedDeliveryUntil') || '')),
+      requestedDeliveryAt: String(form.get('requestedDeliveryAt') || '') || null,
+      requestedDeliveryUntil: String(form.get('requestedDeliveryUntil') || '') || null,
       note: String(form.get('note') || ''),
       items: selected.items.map((item) => ({
         productId: item.productId,
@@ -308,7 +310,17 @@ export function MessageOrderChatPage() {
                   {dirty && <Alert type="info" message="Lưu thay đổi trước khi gửi tin nhắn hoặc xác nhận." />}
                   {selected.productQuestions.length > 0 && <Alert type="warning" showIcon message={selected.productQuestions.join(' ')} />}
                   {selected.missingInformation.length > 0 && (
-                    <Alert type="warning" showIcon message="Cần bổ sung thông tin" description={selected.missingInformation.join(' · ')} />
+                    <Alert
+                      type="warning"
+                      message="Cần bổ sung thông tin"
+                      description={
+                        <ul className="draft-missing">
+                          {selected.missingInformation.map((info) => (
+                            <li key={info}>{info}</li>
+                          ))}
+                        </ul>
+                      }
+                    />
                   )}
                   <div className="draft-items">
                     <strong>Sản phẩm</strong>
@@ -419,20 +431,12 @@ export function MessageOrderChatPage() {
                     Số tầng đi thang bộ (0 nếu có thang máy hoặc nhà mặt đất)
                     <Input name="stairFloor" type="number" min={0} max={30} defaultValue={selected.stairFloor ?? 0} />
                   </label>
-                  <div className="draft-form-row">
-                    <label>
-                      Giao từ
-                      <Input name="requestedDeliveryAt" type="datetime-local" defaultValue={localDate(selected.requestedDeliveryAt)} />
-                    </label>
-                    <label>
-                      Giao đến
-                      <Input
-                        name="requestedDeliveryUntil"
-                        type="datetime-local"
-                        defaultValue={localDate(selected.requestedDeliveryUntil)}
-                      />
-                    </label>
-                  </div>
+                  <DraftDeliverySlot
+                    at={selected.requestedDeliveryAt}
+                    until={selected.requestedDeliveryUntil}
+                    disabled={sending || saving}
+                    onChange={() => setDirty(true)}
+                  />
                   <label>
                     Ghi chú
                     <Input name="note" defaultValue={selected.note ?? ''} maxLength={500} />
