@@ -24,6 +24,7 @@ export function accountDestination(user: AuthUser | null, requested = '/') {
     '/products',
     '/suppliers',
     '/customers',
+    '/staff',
     '/reports',
     '/activity',
     '/settings',

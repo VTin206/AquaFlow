@@ -73,19 +73,59 @@ class StaffAccountsPostgresIntegrationTest {
         assertThat(auth.login(new LoginRequest(email, "New-test-password-2026")).user().fullName()).isEqualTo("Updated");
     }
 
-    @Test void staffCreationIsRetiredAndLegacyResourcesStayAdminOnly() throws Exception {
+    @Test void staffManagementIsAdminOnlyAndRejectsOtherRoles() throws Exception {
         String base = "/api/v1/admin/staff";
         mvc.perform(get(base)).andExpect(status().isUnauthorized());
-        mvc.perform(post(base).with(user("sales").roles("SALES_STAFF")).contentType("application/json").content("{}"))
-            .andExpect(status().isForbidden());
-        for (String role : new String[]{"ADMIN", "CUSTOMER", "DELIVERY_STAFF", "SALES_STAFF"}) {
+        mvc.perform(post(base).contentType("application/json").content("{}")).andExpect(status().isUnauthorized());
+        for (String role : new String[]{"SALES_STAFF", "DELIVERY_STAFF", "CUSTOMER"}) {
+            mvc.perform(post(base).with(user("staff").roles(role)).contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+        }
+        for (String role : new String[]{"ADMIN", "CUSTOMER", "DELIVERY_STAFF"}) {
             String email = UUID.randomUUID() + "@staff.test";
             mvc.perform(post(base).with(user("admin").roles("ADMIN")).contentType("application/json")
                 .content(json.writeValueAsString(java.util.Map.of("fullName", "Test", "email", email, "role", role, "password", PASSWORD))))
-                .andExpect(status().isMethodNotAllowed());
+                .andExpect(status().isBadRequest());
             assertThat(users.findByEmailIgnoreCase(email)).isEmpty();
         }
         mvc.perform(get(base+"/9223372036854775807").with(user("admin").roles("ADMIN"))).andExpect(status().isNotFound());
+    }
+
+    @Test void adminCreatesSalesAccountWithUniqueEmailAndHashedPassword() throws Exception {
+        String email = UUID.randomUUID() + "@staff.test";
+        var request = new StaffRequests.Create("  Nguyễn An  ", " " + email.toUpperCase(java.util.Locale.ROOT) + " ",
+                " 0901234567 ", "SALES_STAFF", PASSWORD);
+        var result = mvc.perform(post("/api/v1/admin/staff").with(user("admin").roles("ADMIN"))
+                .contentType("application/json").content(json.writeValueAsString(request)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.email").value(email))
+            .andExpect(jsonPath("$.fullName").value("Nguyễn An"))
+            .andExpect(jsonPath("$.phone").value("0901234567"))
+            .andExpect(jsonPath("$.role").value("SALES_STAFF"))
+            .andExpect(jsonPath("$.status").value("ACTIVE"))
+            .andExpect(jsonPath("$.password").doesNotExist())
+            .andExpect(jsonPath("$.passwordHash").doesNotExist()).andReturn();
+        var account = users.findByEmailIgnoreCase(email).orElseThrow();
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/api/v1/admin/staff/" + account.getId());
+        assertThat(passwords.matches(PASSWORD, account.getPasswordHash())).isTrue();
+        assertThat(auth.login(new LoginRequest(email, PASSWORD)).user().role()).isEqualTo("SALES_STAFF");
+        mvc.perform(get("/api/v1/admin/staff").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].email").value(email));
+        var duplicate = new StaffRequests.Create("Khác", email, null, "SALES_STAFF", PASSWORD);
+        mvc.perform(post("/api/v1/admin/staff").with(user("admin").roles("ADMIN"))
+                .contentType("application/json").content(json.writeValueAsString(duplicate)))
+            .andExpect(status().isConflict());
+    }
+
+    @Test void rejectsInvalidStaffCredentials() throws Exception {
+        for (String password : new String[]{"short", "ằ".repeat(25)}) {
+            String email = UUID.randomUUID() + "@staff.test";
+            var request = new StaffRequests.Create("Test", email, null, "SALES_STAFF", password);
+            mvc.perform(post("/api/v1/admin/staff").with(user("admin").roles("ADMIN"))
+                    .contentType("application/json").content(json.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+            assertThat(users.findByEmailIgnoreCase(email)).isEmpty();
+        }
     }
 
     private User existingSalesAccount() {

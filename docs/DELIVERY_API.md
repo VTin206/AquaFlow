@@ -1,6 +1,6 @@
 # Delivery REST API
 
-Chủ cửa hàng (`ADMIN`) xử lý toàn bộ vòng đời chuyến trên `/delivery`. Tài khoản `SALES_STAFF` hiện có giữ các quyền đã được cấp. Các trường `driver_id` và `driver_name` phục vụ dữ liệu và client cũ. Xem [API tài khoản nhân viên cũ](STAFF_ACCOUNTS_API.md).
+Chủ cửa hàng (`ADMIN`) xử lý toàn bộ vòng đời chuyến trên `/delivery`. Tài khoản `SALES_STAFF` có quyền vận hành theo phân quyền hiện tại. Các trường `driver_id` và `driver_name` phục vụ dữ liệu và client cũ. Xem [API tài khoản nhân viên](STAFF_ACCOUNTS_API.md).
 
 Migration V10 bổ sung chỉ mục và bảo vệ chi tiết hàng trên chuyến khỏi trùng lặp.
 Phụ thuộc Dispatch V9; không xuất kho lần hai khi khởi hành.
