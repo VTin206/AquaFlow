@@ -65,7 +65,7 @@ export function CreateTripModal({
       <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)}>
         {/* Chọn xe theo cỡ hàng trước, rồi tới tài xế; tài xế có thể chọn sau, khi xuất kho mới bắt buộc. */}
         <Row gutter={12}>
-          <Col xs={24} sm={12}>
+          <Col xs={24} sm={fleet.length ? 24 : 12}>
             {fleet.length ? (
               <Form.Item
                 name="vehicleId"

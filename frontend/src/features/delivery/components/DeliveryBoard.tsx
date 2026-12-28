@@ -30,6 +30,7 @@ function DeliveryRow({ order, failureReason, orphan, onDetails }: RowProps) {
   const code = order.code ?? order.id
   const due = knownAmountDue(order)
   const late = isOverdue(order)
+  const place = [order.address, order.area].filter(Boolean).join(', ')
   return (
     <li className="af-board-row">
       <time
@@ -40,7 +41,7 @@ function DeliveryRow({ order, failureReason, orphan, onDetails }: RowProps) {
       </time>
       <div className="af-cell-stack">
         <span>
-          {order.customer} <small>{code}</small>
+          {order.customer} <small className="af-nowrap">{code}</small>
         </span>
         {order.phone && (
           <small>
@@ -50,10 +51,12 @@ function DeliveryRow({ order, failureReason, orphan, onDetails }: RowProps) {
       </div>
       <div className="af-cell-stack">
         <span>
-          {[order.address, order.area].filter(Boolean).join(', ') || '—'}
-          <MapLink address={[order.address, order.area].filter(Boolean).join(', ')} />
+          {place || '—'}
+          {/* Ký tự nối (U+2060) giữ biểu tượng bản đồ đi cùng chữ cuối, không rớt một mình xuống dòng. */}
+          {place && '\u2060'}
+          <MapLink address={place} />
         </span>
-        <small>{order.items}</small>
+        <small title={order.items}>{order.items}</small>
       </div>
       <span className="af-board-money">{due !== null && due > 0 && <Money value={due} tone={dueTone(due)} prefix="Thu " />}</span>
       <ViewButton subject={`đơn ${code}`} onClick={onDetails} />

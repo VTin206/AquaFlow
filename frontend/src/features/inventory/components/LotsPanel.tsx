@@ -65,7 +65,7 @@ export function LotsPanel({ initialFilter = 'stock' }: { initialFilter?: LotFilt
       </div>
       <Table<LotItem>
         key={`${filter}:${query}`}
-        className="af-data-table af-table-flush af-table-dense"
+        className="af-data-table af-table-flush af-table-dense af-table-snug"
         size="middle"
         rowKey="id"
         loading={lotsQuery.isPending}

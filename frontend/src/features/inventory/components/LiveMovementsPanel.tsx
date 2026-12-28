@@ -43,7 +43,7 @@ export function LiveMovementsPanel() {
               { value: 'all', label: 'Tất cả loại giao dịch' },
               ...Object.entries(movementLabels).map(([value, label]) => ({ value, label })),
             ]}
-            style={{ minWidth: 200 }}
+            style={{ minWidth: 190 }}
           />
           <PeriodPicker
             aria-label="Khoảng ngày xuất nhập"
@@ -53,10 +53,10 @@ export function LiveMovementsPanel() {
           />
           <Input.Search
             allowClear
-            placeholder="Sản phẩm, mã lô, chứng từ, nhân viên"
+            placeholder="Sản phẩm, lô, chứng từ…"
             maxLength={200}
             onSearch={(q) => update({ q: q.trim() })}
-            style={{ width: 300 }}
+            style={{ width: 250 }}
           />
           <Button onClick={() => void query.refetch()} loading={query.isFetching}>
             Làm mới
@@ -74,7 +74,7 @@ export function LiveMovementsPanel() {
           className="af-data-table af-table-flush af-table-dense"
           loading={query.isPending}
           dataSource={query.data?.content ?? []}
-          scroll={{ x: 1060 }}
+          scroll={{ x: 1000 }}
           pagination={{
             current: filter.page + 1,
             pageSize: filter.size,
@@ -95,7 +95,7 @@ export function LiveMovementsPanel() {
             {
               title: 'Thời điểm',
               dataIndex: 'occurredAt',
-              width: 120,
+              width: 110,
               // Ngày trên, giờ dưới để cột hẹp mà không bẻ đôi.
               render: (value: string) => (
                 <div className="af-cell-stack" title={timestamp(value)}>
@@ -107,7 +107,7 @@ export function LiveMovementsPanel() {
             {
               title: 'Loại',
               dataIndex: 'type',
-              width: 175,
+              width: 140,
               render: (type: MovementType, item) => <Tag color={item.signedQuantity < 0 ? 'blue' : 'green'}>{movementLabels[type]}</Tag>,
             },
             {
@@ -149,7 +149,7 @@ export function LiveMovementsPanel() {
             {
               title: 'Chứng từ',
               dataIndex: 'referenceCode',
-              width: 170,
+              width: 155,
               // Người thực hiện ghi dưới mã chứng từ để bảng vừa khung, không cuộn ngang.
               render: (code: string, item) => (
                 <div className="af-cell-stack">

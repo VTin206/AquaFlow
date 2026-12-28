@@ -79,9 +79,18 @@ export function LiveBottleOverview() {
               title: 'Vỏ đang giữ',
               dataIndex: 'bottlesHeld',
               width: narrow ? undefined : 150,
-              render: (count: number) => <Tag color={count > 0 ? 'orange' : undefined}>{count} vỏ</Tag>,
+              align: narrow ? 'right' : undefined,
+              render: (count: number, c) => (
+                <>
+                  <Tag color={count > 0 ? 'orange' : undefined} style={narrow ? { marginInlineEnd: 0 } : undefined}>
+                    {count} vỏ
+                  </Tag>
+                  {/* Điện thoại gộp tiền cọc vào cùng ô để tên khách đủ chỗ và bảng khỏi kéo ngang. */}
+                  {narrow && c.depositHeld > 0 && <div>{deposit(c.depositHeld)}</div>}
+                </>
+              ),
             },
-            { title: 'Cọc đang giữ', dataIndex: 'depositHeld', align: 'right', width: narrow ? undefined : 160, render: deposit },
+            { title: 'Cọc đang giữ', dataIndex: 'depositHeld', align: 'right', width: 160, responsive: ['md'], render: deposit },
             {
               title: 'Còn thiếu cọc',
               key: 'missing',

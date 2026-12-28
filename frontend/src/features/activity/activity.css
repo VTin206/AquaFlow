@@ -121,6 +121,8 @@
   color: var(--af-text-strong);
 }
 .af-activity-day .af-activity-area {
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
   margin: 0;
 }
@@ -135,7 +137,6 @@ span.af-activity-target {
 }
 .af-activity-area .lucide {
   margin-right: 4px;
-  vertical-align: -1px;
 }
 .af-activity-time {
   display: flex;
@@ -184,4 +185,25 @@ span.af-activity-target {
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
+}
+/* Điện thoại: số dòng nằm riêng một hàng, các nút trang không bị ép. */
+@media (max-width: 575px) {
+  .af-activity-pager.ant-pagination,
+  .af-activity-pager .ant-pagination {
+    flex-wrap: wrap;
+    gap: 4px 0;
+  }
+  .af-activity-pager .ant-pagination-item,
+  .af-activity-pager .ant-pagination-prev,
+  .af-activity-pager .ant-pagination-next,
+  .af-activity-pager .ant-pagination-jump-next,
+  .af-activity-pager .ant-pagination-jump-prev {
+    margin-inline-end: 0;
+    min-width: 32px;
+  }
+  .af-activity-pager .ant-pagination-total-text {
+    flex: 0 0 100%;
+    text-align: right;
+    white-space: nowrap;
+  }
 }

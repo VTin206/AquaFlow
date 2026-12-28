@@ -26,9 +26,7 @@ export function BrandsModal({ products, onClose }: { products: Pick<CatalogItem,
   const { message } = App.useApp()
   const keyword = normalizeSearch(search.trim())
   // Backend chưa trả được danh sách thì vẫn hiện thương hiệu suy ra từ sản phẩm, chỉ để xem.
-  const source: Row[] = brands.data
-    ? brands.data.map((brand) => ({ ...brand, count: brand.productCount }))
-    : brandRows(products)
+  const source: Row[] = brands.data ? brands.data.map((brand) => ({ ...brand, count: brand.productCount })) : brandRows(products)
   const rows = source.filter((row) => normalizeSearch(`${row.name} ${row.aliases.join(' ')}`).includes(keyword))
   const remove = useMutation({
     mutationFn: brandApi.remove,
@@ -86,10 +84,12 @@ export function BrandsModal({ products, onClose }: { products: Pick<CatalogItem,
           {
             title: 'Tên gọi khác',
             dataIndex: 'aliases',
+            // Điện thoại: nhường chỗ cho tên thương hiệu, tên gọi khác vẫn xem trong hộp Sửa.
+            responsive: ['sm'],
             render: (aliases: string[], row) =>
               aliases.filter((alias) => alias !== row.name.toLowerCase()).join(', ') || <span className="af-text-muted">—</span>,
           },
-          { title: 'Số sản phẩm', dataIndex: 'count', width: 120, align: 'right' },
+          { title: 'Số sản phẩm', dataIndex: 'count', width: 105, align: 'right' },
           ...(editable
             ? [
                 {
@@ -101,7 +101,12 @@ export function BrandsModal({ products, onClose }: { products: Pick<CatalogItem,
                     const brand = brands.data?.find((item) => item.id === row.id)
                     return (
                       <span className="af-row-actions">
-                        <Button size="small" icon={<Pencil size={15} />} aria-label={`Sửa ${row.name}`} onClick={() => brand && setEditing(brand)} />
+                        <Button
+                          size="small"
+                          icon={<Pencil size={15} />}
+                          aria-label={`Sửa ${row.name}`}
+                          onClick={() => brand && setEditing(brand)}
+                        />
                         {row.count > 0 ? (
                           <Tooltip title="Đang có sản phẩm thuộc thương hiệu này, không xóa được.">
                             <Button size="small" danger icon={<Trash2 size={15} />} aria-label={`Xóa ${row.name}`} disabled />
@@ -172,7 +177,11 @@ function BrandForm({ brand, onClose }: { brand?: Brand; onClose: () => void }) {
         }}
         onFinish={(values) => save.mutate(values)}
       >
-        <Form.Item name="name" label="Tên thương hiệu" rules={[{ required: true, whitespace: true, message: 'Nhập tên thương hiệu.' }, { max: 150 }]}>
+        <Form.Item
+          name="name"
+          label="Tên thương hiệu"
+          rules={[{ required: true, whitespace: true, message: 'Nhập tên thương hiệu.' }, { max: 150 }]}
+        >
           <Input />
         </Form.Item>
         <Form.Item name="aliases" label="Tên gọi khác">

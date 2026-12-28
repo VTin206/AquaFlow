@@ -190,7 +190,7 @@ export function CustomersPage() {
       ...sort.column('Khách hàng', 'name', 'text'),
       dataIndex: 'name',
       // Tên dài thì cắt "…" và hiện đủ khi rê chuột; phần dư của màn rộng dành cho cột địa chỉ.
-      width: 200,
+      width: 235,
       sorter: (a, b) => a.name.localeCompare(b.name, 'vi'),
       render: (_, customer) => (
         <div className="af-cell-stack">
@@ -230,7 +230,7 @@ export function CustomersPage() {
     {
       ...sort.column('Mua gần nhất', 'lastOrderAt', 'time'),
       dataIndex: 'lastOrderAt',
-      width: 155,
+      width: 145,
       sorter: (a, b) => (a.lastOrderAt ?? '').localeCompare(b.lastOrderAt ?? ''),
       render: (at: string | undefined, customer) => (
         <div className="af-cell-stack">

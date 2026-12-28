@@ -58,8 +58,10 @@ export function ReceiptsPanel({ onEdit }: { onEdit: (receipt: ReceiptView) => vo
         />
       </div>
       <Table<ReceiptView>
-        className="af-data-table af-table-flush af-table-dense"
+        className="af-data-table af-table-flush af-table-dense af-table-snug"
         size="middle"
+        tableLayout="fixed"
+        scroll={{ x: 1000 }}
         rowKey="id"
         loading={receiptsQuery.isPending || (receiptsQuery.isFetching && receiptsQuery.isPlaceholderData)}
         dataSource={visible}
@@ -101,31 +103,53 @@ export function ReceiptsPanel({ onEdit }: { onEdit: (receipt: ReceiptView) => vo
           ),
         }}
         columns={[
-          { title: 'Phiếu', dataIndex: 'code', width: 110, render: (code: string) => <strong className="af-nowrap">{code}</strong> },
+          {
+            title: 'Phiếu',
+            dataIndex: 'code',
+            width: 105,
+            // Số dòng hàng ghi dưới mã phiếu để cột Nhà cung cấp đủ rộng, không phải cuộn ngang.
+            render: (code: string, receipt) => (
+              <div className="af-cell-stack">
+                <strong className="af-nowrap">{code}</strong>
+                <small>{receipt.lines.length} dòng hàng</small>
+              </div>
+            ),
+          },
           {
             title: 'Ngày nhận',
             dataIndex: 'receivedAt',
-            width: 130,
+            width: 178,
             // Người nhận ghi dưới ngày để bảng vừa khung, không phải cuộn ngang.
             render: (date: string, receipt) => (
               <div className="af-cell-stack">
                 <span className="af-nowrap">{isoToVnDate(date)}</span>
-                {receipt.receiver && <small>{receipt.receiver}</small>}
+                {receipt.receiver && (
+                  <small className="af-cell-truncate" title={receipt.receiver}>
+                    {receipt.receiver}
+                  </small>
+                )}
               </div>
             ),
           },
-          { title: 'Nhà cung cấp', dataIndex: 'supplierName', ellipsis: { showTitle: true } },
-          { title: 'Số dòng', key: 'lines', width: 95, align: 'right', render: (_, receipt) => receipt.lines.length },
+          {
+            title: 'Nhà cung cấp',
+            dataIndex: 'supplierName',
+            render: (name: string) => (
+              <span className="af-cell-clamp" title={name}>
+                {name}
+              </span>
+            ),
+          },
           {
             title: 'Trạng thái',
             dataIndex: 'status',
-            width: 125,
+            width: 115,
             render: (status: ReceiptStatus) => <Tag color={statusTags[status].color}>{statusTags[status].label}</Tag>,
           },
           {
             title: 'Kiểm nhận',
             key: 'check',
-            width: 115,
+            width: 95,
             render: (_, receipt) => {
               const damaged = receipt.lines.reduce((sum, line) => sum + line.damaged, 0)
               return damaged ? (
@@ -147,10 +171,10 @@ export function ReceiptsPanel({ onEdit }: { onEdit: (receipt: ReceiptView) => vo
           {
             title: 'Thao tác',
             key: 'actions',
-            width: 180,
+            width: 185,
             render: (_: unknown, receipt: ReceiptView) =>
               receipt.status === 'DRAFT' && (
-                <Space size={4} wrap>
+                <Space size={4}>
                   <Popconfirm
                     title={`Nhập kho phiếu ${receipt.code}?`}
                     description="Hàng đạt được cộng vào tồn; sau đó không sửa hoặc hủy phiếu được."

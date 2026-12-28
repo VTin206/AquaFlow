@@ -95,10 +95,10 @@ export function StaffAccountsPage() {
             loading={query.isPending}
             dataSource={visible}
             locale={{ emptyText: accounts.length ? 'Không có nhân viên phù hợp.' : 'Chưa có tài khoản nhân viên.' }}
-            scroll={{ x: 950 }}
+            scroll={{ x: 1040 }}
             tableLayout="fixed"
             columns={[
-              { title: 'Họ tên', dataIndex: 'fullName', width: 180, ellipsis: true },
+              { title: 'Họ tên', dataIndex: 'fullName', width: 230, ellipsis: true },
               { title: 'Email đăng nhập', dataIndex: 'email', ellipsis: true, render: (email: string | null) => email || '—' },
               { title: 'Vai trò', dataIndex: 'role', width: 180, render: roleLabel },
               { title: 'Điện thoại', dataIndex: 'phone', width: 140, ellipsis: true, render: (phone: string | null) => phone || '—' },
