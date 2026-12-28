@@ -6,6 +6,11 @@ export const modalScrollBody = {
   body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto', overflowX: 'hidden', paddingRight: 8, marginRight: -8 },
 } as const
 
+/** Hộp thoại có nhiều tab: thân cao cố định, chừa sẵn chỗ thanh cuộn nên đổi tab không làm cửa sổ co giãn hay lệch ngang. */
+export const modalTabBody = {
+  body: { ...modalScrollBody.body, height: 'min(460px, calc(100dvh - 200px))', scrollbarGutter: 'stable' },
+} as const
+
 /** Hộp thoại danh mục (loại sản phẩm, loại vỏ): vừa một hàng tìm kiếm, bộ lọc và nút thêm. */
 export const modalFixedWidth = 820
 

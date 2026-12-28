@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { App, Avatar, Button, Descriptions, Dropdown, Empty, Modal, Table, Tabs, Tag } from 'antd'
-import { modalScrollBody, modalWidth } from '@/shared/utils/modal'
+import { modalTabBody, modalWidth } from '@/shared/utils/modal'
 import { Ellipsis, Pencil, Phone, ShoppingBag } from 'lucide-react'
 import { MapLink } from '@/shared/address/MapLink'
 import { Money } from '@/shared/components/Money'
@@ -110,7 +110,7 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
         centered
         onCancel={onClose}
         width={modalWidth.medium}
-        styles={modalScrollBody}
+        styles={modalTabBody}
         title={
           <div className="af-profile-head">
             <Avatar className="af-avatar" size={44}>

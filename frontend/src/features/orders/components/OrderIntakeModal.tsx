@@ -8,6 +8,7 @@ import { useMutation } from '@tanstack/react-query'
 import { customerCode, type Customer } from '@/features/customers/types'
 import { useCustomer, useCustomerSearch } from '@/features/customers/useCustomers'
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue'
+import { KeepHeight } from '@/shared/components/KeepHeight'
 import { QueryError } from '@/shared/components/QueryError'
 import { useConfirmDiscard } from '@/shared/hooks/useConfirmDiscard'
 import { focusNextOnEnter } from '@/shared/utils/forms'
@@ -311,382 +312,389 @@ export function OrderIntakeModal({ onClose, onCreated, defaultCustomer, editing 
             )
           }}
         >
-          {canPasteMessage && (
-            <FormSection title="Nhập từ tin nhắn">
-              <div className="af-intake-message">
-                {!showMessageInput ? (
-                  <Button onClick={() => setShowMessageInput(true)}>Dán tin nhắn</Button>
-                ) : (
-                  <>
-                    <Form.Item label="Tin nhắn đặt hàng" htmlFor="manual-order-message" style={{ marginBottom: 12 }}>
-                      <TextArea
-                        id="manual-order-message"
-                        value={pastedMessage}
-                        onChange={(event) => setPastedMessage(event.target.value)}
-                        placeholder="Dán nội dung đặt hàng của khách"
-                        maxLength={2000}
-                        rows={3}
-                      />
-                    </Form.Item>
-                    {preview.error && <Alert type="error" showIcon title={preview.error.message} style={{ marginBottom: 12 }} />}
-                    <Button
-                      type="primary"
-                      loading={preview.isPending}
-                      disabled={!pastedMessage.trim() || loadingProducts}
-                      onClick={fillFromMessage}
-                    >
-                      Phân tích và điền form
-                    </Button>
-                  </>
-                )}
-                {previewWarnings.length > 0 && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    title="Cần kiểm tra trước khi tạo đơn"
-                    description={
-                      <ul>
-                        {previewWarnings.map((warning, index) => (
-                          <li key={index}>{warning}</li>
-                        ))}
-                      </ul>
-                    }
-                    style={{ marginTop: 12 }}
-                  />
-                )}
-              </div>
-            </FormSection>
-          )}
-          {customersQuery.isError && (
-            <Alert
-              type="warning"
-              style={{ marginBottom: 16 }}
-              title="Không tải được hồ sơ khách hàng. Bạn vẫn có thể điền thông tin bên dưới."
-              action={<Button onClick={() => void customersQuery.refetch()}>Thử lại</Button>}
-            />
-          )}
-          <div className="af-form-columns">
-            <div>
-              <FormSection title="Khách hàng">
-                <Form.Item
-                  name="phone"
-                  label="Số điện thoại"
-                  validateTrigger="onBlur"
-                  rules={[
-                    { required: needsCustomer, message: 'Nhập số điện thoại.' },
-                    {
-                      pattern: /^(0|\+84)[0-9]{9,10}$/,
-                      transform: (value?: string) => value?.replace(/[\s().-]/g, ''),
-                      message: 'Số điện thoại không hợp lệ.',
-                    },
-                  ]}
-                >
-                  <AutoComplete
-                    autoFocus
-                    options={suggestions}
-                    placeholder="Nhập số điện thoại hoặc tên để tìm khách quen"
-                    onChange={(value: string) => {
-                      setPreservePastedContact(false)
-                      setTypedPhone(value ?? '')
-                      setPinned(undefined)
-                      // Đang gõ dở thì chưa báo lỗi; rời ô hoặc tạo đơn mới kiểm tra.
-                      form.setFields([{ name: 'phone', errors: [] }])
-                    }}
-                  />
-                </Form.Item>
-                {isNewPhone && <p className="af-form-hint af-known-customer">Khách mới: nhập tên và địa chỉ bên dưới.</p>}
-                {contactCollapsed ? (
-                  <div className="af-intake-contact">
-                    <div className="af-cell-stack">
-                      <strong>{recipient}</strong>
-                      <small>{customerFacts}</small>
-                      {delivery && (
-                        <span>
-                          {address}
-                          {area ? ` · ${area}` : ''}
-                        </span>
-                      )}
-                    </div>
-                    <Button size="small" icon={<Pencil size={14} />} onClick={() => setEditingFor(customer?.id)}>
-                      Sửa
-                    </Button>
-                  </div>
-                ) : (
-                  customer && <p className="af-form-hint af-known-customer">{customerFacts}</p>
-                )}
-                <Form.Item
-                  name="customer"
-                  label="Tên người nhận"
-                  hidden={contactCollapsed}
-                  rules={[
-                    { required: needsCustomer, whitespace: true, message: 'Nhập tên người nhận.' },
-                    { max: 150, message: 'Tối đa 150 ký tự.' },
-                  ]}
-                >
-                  <Input placeholder={needsCustomer ? 'Tên khách đặt nước' : 'Để trống nếu là khách vãng lai'} />
-                </Form.Item>
-                {lastOrder && (
-                  <div className="af-intake-last">
-                    <div className="af-cell-stack">
-                      <small>Đơn gần nhất · {orderedAtOf(lastOrder).label}</small>
-                      <span>{lastOrder.items}</span>
-                      <small>{currency(lastOrder.total)}</small>
-                    </div>
-                    <Button
-                      color="primary"
-                      variant="outlined"
-                      icon={<RotateCcw size={15} />}
-                      disabled={loadingProducts}
-                      onClick={() => reorder(lastOrder)}
-                    >
-                      Đặt lại đơn này
-                    </Button>
-                  </div>
-                )}
+          <KeepHeight>
+            {canPasteMessage && (
+              <FormSection title="Nhập từ tin nhắn">
+                <div className="af-intake-message">
+                  {!showMessageInput ? (
+                    <Button onClick={() => setShowMessageInput(true)}>Dán tin nhắn</Button>
+                  ) : (
+                    <>
+                      <Form.Item label="Tin nhắn đặt hàng" htmlFor="manual-order-message" style={{ marginBottom: 12 }}>
+                        <TextArea
+                          id="manual-order-message"
+                          value={pastedMessage}
+                          onChange={(event) => setPastedMessage(event.target.value)}
+                          placeholder="Dán nội dung đặt hàng của khách"
+                          maxLength={2000}
+                          rows={3}
+                        />
+                      </Form.Item>
+                      {preview.error && <Alert type="error" showIcon title={preview.error.message} style={{ marginBottom: 12 }} />}
+                      <Button
+                        type="primary"
+                        loading={preview.isPending}
+                        disabled={!pastedMessage.trim() || loadingProducts}
+                        onClick={fillFromMessage}
+                      >
+                        Phân tích và điền form
+                      </Button>
+                    </>
+                  )}
+                  {previewWarnings.length > 0 && (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      title="Cần kiểm tra trước khi tạo đơn"
+                      description={
+                        <ul>
+                          {previewWarnings.map((warning, index) => (
+                            <li key={index}>{warning}</li>
+                          ))}
+                        </ul>
+                      }
+                      style={{ marginTop: 12 }}
+                    />
+                  )}
+                </div>
               </FormSection>
+            )}
+            {customersQuery.isError && (
+              <Alert
+                type="warning"
+                style={{ marginBottom: 16 }}
+                title="Không tải được hồ sơ khách hàng. Bạn vẫn có thể điền thông tin bên dưới."
+                action={<Button onClick={() => void customersQuery.refetch()}>Thử lại</Button>}
+              />
+            )}
+            <div className="af-form-columns">
+              <div>
+                <FormSection title="Khách hàng">
+                  <Form.Item
+                    name="phone"
+                    label="Số điện thoại"
+                    validateTrigger="onBlur"
+                    rules={[
+                      { required: needsCustomer, message: 'Nhập số điện thoại.' },
+                      {
+                        pattern: /^(0|\+84)[0-9]{9,10}$/,
+                        transform: (value?: string) => value?.replace(/[\s().-]/g, ''),
+                        message: 'Số điện thoại không hợp lệ.',
+                      },
+                    ]}
+                  >
+                    <AutoComplete
+                      autoFocus
+                      options={suggestions}
+                      placeholder="Nhập số điện thoại hoặc tên để tìm khách quen"
+                      onChange={(value: string) => {
+                        setPreservePastedContact(false)
+                        setTypedPhone(value ?? '')
+                        setPinned(undefined)
+                        // Đang gõ dở thì chưa báo lỗi; rời ô hoặc tạo đơn mới kiểm tra.
+                        form.setFields([{ name: 'phone', errors: [] }])
+                      }}
+                    />
+                  </Form.Item>
+                  {isNewPhone && <p className="af-form-hint af-known-customer">Khách mới: nhập tên và địa chỉ bên dưới.</p>}
+                  {contactCollapsed ? (
+                    <div className="af-intake-contact">
+                      <div className="af-cell-stack">
+                        <strong>{recipient}</strong>
+                        <small>{customerFacts}</small>
+                        {delivery && (
+                          <span>
+                            {address}
+                            {area ? ` · ${area}` : ''}
+                          </span>
+                        )}
+                      </div>
+                      <Button size="small" icon={<Pencil size={14} />} onClick={() => setEditingFor(customer?.id)}>
+                        Sửa
+                      </Button>
+                    </div>
+                  ) : (
+                    customer && <p className="af-form-hint af-known-customer">{customerFacts}</p>
+                  )}
+                  <Form.Item
+                    name="customer"
+                    label="Tên người nhận"
+                    hidden={contactCollapsed}
+                    rules={[
+                      { required: needsCustomer, whitespace: true, message: 'Nhập tên người nhận.' },
+                      { max: 150, message: 'Tối đa 150 ký tự.' },
+                    ]}
+                  >
+                    <Input placeholder={needsCustomer ? 'Tên khách đặt nước' : 'Để trống nếu là khách vãng lai'} />
+                  </Form.Item>
+                  {lastOrder && (
+                    <div className="af-intake-last">
+                      <div className="af-cell-stack">
+                        <small>Đơn gần nhất · {orderedAtOf(lastOrder).label}</small>
+                        <span>{lastOrder.items}</span>
+                        <small>{currency(lastOrder.total)}</small>
+                      </div>
+                      <Button
+                        color="primary"
+                        variant="outlined"
+                        icon={<RotateCcw size={15} />}
+                        disabled={loadingProducts}
+                        onClick={() => reorder(lastOrder)}
+                      >
+                        Đặt lại đơn này
+                      </Button>
+                    </div>
+                  )}
+                </FormSection>
 
-              <FormSection title="Giao nhận">
-                <Row gutter={12}>
-                  <Col xs={24} sm={14}>
-                    <Form.Item name="method" label="Hình thức nhận" rules={[{ required: true }]}>
-                      <Segmented
-                        disabled={!!editing}
-                        block
-                        options={[
-                          { value: 'Giao tận nơi', label: 'Giao tận nơi' },
-                          { value: 'Tại quầy', label: 'Tại quầy' },
-                        ]}
-                      />
-                    </Form.Item>
-                  </Col>
-                  <Col xs={24} sm={10}>
-                    <Form.Item name="channel" label="Kênh tiếp nhận" rules={[{ required: true }]}>
-                      <Select
-                        disabled={!!editing}
-                        options={['Điện thoại', 'Tại quầy', 'Tin nhắn'].map((value) => ({ value, label: value }))}
-                      />
-                    </Form.Item>
-                  </Col>
-                </Row>
-                {delivery && (
-                  <>
-                    {addressesFailed && (
-                      <Alert
-                        type="warning"
-                        style={{ marginBottom: 16 }}
-                        title="Không tải được địa chỉ đã lưu."
-                        action={<Button onClick={() => void refetchAddresses()}>Thử lại</Button>}
-                      />
-                    )}
-                    <Form.Item name="area" label="Phường/Xã" hidden={contactCollapsed} rules={[{ max: 150, message: 'Tối đa 150 ký tự.' }]}>
-                      <WardSelect />
-                    </Form.Item>
-                    <Form.Item
-                      name="address"
-                      label="Địa chỉ giao hàng"
-                      hidden={contactCollapsed}
-                      rules={[
-                        { required: true, whitespace: true, message: 'Nhập địa chỉ giao hàng.' },
-                        { max: 255, message: 'Tối đa 255 ký tự.' },
-                      ]}
-                    >
-                      <AutoComplete
-                        options={addresses?.map((saved) => ({ value: saved.line }))}
-                        placeholder="Số nhà, tên đường"
-                        onSelect={(value: string) => {
-                          const saved = addresses?.find((item) => item.line === value)
-                          if (saved) applyAddress(saved)
-                        }}
-                      />
-                    </Form.Item>
-                    {!editing && (
+                <FormSection title="Giao nhận">
+                  <Row gutter={12}>
+                    <Col xs={24} sm={14}>
+                      <Form.Item name="method" label="Hình thức nhận" rules={[{ required: true }]}>
+                        <Segmented
+                          disabled={!!editing}
+                          block
+                          options={[
+                            { value: 'Giao tận nơi', label: 'Giao tận nơi' },
+                            { value: 'Tại quầy', label: 'Tại quầy' },
+                          ]}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} sm={10}>
+                      <Form.Item name="channel" label="Kênh tiếp nhận" rules={[{ required: true }]}>
+                        <Select
+                          disabled={!!editing}
+                          options={['Điện thoại', 'Tại quầy', 'Tin nhắn'].map((value) => ({ value, label: value }))}
+                        />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  {delivery && (
+                    <>
+                      {addressesFailed && (
+                        <Alert
+                          type="warning"
+                          style={{ marginBottom: 16 }}
+                          title="Không tải được địa chỉ đã lưu."
+                          action={<Button onClick={() => void refetchAddresses()}>Thử lại</Button>}
+                        />
+                      )}
                       <Form.Item
-                        name="stairFloor"
-                        label="Số tầng đi thang bộ"
+                        name="area"
+                        label="Phường/Xã"
+                        hidden={contactCollapsed}
+                        rules={[{ max: 150, message: 'Tối đa 150 ký tự.' }]}
+                      >
+                        <WardSelect />
+                      </Form.Item>
+                      <Form.Item
+                        name="address"
+                        label="Địa chỉ giao hàng"
+                        hidden={contactCollapsed}
                         rules={[
-                          { required: true, message: 'Nhập số tầng, tầng trệt là 0.' },
-                          { type: 'integer', min: 0, max: 30, message: 'Số tầng từ 0 đến 30.' },
+                          { required: true, whitespace: true, message: 'Nhập địa chỉ giao hàng.' },
+                          { max: 255, message: 'Tối đa 255 ký tự.' },
                         ]}
                       >
-                        <InputNumber min={0} max={30} precision={0} style={{ width: '100%' }} />
+                        <AutoComplete
+                          options={addresses?.map((saved) => ({ value: saved.line }))}
+                          placeholder="Số nhà, tên đường"
+                          onSelect={(value: string) => {
+                            const saved = addresses?.find((item) => item.line === value)
+                            if (saved) applyAddress(saved)
+                          }}
+                        />
                       </Form.Item>
-                    )}
-                    <Form.Item
-                      noStyle
-                      shouldUpdate={(previous: IntakeValues, next: IntakeValues) =>
-                        previous.deliveryDate !== next.deliveryDate || previous.slot !== next.slot
-                      }
-                    >
-                      {({ getFieldValue }) => {
-                        const date: Dayjs | undefined = getFieldValue('deliveryDate')
-                        const legacy: Dayjs | undefined = getFieldValue('appointment')
-                        const legacyUntil: Dayjs | undefined = getFieldValue('appointmentUntil')
-                        // Đơn cũ hẹn giờ lẻ: giữ được giờ đó khi vẫn để đúng ngày cũ.
-                        const keepLegacy = legacy && date?.isSame(legacy, 'day')
-                        return (
-                          <Row gutter={12}>
-                            <Col span={10}>
-                              <Form.Item name="deliveryDate" label="Ngày nhận">
-                                <DatePicker
-                                  format="DD/MM/YYYY"
-                                  disabledDate={(day) => day.isBefore(dayjs(), 'day')}
-                                  onChange={() => form.setFieldValue('slot', undefined)}
-                                  style={{ width: '100%' }}
-                                />
-                              </Form.Item>
-                            </Col>
-                            <Col span={14}>
-                              <Form.Item
-                                name="slot"
-                                label="Khung giờ"
-                                rules={[
-                                  {
-                                    validator: (_, value?: IntakeValues['slot']) => {
-                                      if (date && !value) return Promise.reject(new Error('Chọn khung giờ.'))
-                                      if (!date && value && value !== 'legacy') return Promise.reject(new Error('Chọn ngày nhận.'))
-                                      if (date && value && value !== 'legacy' && slotStarted(date, value))
-                                        return Promise.reject(new Error('Khung giờ này đã bắt đầu.'))
-                                      return Promise.resolve()
+                      {!editing && (
+                        <Form.Item
+                          name="stairFloor"
+                          label="Số tầng đi thang bộ"
+                          rules={[
+                            { required: true, message: 'Nhập số tầng, tầng trệt là 0.' },
+                            { type: 'integer', min: 0, max: 30, message: 'Số tầng từ 0 đến 30.' },
+                          ]}
+                        >
+                          <InputNumber min={0} max={30} precision={0} style={{ width: '100%' }} />
+                        </Form.Item>
+                      )}
+                      <Form.Item
+                        noStyle
+                        shouldUpdate={(previous: IntakeValues, next: IntakeValues) =>
+                          previous.deliveryDate !== next.deliveryDate || previous.slot !== next.slot
+                        }
+                      >
+                        {({ getFieldValue }) => {
+                          const date: Dayjs | undefined = getFieldValue('deliveryDate')
+                          const legacy: Dayjs | undefined = getFieldValue('appointment')
+                          const legacyUntil: Dayjs | undefined = getFieldValue('appointmentUntil')
+                          // Đơn cũ hẹn giờ lẻ: giữ được giờ đó khi vẫn để đúng ngày cũ.
+                          const keepLegacy = legacy && date?.isSame(legacy, 'day')
+                          return (
+                            <Row gutter={12}>
+                              <Col span={10}>
+                                <Form.Item name="deliveryDate" label="Ngày nhận">
+                                  <DatePicker
+                                    format="DD/MM/YYYY"
+                                    disabledDate={(day) => day.isBefore(dayjs(), 'day')}
+                                    onChange={() => form.setFieldValue('slot', undefined)}
+                                    style={{ width: '100%' }}
+                                  />
+                                </Form.Item>
+                              </Col>
+                              <Col span={14}>
+                                <Form.Item
+                                  name="slot"
+                                  label="Khung giờ"
+                                  rules={[
+                                    {
+                                      validator: (_, value?: IntakeValues['slot']) => {
+                                        if (date && !value) return Promise.reject(new Error('Chọn khung giờ.'))
+                                        if (!date && value && value !== 'legacy') return Promise.reject(new Error('Chọn ngày nhận.'))
+                                        if (date && value && value !== 'legacy' && slotStarted(date, value))
+                                          return Promise.reject(new Error('Khung giờ này đã bắt đầu.'))
+                                        return Promise.resolve()
+                                      },
                                     },
+                                  ]}
+                                >
+                                  <Select
+                                    allowClear
+                                    placeholder="Giao sớm nhất"
+                                    options={[
+                                      ...(keepLegacy
+                                        ? [
+                                            {
+                                              value: 'legacy',
+                                              label: `Giữ giờ cũ ${withWindowEnd(legacy.format('HH:mm'), legacyUntil?.toISOString())}`,
+                                            },
+                                          ]
+                                        : []),
+                                      ...DELIVERY_SLOTS.map((slot) => ({
+                                        value: slot.key,
+                                        label: slotText(slot),
+                                        disabled: !date || slotStarted(date, slot.key),
+                                      })),
+                                    ]}
+                                  />
+                                </Form.Item>
+                              </Col>
+                            </Row>
+                          )
+                        }}
+                      </Form.Item>
+                    </>
+                  )}
+                </FormSection>
+              </div>
+
+              <div>
+                <FormSection title="Sản phẩm">
+                  {quickProducts.length > 0 && (
+                    <div className="af-quick-products" role="group" aria-label="Chọn nhanh sản phẩm bán chạy">
+                      <small>Bán chạy</small>
+                      {quickProducts.map((product) => (
+                        <Button
+                          key={product!.id}
+                          size="small"
+                          icon={<Plus size={14} />}
+                          title={product!.name}
+                          aria-label={`Thêm ${product!.name}`}
+                          onClick={() => form.setFieldValue('lines', addQuickLine(form.getFieldValue('lines') ?? [], product!.id))}
+                        >
+                          {shortProductName(product!.name)}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  <Form.List name="lines">
+                    {(fields, { add, remove }) => (
+                      <>
+                        {fields.map((field, index) => {
+                          const chosen = productOf(lines[field.name]?.productId)
+                          return (
+                            <div className="af-order-line-form" key={field.key}>
+                              <Form.Item
+                                name={[field.name, 'productId']}
+                                label={`Sản phẩm ${index + 1}`}
+                                extra={chosen && priceAndStock(chosen)}
+                                rules={[
+                                  { required: true, message: 'Chọn sản phẩm.' },
+                                  {
+                                    validator: (_, value) =>
+                                      value === undefined ||
+                                      lines.filter((line, other) => other !== field.name && line?.productId === value).length === 0
+                                        ? Promise.resolve()
+                                        : Promise.reject(new Error('Sản phẩm đã có ở dòng khác; tăng số lượng thay vì thêm dòng.')),
                                   },
                                 ]}
                               >
                                 <Select
-                                  allowClear
-                                  placeholder="Giao sớm nhất"
-                                  options={[
-                                    ...(keepLegacy
-                                      ? [
-                                          {
-                                            value: 'legacy',
-                                            label: `Giữ giờ cũ ${withWindowEnd(legacy.format('HH:mm'), legacyUntil?.toISOString())}`,
-                                          },
-                                        ]
-                                      : []),
-                                    ...DELIVERY_SLOTS.map((slot) => ({
-                                      value: slot.key,
-                                      label: slotText(slot),
-                                      disabled: !date || slotStarted(date, slot.key),
-                                    })),
-                                  ]}
+                                  loading={loadingProducts}
+                                  showSearch={{ optionFilterProp: 'label' }}
+                                  placeholder="Chọn sản phẩm"
+                                  // Ô hẹp nên chỉ hiện tên; mã, giá, tồn nằm ở danh sách chọn và dòng dưới ô.
+                                  labelRender={({ value, label }) => productOf(String(value))?.name ?? label}
+                                  optionRender={({ value }) => {
+                                    const product = productOf(String(value))
+                                    return (
+                                      product && (
+                                        <div className="af-intake-option">
+                                          <span>{product.name}</span>
+                                          <small>
+                                            {product.sku} · {priceAndStock(product)}
+                                          </small>
+                                        </div>
+                                      )
+                                    )
+                                  }}
+                                  options={products.map((product) => ({
+                                    value: product.id,
+                                    label: `${product.sku} ${product.name}`,
+                                    disabled: !product.sellable,
+                                  }))}
                                 />
                               </Form.Item>
-                            </Col>
-                          </Row>
-                        )
-                      }}
-                    </Form.Item>
-                  </>
-                )}
-              </FormSection>
-            </div>
-
-            <div>
-              <FormSection title="Sản phẩm">
-                {quickProducts.length > 0 && (
-                  <div className="af-quick-products" role="group" aria-label="Chọn nhanh sản phẩm bán chạy">
-                    <small>Bán chạy</small>
-                    {quickProducts.map((product) => (
-                      <Button
-                        key={product!.id}
-                        size="small"
-                        icon={<Plus size={14} />}
-                        title={product!.name}
-                        aria-label={`Thêm ${product!.name}`}
-                        onClick={() => form.setFieldValue('lines', addQuickLine(form.getFieldValue('lines') ?? [], product!.id))}
-                      >
-                        {shortProductName(product!.name)}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-                <Form.List name="lines">
-                  {(fields, { add, remove }) => (
-                    <>
-                      {fields.map((field, index) => {
-                        const chosen = productOf(lines[field.name]?.productId)
-                        return (
-                          <div className="af-order-line-form" key={field.key}>
-                            <Form.Item
-                              name={[field.name, 'productId']}
-                              label={`Sản phẩm ${index + 1}`}
-                              extra={chosen && priceAndStock(chosen)}
-                              rules={[
-                                { required: true, message: 'Chọn sản phẩm.' },
-                                {
-                                  validator: (_, value) =>
-                                    value === undefined ||
-                                    lines.filter((line, other) => other !== field.name && line?.productId === value).length === 0
-                                      ? Promise.resolve()
-                                      : Promise.reject(new Error('Sản phẩm đã có ở dòng khác; tăng số lượng thay vì thêm dòng.')),
-                                },
-                              ]}
-                            >
-                              <Select
-                                loading={loadingProducts}
-                                showSearch={{ optionFilterProp: 'label' }}
-                                placeholder="Chọn sản phẩm"
-                                // Ô hẹp nên chỉ hiện tên; mã, giá, tồn nằm ở danh sách chọn và dòng dưới ô.
-                                labelRender={({ value, label }) => productOf(String(value))?.name ?? label}
-                                optionRender={({ value }) => {
-                                  const product = productOf(String(value))
-                                  return (
-                                    product && (
-                                      <div className="af-intake-option">
-                                        <span>{product.name}</span>
-                                        <small>
-                                          {product.sku} · {priceAndStock(product)}
-                                        </small>
-                                      </div>
-                                    )
-                                  )
-                                }}
-                                options={products.map((product) => ({
-                                  value: product.id,
-                                  label: `${product.sku} ${product.name}`,
-                                  disabled: !product.sellable,
-                                }))}
+                              <Form.Item
+                                name={[field.name, 'quantity']}
+                                label="Số lượng"
+                                rules={[
+                                  { required: true, message: 'Nhập số lượng.' },
+                                  { type: 'integer', min: 1, message: 'Nhập số nguyên dương.' },
+                                ]}
+                              >
+                                <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+                              </Form.Item>
+                              <Button
+                                type="text"
+                                danger
+                                aria-label={`Xóa sản phẩm ${index + 1}`}
+                                icon={<Trash2 size={17} />}
+                                onClick={() => remove(field.name)}
+                                disabled={fields.length === 1}
                               />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'quantity']}
-                              label="Số lượng"
-                              rules={[
-                                { required: true, message: 'Nhập số lượng.' },
-                                { type: 'integer', min: 1, message: 'Nhập số nguyên dương.' },
-                              ]}
-                            >
-                              <InputNumber min={1} precision={0} style={{ width: '100%' }} />
-                            </Form.Item>
-                            <Button
-                              type="text"
-                              danger
-                              aria-label={`Xóa sản phẩm ${index + 1}`}
-                              icon={<Trash2 size={17} />}
-                              onClick={() => remove(field.name)}
-                              disabled={fields.length === 1}
-                            />
-                          </div>
-                        )
-                      })}
-                      <Button type="dashed" block icon={<Plus size={16} />} onClick={() => add({ quantity: 1 })}>
-                        Thêm sản phẩm
-                      </Button>
-                    </>
-                  )}
-                </Form.List>
-              </FormSection>
+                            </div>
+                          )
+                        })}
+                        <Button type="dashed" block icon={<Plus size={16} />} onClick={() => add({ quantity: 1 })}>
+                          Thêm sản phẩm
+                        </Button>
+                      </>
+                    )}
+                  </Form.List>
+                </FormSection>
 
-              <FormSection title="Ghi chú">
-                <Form.Item name="note" rules={[{ max: 500, message: 'Tối đa 500 ký tự.' }]}>
-                  <TextArea aria-label="Ghi chú" rows={3} maxLength={500} placeholder="Hướng dẫn tìm địa chỉ, lưu ý giao nhận..." />
-                </Form.Item>
-                <p className="af-form-hint">
-                  Khách chưa có vỏ để đổi đặt cọc riêng khi nhận hàng, không gộp vào tiền hàng.
-                </p>
-              </FormSection>
+                <FormSection title="Ghi chú">
+                  <Form.Item name="note" rules={[{ max: 500, message: 'Tối đa 500 ký tự.' }]}>
+                    <TextArea aria-label="Ghi chú" rows={3} maxLength={500} placeholder="Hướng dẫn tìm địa chỉ, lưu ý giao nhận..." />
+                  </Form.Item>
+                  <p className="af-form-hint">
+                    Khách chưa có vỏ để đổi đặt cọc riêng khi nhận hàng, không gộp vào tiền hàng.
+                  </p>
+                </FormSection>
+              </div>
             </div>
-          </div>
+          </KeepHeight>
         </Form>
       )}
     </Modal>
