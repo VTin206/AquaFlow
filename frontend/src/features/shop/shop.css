@@ -1394,6 +1394,16 @@
   font-size: 15px;
   border-radius: 10px;
 }
+/* Điện thoại: hai nút mua chia đôi một hàng, không để "Mua ngay" rớt lẻ xuống dưới. */
+@media (max-width: 480px) {
+  .af-shop-buy > .ant-btn {
+    flex: 1 1 0;
+    padding: 0 10px;
+  }
+  .af-shop-buy-qty {
+    flex: 0 0 100%;
+  }
+}
 .af-shop-filters {
   margin-bottom: 18px;
   padding: 18px;
@@ -2014,8 +2024,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  padding: 10px 20px;
+  gap: 8px 12px;
+  padding: 10px 16px;
   border: 1px solid var(--af-border);
   border-radius: 12px;
   background: var(--af-surface);
@@ -2039,6 +2049,22 @@
 @media (max-width: 640px) {
   .af-shop-track-sum .af-money {
     font-size: var(--af-fs-lg);
+  }
+  .af-shop-track-bar {
+    padding: 10px 14px;
+  }
+  /* Các nút chia đều một hàng thay vì rớt lẻ xuống dòng. */
+  .af-shop-track-actions {
+    flex: 1 1 100%;
+  }
+  .af-shop-track-actions > .ant-btn {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+  .af-shop-track-actions > .af-text-link {
+    flex: 1 1 100%;
+    justify-content: center;
+    text-align: center;
   }
 }
 .af-shop-track-privacy.ant-typography {
@@ -2643,6 +2669,9 @@
   color: var(--af-text-strong);
   font-weight: 600;
 }
+.af-account-addresses strong span:not(.ant-tag) {
+  color: inherit;
+}
 .af-account-addresses strong .ant-tag {
   margin: 0 0 0 4px;
   font-weight: 400;
@@ -2790,6 +2819,15 @@
 /* Trang đơn của khách: tên bước giữ một dòng, không xuống hàng. */
 .af-shop-track-card .ant-steps-item-title {
   white-space: nowrap;
+}
+/* Khung 640px: chữ bước và các nút nhỏ hơn một chút để nằm trọn một hàng trong thẻ. */
+@media (min-width: 641px) {
+  .af-shop-track-actions > .ant-btn {
+    padding-inline: 11px;
+  }
+  .af-shop-track-card .ant-steps .ant-steps-item-title {
+    font-size: var(--af-fs-sm);
+  }
 }
 /* Ô tổng nhô ra hai bên để chữ và số thẳng hàng với các dòng trên, dưới. */
 .af-shop-track-card .af-checkout-totals .is-total {
