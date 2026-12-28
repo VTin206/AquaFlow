@@ -1100,32 +1100,16 @@
   color: var(--af-text-tertiary);
   font-size: var(--af-fs-xs);
 }
-/* Nút chính thức của Google (iframe) trong suốt, phóng to phủ kín nút của trang để bấm chỗ nào cũng trúng. */
-.af-google-signin-box {
-  position: relative;
-  overflow: hidden;
-  border-radius: 9px;
-}
+/* Nút chính thức của Google (iframe): căn giữa, giữ chỗ để trang không nhảy khi nút tải xong.
+   Không đặt opacity: 0 hay che nút này: Google bỏ qua cú bấm vào nút bị ẩn nên cửa sổ đăng nhập không mở. */
 .af-google-signin {
-  position: absolute;
-  inset: 0;
   display: flex;
-  align-items: center;
   justify-content: center;
-  opacity: 0;
-  transform: scale(1.6);
+  min-height: 44px;
 }
 .af-google-signin.is-busy {
+  opacity: 0.6;
   pointer-events: none;
-}
-/* Chuột nằm trên iframe nên nút bên dưới không tự nhận hover/focus. */
-.af-google-signin-box:hover > .ant-btn:not(:disabled) {
-  border-color: var(--af-primary);
-  color: var(--af-primary);
-}
-.af-google-signin-box:has(:focus-visible) > .ant-btn {
-  border-color: var(--af-primary);
-  box-shadow: inset 0 0 0 2px var(--af-primary);
 }
 .af-shop-account-dev {
   display: flex;
