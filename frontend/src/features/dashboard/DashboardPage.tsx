@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Button, Card, Col, Empty, Row, Space, Tag } from 'antd'
 import { ArrowRight, PackagePlus, Plus } from 'lucide-react'
 import { Link } from 'react-router'
-import { deliveryToday } from './dashboardData'
+import { deliveryToday, orderTasks } from './dashboardData'
 import { BestSellersCard } from './BestSellersCard'
 import { Page } from '@/shared/components/Page'
 import { PanelHeading } from '@/shared/components/PanelHeading'
@@ -34,9 +34,6 @@ function useLowStock() {
     .map((item): LowStockRow => ({ id: item.id, name: item.name, unit: item.unit ?? '', stock: item.available, threshold: item.threshold }))
   return { ...stock, rows }
 }
-
-/** Đã giao mà chưa thu đủ. */
-const isUnpaid = (order: Order) => ['Đã giao', 'Đã hoàn tất'].includes(order.status) && amountDue(order) > 0
 
 const timeOfDay = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 /** Giờ hẹn: hôm nay chỉ hiện giờ, ngày khác kèm ngày. */
@@ -85,9 +82,7 @@ export function DashboardPage() {
   const [taskFilter, setTaskFilter] = useState<TaskKind | 'all'>('all')
 
   const orders = ordersQuery.data ?? []
-  const failed = orders.filter((order) => order.status === 'Giao thất bại')
-  const pending = orders.filter((order) => order.status === 'Chờ xác nhận')
-  const unpaid = orders.filter(isUnpaid)
+  const { failed, pending, unpaid } = orderTasks(orders)
   const delivery = deliveryToday(orders)
   const lowStock = productsQuery.rows
   const createdOn = (day: string) =>
