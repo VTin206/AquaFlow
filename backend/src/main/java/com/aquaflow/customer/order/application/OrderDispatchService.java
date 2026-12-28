@@ -64,8 +64,8 @@ public class OrderDispatchService {
                     ? "Không có phiếu xuất kho cũ để giao lại"
                     : "Đơn đã xuất kho; giao lại phải qua kiểm nhận và reservation mới");
         }
-        if (order.getStatus() != OrderStatus.PREPARING)
-            throw new ConflictException("Chỉ Dispatch đơn đang PREPARING");
+        if (!order.canDispatch())
+            throw new ConflictException("Chỉ xuất kho đơn giao đã xếp chuyến hoặc đơn tại quầy đã xác nhận");
         var lines = items.findAllByOrder_Id(orderId).stream()
                 .map(item -> new ReservationLine(item.getId(), item.getProductId(), item.getQuantity())).toList();
         var exported = stock.dispatch(orderId, lines, actorId, order.getFulfillmentType() == FulfillmentType.COUNTER);

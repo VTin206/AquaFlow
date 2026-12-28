@@ -2516,6 +2516,11 @@ body {
   border-top: 1px solid var(--af-border);
   margin-top: 20px;
 }
+/* Các mục gập lại thẳng mép với phần thân và nút ở chân cửa sổ. */
+.af-order-more.ant-collapse > .ant-collapse-item > .ant-collapse-header,
+.af-order-more.ant-collapse .ant-collapse-body {
+  padding-inline: 0;
+}
 .af-order-more .ant-collapse-extra {
   color: var(--af-text-tertiary);
   font-size: var(--af-fs-md);

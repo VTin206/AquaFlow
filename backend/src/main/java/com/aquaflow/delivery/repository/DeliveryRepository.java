@@ -108,7 +108,7 @@ public class DeliveryRepository {
                        (o.status = 'CANCELLED' AND o.delivery_failed
                         AND EXISTS (SELECT 1 FROM inventory_returns r WHERE r.order_id = o.id)) AS redelivery_eligible
                 FROM orders o WHERE o.fulfillment_type = 'DELIVERY'
-                  AND ((o.status = 'PREPARING' AND NOT o.delivery_failed)
+                  AND ((o.status IN ('CONFIRMED', 'PREPARING') AND NOT o.delivery_failed)
                     OR (o.status = 'CANCELLED' AND o.delivery_failed
                         AND EXISTS (SELECT 1 FROM inventory_returns r WHERE r.order_id = o.id)))
                   AND NOT EXISTS (SELECT 1 FROM delivery_assignments a WHERE a.order_id = o.id AND a.active)

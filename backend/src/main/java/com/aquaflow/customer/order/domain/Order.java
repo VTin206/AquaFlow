@@ -171,7 +171,7 @@ public class Order {
     public void updateDetails(String recipientName, String recipientPhone, String deliveryAddress, String deliveryArea,
                               OffsetDateTime requestedDeliveryAt, OffsetDateTime requestedDeliveryUntil, String note) {
         if (status != OrderStatus.PENDING && status != OrderStatus.CONFIRMED) {
-            throw new com.aquaflow.shared.api.ConflictException("Chỉ sửa được đơn chưa chuẩn bị hàng (chờ xác nhận hoặc đã xác nhận)");
+            throw new com.aquaflow.shared.api.ConflictException("Chỉ sửa được đơn chờ xác nhận hoặc đã xác nhận, chưa lên chuyến");
         }
         this.recipientName = recipientName;
         this.recipientPhone = recipientPhone;
@@ -263,9 +263,23 @@ public class Order {
         }
     }
 
+    /** Đơn tại quầy bàn giao được ngay khi đã xác nhận; đơn giao phải lên chuyến (PREPARING) trước. */
+    public boolean canDispatch() {
+        return status == OrderStatus.PREPARING
+                || (status == OrderStatus.CONFIRMED && fulfillmentType == FulfillmentType.COUNTER);
+    }
+
+    /** Đơn rời chuyến chưa xuất kho: về "Đã xác nhận" (vẫn giữ hàng) để sửa, hủy hoặc xếp chuyến khác. */
+    public void returnToConfirmed() {
+        if (status != OrderStatus.PREPARING || deliveryFailed) {
+            throw new com.aquaflow.shared.api.ConflictException("Đơn không ở trạng thái chờ xuất kho");
+        }
+        status = OrderStatus.CONFIRMED;
+    }
+
     public void markDispatched() {
-        if (status != OrderStatus.PREPARING) {
-            throw new com.aquaflow.shared.api.ConflictException("Chỉ xuất kho đơn đang chuẩn bị");
+        if (!canDispatch()) {
+            throw new com.aquaflow.shared.api.ConflictException("Chỉ xuất kho đơn giao đã xếp chuyến hoặc đơn tại quầy đã xác nhận");
         }
         status = fulfillmentType == FulfillmentType.DELIVERY
                 ? OrderStatus.OUT_FOR_DELIVERY

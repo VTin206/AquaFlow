@@ -1,6 +1,6 @@
 # Dispatch API
 
-Dispatch xuất toàn bộ hàng đã giữ của một đơn `PREPARING`. Phiếu xuất là tài nguyên bất biến;
+Dispatch xuất toàn bộ hàng đã giữ của một đơn giao đã lên chuyến (`PREPARING`) hoặc đơn tại quầy đã `CONFIRMED`. Phiếu xuất là tài nguyên bất biến;
 chỉ `ADMIN` và `SALES_STAFF` được tạo/xem. JWT bắt buộc. Migration: `V9__order_dispatches.sql`.
 
 | Method | Endpoint | Kết quả |
@@ -31,7 +31,7 @@ Ví dụ response:
 ## Quy tắc nghiệp vụ
 
 - Mỗi lượt giao có một phiếu đầy đủ; không hỗ trợ xuất từng phần. Redelivery sau kiểm nhận dùng reservation mới và tạo phiếu mới, giữ nguyên lịch sử cũ.
-- Chỉ xuất từ `PREPARING`, khi từng dòng có đủ reservation chưa xuất/chưa giải phóng.
+- Đơn giao chỉ xuất từ `PREPARING`; đơn `COUNTER` xuất từ `CONFIRMED` hoặc `PREPARING`, khi từng dòng có đủ reservation chưa xuất/chưa giải phóng.
 - Với đơn `DELIVERY`, trước khi gọi API này đơn phải thuộc đúng một Assignment đang hoạt động của Trip `CREATED`, Trip phải có tài xế `DELIVERY_STAFF` đang hoạt động. Thiếu hoặc Assignment/Trip/tài xế không còn hợp lệ trả `409`.
 - Luồng điều phối từng đơn gọi `POST /api/v1/delivery/trips/{tripId}/orders/{orderId}/dispatch`; endpoint theo đơn tại `/sales/orders` vẫn buộc phải qua kiểm tra Assignment và không thể bỏ qua Trip. Endpoint `/delivery/trips/{tripId}/dispatch` xử lý từng Assignment bằng transaction riêng.
 - Xuất đúng lô đã giữ theo FEFO; kiểm tra lại hạn dùng lúc xuất (`expires_on > hôm nay`).
