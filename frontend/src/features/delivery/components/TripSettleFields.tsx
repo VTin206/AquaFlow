@@ -2,6 +2,7 @@ import { Form, InputNumber } from 'antd'
 import { TextArea } from '@/shared/components/TextArea'
 import { currency } from '@/shared/utils/format'
 import type { SettlementInput } from '../deliveryApi'
+import { AmountInput } from './AmountInput'
 
 export type ExpectedHandover = { cash: number; bottles: number; deposit: number }
 
@@ -9,36 +10,44 @@ type Field = keyof Pick<
   SettlementInput,
   'cashReported' | 'cashConfirmed' | 'bottlesExpected' | 'bottlesConfirmed' | 'depositReported' | 'depositConfirmed'
 >
-type Row = { label: string; reported: Field; confirmed: Field; money: boolean }
+type Row = { label: string; key: keyof ExpectedHandover; reported: Field; confirmed: Field; money: boolean }
 
 const ROWS: Row[] = [
-  { label: 'Tiền mặt', reported: 'cashReported', confirmed: 'cashConfirmed', money: true },
-  { label: 'Vỏ bình', reported: 'bottlesExpected', confirmed: 'bottlesConfirmed', money: false },
-  { label: 'Cọc vỏ', reported: 'depositReported', confirmed: 'depositConfirmed', money: true },
+  { label: 'Tiền mặt', key: 'cash', reported: 'cashReported', confirmed: 'cashConfirmed', money: true },
+  { label: 'Vỏ bình', key: 'bottles', reported: 'bottlesExpected', confirmed: 'bottlesConfirmed', money: false },
+  { label: 'Cọc vỏ', key: 'deposit', reported: 'depositReported', confirmed: 'depositConfirmed', money: true },
 ]
 const amount = (value: number, money: boolean) => (money ? currency(value) : `${value} vỏ`)
 
-/** Bảng đối soát: mỗi dòng một khoản, số phải nộp bên trái, số thực nhận bên phải; lệch thì hiện ngay và bắt ghi lý do. */
-export function TripSettleFields({ expected }: { expected?: ExpectedHandover }) {
+/**
+ * Bảng đối soát: mỗi dòng một khoản, số phải nộp bên trái, số thực nhận bên phải; lệch thì hiện ngay và bắt ghi lý do.
+ * `counting`: số phải nộp còn đổi theo các đơn đang nhập, ô thực nhận để trống cho người đếm điền, khoản bằng 0 thì ẩn.
+ * `alwaysBottles`: chuyến có khách không có sổ vỏ, vỏ mang về có thể nhiều hơn số phải nộp nên luôn đếm.
+ */
+export function TripSettleFields({
+  expected,
+  counting = false,
+  alwaysBottles = false,
+}: {
+  expected?: ExpectedHandover
+  counting?: boolean
+  alwaysBottles?: boolean
+}) {
   const form = Form.useFormInstance<SettlementInput>()
   const values = Form.useWatch([], form) as Partial<SettlementInput> | undefined
-  const rows = ROWS.filter((row) => row.reported !== 'depositReported' || (expected?.deposit ?? 0) > 0)
-  const difference = (row: Row) => (values?.[row.confirmed] ?? 0) - (values?.[row.reported] ?? 0)
+  const rows = ROWS.filter(
+    (row) => (!counting && row.key !== 'deposit') || (alwaysBottles && row.key === 'bottles') || (expected?.[row.key] ?? 0) > 0,
+  )
+  const reported = (row: Row) => expected?.[row.key] ?? values?.[row.reported] ?? 0
+  // Chưa đếm thì chưa gọi là thiếu.
+  const difference = (row: Row) => (counting && values?.[row.confirmed] == null ? 0 : (values?.[row.confirmed] ?? 0) - reported(row))
   const mismatched = rows.some((row) => difference(row) !== 0)
 
   const input = (row: Row, field: Field, label: string) => (
     <Form.Item name={field} noStyle rules={[{ required: true, message: `Nhập ${label.toLowerCase()}.` }]}>
-      <InputNumber<number>
+      <AmountInput
+        money={row.money}
         aria-label={label}
-        min={0}
-        max={row.money ? 999999999999 : 2147483647}
-        precision={0}
-        controls={false}
-        inputMode="numeric"
-        formatter={(value) => `${value ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
-        parser={(value) => Number((value ?? '').replace(/\D/g, ''))}
-        suffix={row.money ? '₫' : 'vỏ'}
-        onFocus={(event) => event.target.select()}
         // Số nhận thường bằng số báo: gõ một ô là đủ, chỉ sửa ô bên phải khi thiếu hoặc thừa.
         onChange={(value) => {
           if (field === row.reported && !form.isFieldTouched(row.confirmed)) form.setFieldValue(row.confirmed, value)
@@ -60,10 +69,12 @@ export function TripSettleFields({ expected }: { expected?: ExpectedHandover }) 
               <span>{row.label}</span>
               {expected ? (
                 <>
-                  <strong>{amount(values?.[row.reported] ?? 0, row.money)}</strong>
-                  <Form.Item name={row.reported} hidden noStyle>
-                    <InputNumber />
-                  </Form.Item>
+                  <strong>{amount(reported(row), row.money)}</strong>
+                  {!counting && (
+                    <Form.Item name={row.reported} hidden noStyle>
+                      <InputNumber />
+                    </Form.Item>
+                  )}
                 </>
               ) : (
                 input(row, row.reported, `${row.label} phải nộp`)

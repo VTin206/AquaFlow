@@ -4,7 +4,7 @@ import type { TripStatus } from './types'
 
 export type TripViewStatus = TripStatus | 'Đã hủy'
 /** Bước tiếp theo của chuyến, cũng là nút chính duy nhất ở chân ngăn kéo. */
-export type TripNext = 'addOrders' | 'dispatch' | 'depart' | 'settle'
+export type TripNext = 'addOrders' | 'dispatch' | 'depart' | 'return' | 'settle'
 
 /** Đưa trạng thái BE về cùng cách gọi với bản dùng thử; đã có kết quả đủ các điểm thì chờ đối soát. */
 export function liveTripStatus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): TripViewStatus {
@@ -25,7 +25,7 @@ export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): { 
     if (preparing) {
       return {
         next: 'dispatch',
-        focus: { tone: 'action', title: `Cần xuất kho ${preparing} đơn`, description: 'Xuất kho xong thì tài xế mới khởi hành được.' },
+        focus: { tone: 'action', title: `Cần xuất kho ${preparing} đơn`, description: 'Khởi hành sẽ xuất kho cả chuyến.' },
       }
     }
     if (trip.orders.some((order) => order.orderStatus !== 'OUT_FOR_DELIVERY')) {
@@ -43,6 +43,7 @@ export function liveTripFocus(trip: Pick<DeliveryTrip, 'status' | 'orders'>): { 
   const failedNote = failed ? `${failed} đơn giao thất bại.` : ''
   if (results < total) {
     return {
+      next: 'return',
       focus: {
         tone: 'waiting',
         title: `Đã có kết quả ${results}/${total} điểm giao`,
