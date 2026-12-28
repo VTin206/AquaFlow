@@ -9,20 +9,40 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @Transactional(readOnly = true)
 public class StaffAccountService {
     private static final List<String> STAFF = List.of("SALES_STAFF", "DELIVERY_STAFF");
     private final UserRepository users;
+    private final RoleRepository roles;
     private final PasswordEncoder passwords;
-    public StaffAccountService(UserRepository users, PasswordEncoder passwords) {
-        this.users = users; this.passwords = passwords;
+    public StaffAccountService(UserRepository users, RoleRepository roles, PasswordEncoder passwords) {
+        this.users = users;
+        this.roles = roles;
+        this.passwords = passwords;
     }
     public List<UserResponse> list() {
         return users.findByRoleCodeInOrderByIdDesc(STAFF).stream().map(StaffAccountService::view).toList();
     }
     public UserResponse get(long id) { return view(staff(id)); }
+
+    @Transactional
+    public UserResponse create(StaffRequests.Create request) {
+        if (!"SALES_STAFF".equals(request.role())) {
+            throw new BadRequestException("Chỉ được tạo tài khoản nhân viên bán hàng.");
+        }
+        String email = request.email().toLowerCase(Locale.ROOT);
+        if (users.findByEmailIgnoreCase(email).isPresent()) {
+            throw new ConflictException("Email này đã được sử dụng.");
+        }
+        Role role = roles.findByCodeIgnoreCase("SALES_STAFF")
+                .orElseThrow(() -> new BadRequestException("Chưa cấu hình vai trò nhân viên bán hàng."));
+        var account = new User(role, request.fullName().trim(), email, clean(request.phone()),
+                encode(request.password()), UserStatus.ACTIVE);
+        return view(users.saveAndFlush(account));
+    }
     @Transactional
     public UserResponse update(long id, StaffRequests.Update request) {
         User account = users.findForUpdateById(id).filter(u -> STAFF.contains(u.getRole().getCode()))
@@ -43,7 +63,7 @@ public class StaffAccountService {
     }
     private String encode(String password) {
         if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
-            throw new BadRequestException("Password must not exceed 72 UTF-8 bytes");
+            throw new BadRequestException("Mật khẩu tối đa 72 byte UTF-8.");
         return passwords.encode(password);
     }
     private User staff(long id) {

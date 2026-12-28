@@ -3551,6 +3551,19 @@ html:has(.af-shell) body {
   color: var(--af-text-tertiary);
 }
 
+.af-staff-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.af-staff-filters > .ant-select {
+  width: 160px;
+}
+.af-staff-filters > .ant-input-affix-wrapper {
+  width: 260px;
+  max-width: 100%;
+}
 .af-brand-cell {
   display: inline-flex;
   align-items: center;

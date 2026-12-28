@@ -52,6 +52,7 @@ export function fromLive(entry: ActivityLog): ActivityItem {
 
 /** Trang mở khi bấm đối tượng không phải đơn hàng (chưa có đường dẫn tới từng hồ sơ). */
 export const entityPages: Record<string, { path: string; label: string }> = {
+  STAFF_ACCOUNT: { path: '/staff', label: 'Mở trang Nhân viên' },
   PRODUCT: { path: '/products', label: 'Mở trang Sản phẩm' },
   BOTTLE_TYPE: { path: '/products', label: 'Mở trang Sản phẩm' },
   CUSTOMER: { path: '/customers', label: 'Mở trang Khách hàng' },

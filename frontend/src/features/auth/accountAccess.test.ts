@@ -5,9 +5,12 @@ import { canOpen, homeOf } from './permissions'
 
 const customer = { name: 'Khách', role: 'CUSTOMER' }
 
-test('chủ cửa hàng và tài khoản cũ không còn mở trang nhân viên', () => {
-  expect(navGroups.flatMap(({ items }) => items).map(({ path }) => path)).not.toContain('/staff')
-  for (const role of ['ADMIN', 'SALES_STAFF', 'DELIVERY_STAFF'] as const) {
+test('chỉ chủ cửa hàng được mở trang nhân viên', () => {
+  expect(navGroups.flatMap(({ items }) => items).map(({ path }) => path)).toContain('/staff')
+  expect(canOpen('ADMIN', '/staff')).toBe(true)
+  expect(accountDestination({ name: 'Chủ cửa hàng', role: 'ADMIN' }, '/staff')).toBe('/staff')
+  expect(accountDestination(customer, '/staff')).toBe('/shop/orders')
+  for (const role of ['SALES_STAFF', 'DELIVERY_STAFF'] as const) {
     expect(canOpen(role, '/staff')).toBe(false)
     expect(accountDestination({ name: 'AquaFlow', role }, '/staff')).toBe('/')
   }
