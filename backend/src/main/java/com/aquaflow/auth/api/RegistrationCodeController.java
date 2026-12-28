@@ -43,8 +43,8 @@ public class RegistrationCodeController {
         try {
             sent = registration.sendVerificationCode(body.email(), body.phone());
         } catch (MailException failure) {
-            // Không ghi chi tiết lỗi SMTP (có thể chứa địa chỉ email của khách).
-            LoggerFactory.getLogger(getClass()).warn("Registration code email could not be sent; check SMTP configuration.");
+            // Không ghi chi tiết lỗi gửi thư (có thể chứa địa chỉ email của khách).
+            LoggerFactory.getLogger(getClass()).warn("Registration code email could not be sent; check the mail configuration.");
             return ResponseEntity.status(503).body(Map.of("message",
                     "Không gửi được email xác nhận. Kiểm tra lại địa chỉ email hoặc thử lại sau."));
         }

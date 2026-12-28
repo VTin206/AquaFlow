@@ -43,7 +43,7 @@ public class PasswordResetController {
             executor.execute(() -> {
                 try { service.request(body.email()); }
                 catch (Exception ignored) {
-                    org.slf4j.LoggerFactory.getLogger(getClass()).warn("Password reset email could not be processed; check SMTP configuration and database connectivity.");
+                    org.slf4j.LoggerFactory.getLogger(getClass()).warn("Password reset email could not be processed; check the mail configuration and database connectivity.");
                 }
             });
         } catch (TaskRejectedException ignored) { return unavailable(); }
