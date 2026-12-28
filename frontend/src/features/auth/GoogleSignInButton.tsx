@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { App, Button } from 'antd'
 import { loadGoogleIdentity } from './googleIdentity'
 import { useGoogleSettings } from './useGoogleSettings'
@@ -10,10 +10,13 @@ type Props = {
   busy?: boolean
 }
 
+/** Nút của Google chữ 14px, rộng tối đa 400px: phóng đều cho bằng chữ và bề ngang của nút "Đăng nhập". */
+const SCALE = 1.15
+
 /**
  * Nút "Đăng nhập bằng Google". Cửa hàng đã cấu hình Client ID thì dùng nút chính thức của Google (bắt buộc để lấy
- * ID token). Nút đó nằm trong iframe, rộng tối đa 400px và không chỉnh được kiểu, nên đặt trong suốt phủ lên nút của
- * trang: người dùng thấy nút cùng kiểu với "Đăng nhập" nhưng bấm vào nút thật của Google.
+ * ID token). Nút đó phải luôn hiện rõ: Google bỏ qua cú bấm khi nút trong suốt hoặc bị che, mà không báo lỗi. Thử trên
+ * tên miền đã khai báo với Google; ở localhost chưa khai báo thì Google hiện nút dự phòng, không thấy được lỗi này.
  * Chưa cấu hình hoặc không tải được thư viện của Google thì hiện nút thường kèm lời giải thích.
  */
 export function GoogleSignInButton({ onCredential, busy }: Props) {
@@ -22,7 +25,6 @@ export function GoogleSignInButton({ onCredential, busy }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const latest = useRef(onCredential)
   const [failed, setFailed] = useState(false)
-  const [ready, setReady] = useState(false)
   const clientId = settings.data?.enabled ? settings.data.clientId : undefined
 
   useEffect(() => {
@@ -49,11 +51,9 @@ export function GoogleSignInButton({ onCredential, busy }: Props) {
           text: 'signin_with',
           shape: 'rectangular',
           logo_alignment: 'center',
-          // Google cho rộng tối đa 400px; CSS phóng phần trong suốt này phủ hết nút hiển thị.
-          width: Math.min(400, parent.offsetWidth || 400),
+          width: Math.min(400, Math.round((parent.offsetWidth || 400) / SCALE)),
           locale: 'vi',
         })
-        setReady(true)
       })
       .catch(() => {
         if (active) setFailed(true)
@@ -65,12 +65,13 @@ export function GoogleSignInButton({ onCredential, busy }: Props) {
 
   if (clientId && !failed)
     return (
-      <div className="af-google-signin-box">
-        <Button size="large" block icon={<GoogleMark />} loading={!ready} disabled={busy} tabIndex={-1} aria-hidden>
-          Đăng nhập bằng Google
-        </Button>
-        <div ref={container} className={`af-google-signin${busy ? ' is-busy' : ''}`} aria-busy={busy} data-testid="google-signin" />
-      </div>
+      <div
+        ref={container}
+        className={`af-google-signin${busy ? ' is-busy' : ''}`}
+        style={{ '--google-scale': SCALE } as CSSProperties}
+        aria-busy={busy}
+        data-testid="google-signin"
+      />
     )
 
   return (
