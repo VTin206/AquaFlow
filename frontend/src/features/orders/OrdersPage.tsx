@@ -51,7 +51,7 @@ export function OrdersPage() {
   const countOf = (value: OrderStatus) => counts[value] ?? 0
   const countGroup = (key: OrderGroupKey) =>
     statuses.filter((value) => inOrderGroup(key, value)).reduce((sum, value) => sum + countOf(value), 0)
-  // Chưa chọn nhóm: mở thẳng đơn mới cần chuẩn bị, rồi tới việc cần xử lý; hết việc thì xem tất cả.
+  // Chưa chọn nhóm: mở thẳng đơn mới cần xếp chuyến, rồi tới việc cần xử lý; hết việc thì xem tất cả.
   const activeGroup: OrderGroupKey = group || (countGroup('new') > 0 ? 'new' : countGroup('need') > 0 ? 'need' : 'all')
   const groupStatuses = statusesInGroup(activeGroup, statuses)
   const statusValue = groupStatuses.includes(status as never) ? status : ALL

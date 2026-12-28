@@ -112,7 +112,11 @@ class DispatchPostgresIntegrationTest {
     }
 
     void assertUnchanged() {
-        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo("PREPARING");
+        assertUnchanged("PREPARING");
+    }
+
+    void assertUnchanged(String expectedStatus) {
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo(expectedStatus);
         assertThat(dispatches.list(orderId)).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_movements WHERE reference_type = 'ORDER' AND reference_id = ?",
                 Long.class, orderId)).isZero();
@@ -265,7 +269,8 @@ class DispatchPostgresIntegrationTest {
 
         assertThatThrownBy(() -> dispatches.create(orderId, actorId)).isInstanceOf(ConflictException.class);
         mvc.perform(post(url()).with(staff())).andExpect(status().isConflict());
-        assertUnchanged();
+        // Hủy chuyến đưa đơn về "Đã xác nhận"; lần xuất kho bị từ chối không đổi gì thêm.
+        assertUnchanged("CONFIRMED");
     }
 
     @Test

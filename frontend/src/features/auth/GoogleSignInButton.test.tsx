@@ -73,3 +73,11 @@ test('locks the Google button while a sign-in is in progress', async () => {
   expect(container.classList.contains('is-busy')).toBe(true)
   expect(container.getAttribute('aria-busy')).toBe('true')
 })
+
+// Google bỏ qua cú bấm khi nút của họ trong suốt hoặc bị che (#233): không đặt nút khác cùng chỗ.
+test('keeps the official Google button uncovered', async () => {
+  vi.mocked(authService.googleSettings).mockResolvedValue({ enabled: true, clientId: 'shop.apps.googleusercontent.com' })
+  show()
+  await waitFor(() => expect(google.renderButton).toHaveBeenCalledTimes(1))
+  expect(screen.queryByRole('button', { name: /Đăng nhập bằng Google/, hidden: true })).toBeNull()
+})

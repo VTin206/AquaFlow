@@ -86,10 +86,8 @@ export type OrderInput = {
 
 export const confirmOrderHint = 'Hệ thống giữ hàng theo lô có hạn gần nhất. Nếu không đủ hàng khả dụng, đơn vẫn ở trạng thái chờ xác nhận.'
 
-/** Xác nhận/chuẩn bị/hủy theo OrderStatusPolicy; các bước giao hàng thuộc màn hình giao vận. */
+/** Xác nhận/hủy theo OrderStatusPolicy; các bước giao hàng thuộc màn hình giao vận. */
 export const canConfirm = (order: Pick<LiveOrder, 'status'>) => order.status === 'PENDING'
-/** Đơn đã giữ hàng chuyển sang soạn hàng; đơn giao phải ở bước này mới xếp được vào chuyến. */
-export const canPrepare = (order: Pick<LiveOrder, 'status'>) => order.status === 'CONFIRMED'
 export const canCancel = (order: Pick<LiveOrder, 'status'>) => ['PENDING', 'CONFIRMED', 'PREPARING'].includes(order.status)
 
 /**
@@ -138,7 +136,7 @@ export const orderApi = {
   byCustomer: (customerId: number) => api.get<LiveOrderListItem[]>(`/sales/customers/${customerId}/orders`),
   detail: (id: number) => api.get<LiveOrder>(`/sales/orders/${id}`),
   create: (input: OrderInput) => api.post<LiveOrder>('/sales/orders', input),
-  /** Sửa đơn chưa chuẩn bị hàng (chờ xác nhận hoặc đã xác nhận): người nhận, địa chỉ, giờ hẹn, ghi chú, hàng; kênh và hình thức nhận giữ nguyên. BE tính lại phí giao; khách đã trả dư thì phần dư thành số phải hoàn. */
+  /** Sửa đơn chưa lên chuyến (chờ xác nhận hoặc đã xác nhận): người nhận, địa chỉ, giờ hẹn, ghi chú, hàng; kênh và hình thức nhận giữ nguyên. BE tính lại phí giao; khách đã trả dư thì phần dư thành số phải hoàn. */
   update: (id: number, input: OrderUpdateInput) => api.put<LiveOrder>(`/sales/orders/${id}`, input),
   updateStatus: (id: number, status: OrderStatus) => api.patch<LiveOrder>(`/sales/orders/${id}/status`, { status }),
 }

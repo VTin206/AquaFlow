@@ -515,6 +515,36 @@ class DeliveryPostgresIntegrationTest {
     }
 
     @Test
+    void confirmedOrderGoesStraightOntoATripAndReturnsToConfirmedWhenItLeavesTheTrip() {
+        jdbc.update("UPDATE orders SET status = 'CONFIRMED' WHERE id = ?", orderId);
+        assertThat(service.availableOrders(true)).anyMatch(o -> o.id() == orderId);
+
+        long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
+        service.addOrder(trip, new AddOrderRequest(orderId), ownerId, true);
+        assertThat(orderStatus()).isEqualTo("PREPARING");
+
+        service.removeOrder(trip, orderId, ownerId, true);
+        assertThat(orderStatus()).isEqualTo("CONFIRMED");
+        assertThat(service.availableOrders(true)).anyMatch(o -> o.id() == orderId);
+
+        service.addOrder(trip, new AddOrderRequest(orderId), ownerId, true);
+        service.cancel(trip, ownerId, true);
+        assertThat(orderStatus()).isEqualTo("CONFIRMED");
+        // Hàng vẫn được giữ cho đơn suốt lúc lên và rời chuyến.
+        assertThat(jdbc.queryForObject("SELECT reserved FROM inventory_balances WHERE batch_id = ?", Integer.class, batchId))
+                .isEqualTo(2);
+
+        long replacement = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
+        service.addOrder(replacement, new AddOrderRequest(orderId), ownerId, true);
+        dispatch(replacement);
+        assertThat(orderStatus()).isEqualTo("OUT_FOR_DELIVERY");
+    }
+
+    private String orderStatus() {
+        return jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId);
+    }
+
+    @Test
     void cancelledTripReleasesOrderWithoutChangingStockAndKeepsHistory() {
         long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
         service.addOrder(trip, new AddOrderRequest(orderId), ownerId, true);

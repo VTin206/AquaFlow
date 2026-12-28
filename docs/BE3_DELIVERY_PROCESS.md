@@ -12,6 +12,8 @@ All endpoints require a JWT. ADMIN/SALES_STAFF may dispatch and inspect returns.
 | GET | `/api/v1/delivery/assignments/{id}/attempts/{attemptId}` | Scoped attempt detail |
 | POST | `/api/v1/delivery/attempts/{id}/return-inspection` | 201 inspection; Location points to inventory return detail |
 
+Adding a CONFIRMED order to a trip moves it to PREPARING; staff no longer press a separate "prepare" step. Removing the order from the trip or cancelling the trip before dispatch moves it back to CONFIRMED with its stock still reserved.
+
 Dispatch has no required request body. It requires an active assignment on a CREATED trip and a DELIVERY order in PREPARING. It exports every order line in the target assignment transaction. Stock export must succeed before the status becomes OUT_FOR_DELIVERY; any failure rolls the assignment back. Duplicate assignment dispatch returns 409 without another stock movement. COUNTER keeps its legacy handover flow and is not eligible for a delivery assignment.
 
 Attempt body: `{ "outcome": "FAILED", "failureReason": "Customer absent", "note": "..." }`, or `{ "outcome": "SUCCESS", "recipientName": "Actual recipient" }`. The trip must be IN_PROGRESS. The server records the timestamp. Each assignment accepts one outcome; a failed outcome cannot be overwritten by another attempt on the same assignment. Success sets DELIVERED, never COMPLETED. Failure only records the result and flag: no restock or reservation release.

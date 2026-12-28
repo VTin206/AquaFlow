@@ -118,4 +118,25 @@ class DeliveryServiceAddOrderTest {
 
         verify(repository).addOrder(TRIP, ORDER);
     }
+
+    @Test
+    void confirmedOrderStartsPreparingWhenItJoinsTheTrip() {
+        tripAndOrder("CONFIRMED", "DELIVERY", false);
+        var order = org.mockito.Mockito.mock(com.aquaflow.customer.order.domain.Order.class);
+        when(orderRepository.findForUpdateById(ORDER)).thenReturn(java.util.Optional.of(order));
+
+        service.addOrder(TRIP, new AddOrderRequest(ORDER), ACTOR, true);
+
+        verify(order).transitionTo(com.aquaflow.customer.order.domain.OrderStatus.PREPARING);
+        verify(repository).addOrder(TRIP, ORDER);
+    }
+
+    @Test
+    void pendingOrderCannotJoinATrip() {
+        tripAndOrder("PENDING", "DELIVERY", false);
+
+        assertThatThrownBy(() -> service.addOrder(TRIP, new AddOrderRequest(ORDER), ACTOR, true))
+                .isInstanceOf(ConflictException.class);
+        verify(repository, never()).addOrder(anyLong(), anyLong());
+    }
 }

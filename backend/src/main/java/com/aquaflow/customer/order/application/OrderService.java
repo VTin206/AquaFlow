@@ -92,11 +92,11 @@ public class OrderService {
                     "WEB orders must use the customer order flow");
         }
 
-        return createOrder(
+        return autoConfirm(createOrder(
                 request,
                 request.customerId(),
                 createdBy,
-                request.channel());
+                request.channel()));
     }
 
     @Transactional
@@ -181,8 +181,8 @@ public class OrderService {
     }
 
     /**
-     * Đơn khách đặt trên web: đủ hàng thì tự giữ hàng và chuyển "Đã xác nhận" ngay, nhân viên không phải bấm Xác nhận
-     * mà chỉ việc chuẩn bị. Thiếu hàng thì đơn ở lại "Chờ xác nhận" để nhân viên gọi khách đổi món hoặc hủy.
+     * Đơn khách đặt hoặc nhân viên nhập: đủ hàng thì tự giữ hàng và chuyển "Đã xác nhận" ngay, xếp chuyến hoặc bàn giao
+     * tại quầy được luôn. Thiếu hàng thì đơn ở lại "Chờ xác nhận" để nhân viên gọi khách đổi món hoặc hủy.
      */
     private OrderResponse autoConfirm(OrderResponse created) {
         Order order = orderRepository.findForUpdateById(created.id())
@@ -439,10 +439,10 @@ public class OrderService {
     public OrderResponse updatePending(Long id, com.aquaflow.customer.order.api.dto.OrderUpdateRequest request) {
         Order order = orderRepository.findForUpdateById(id)
                 .orElseThrow(() -> new NotFoundException("Order not found: " + id));
-        // Đơn web tự xác nhận ngay khi đủ hàng, nên đơn đã xác nhận (chưa chuẩn bị) vẫn phải sửa được.
+        // Đơn web tự xác nhận ngay khi đủ hàng, nên đơn đã xác nhận (chưa lên chuyến) vẫn phải sửa được.
         boolean reserved = order.getStatus() == OrderStatus.CONFIRMED;
         if (order.getStatus() != OrderStatus.PENDING && !reserved) {
-            throw new ConflictException("Chỉ sửa được đơn chưa chuẩn bị hàng (chờ xác nhận hoặc đã xác nhận)");
+            throw new ConflictException("Chỉ sửa được đơn chờ xác nhận hoặc đã xác nhận, chưa lên chuyến");
         }
         if (order.getFulfillmentType() == FulfillmentType.DELIVERY
                 && (isBlank(request.recipientName()) || isBlank(request.recipientPhone()) || isBlank(request.deliveryAddress()))) {

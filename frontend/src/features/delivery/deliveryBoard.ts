@@ -6,8 +6,8 @@ export type BoardGroup = { status: OrderStatus; title: string; hint: string; col
 export const boardGroups: BoardGroup[] = [
   { status: 'Giao thất bại', title: 'Giao thất bại', hint: 'Kiểm hàng hoàn ở Kho hàng rồi giao lại', color: '#c34444' },
   { status: 'Chờ xác nhận', title: 'Chờ xác nhận', hint: 'Gọi lại cho khách để xác nhận', color: '#f59f00' },
-  { status: 'Đã xác nhận', title: 'Đã xác nhận', hint: 'Đã giữ hàng, chuyển sang soạn hàng', color: '#4263eb' },
-  { status: 'Đang chuẩn bị', title: 'Đang chuẩn bị', hint: 'Xếp vào chuyến, xuất kho ở chi tiết chuyến', color: '#1c7ed6' },
+  { status: 'Đã xác nhận', title: 'Đã xác nhận', hint: 'Đã giữ hàng, chờ xếp chuyến', color: '#4263eb' },
+  { status: 'Đang chuẩn bị', title: 'Đang chuẩn bị', hint: 'Đã lên chuyến, chờ khởi hành', color: '#1c7ed6' },
   { status: 'Đang giao', title: 'Đang giao', hint: 'Xác nhận khi khách đã nhận hàng', color: '#0b7a83' },
 ]
 

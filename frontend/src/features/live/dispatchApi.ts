@@ -10,11 +10,14 @@ export type DispatchReceipt = {
   items: { orderItemId: number; productId: number; batchId: number; lotCode: string; expiresOn: string; quantity: number }[]
 }
 
+/** Đơn đã giữ hàng, chưa xuất kho. PREPARING là đơn giao đã lên chuyến, hoặc đơn cũ từ khi còn bước soạn hàng. */
+const isReserved = (order: Pick<LiveOrder, 'status'>) => order.status === 'CONFIRMED' || order.status === 'PREPARING'
+
 export const canDispatch = (order: Pick<LiveOrder, 'status' | 'fulfillmentType'>) =>
-  order.status === 'PREPARING' && order.fulfillmentType === 'DELIVERY'
+  isReserved(order) && order.fulfillmentType === 'DELIVERY'
 
 export const canHandover = (order: Pick<LiveOrder, 'status' | 'fulfillmentType'>) =>
-  order.status === 'PREPARING' && order.fulfillmentType === 'COUNTER'
+  isReserved(order) && order.fulfillmentType === 'COUNTER'
 
 export const dispatchApi = {
   create: (orderId: number) => api.post<DispatchReceipt>(`/sales/orders/${orderId}/dispatches`),

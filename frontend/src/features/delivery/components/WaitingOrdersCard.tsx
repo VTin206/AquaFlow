@@ -119,7 +119,7 @@ export function WaitingOrdersCard({ orders, loading, selected, onSelect, onCreat
           onRow={(order) => ({ onClick: (event) => toggleRow(order.id, event.target) })}
           locale={{
             emptyText: (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có đơn chờ giao. Đơn giao đang chuẩn bị sẽ hiện ở đây." />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có đơn chờ giao." />
             ),
           }}
           columns={[

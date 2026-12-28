@@ -5,6 +5,8 @@ import com.aquaflow.delivery.repository.DeliveryRepository;
 import com.aquaflow.delivery.repository.DeliveryRepository.TripRow;
 import com.aquaflow.delivery.repository.VehicleRepository;
 import com.aquaflow.customer.order.api.dto.DispatchResponse;
+import com.aquaflow.customer.order.domain.Order;
+import com.aquaflow.customer.order.domain.OrderStatus;
 import com.aquaflow.customer.order.repository.OrderItemRepository;
 import com.aquaflow.customer.order.repository.OrderRepository;
 import com.aquaflow.inventory.application.RedeliveryReservationService;
@@ -104,7 +106,7 @@ public class DeliveryService {
             if ("OUT_FOR_DELIVERY".equals(order.status()) && repository.hasDispatch(orderId)) {
                 throw new ConflictException("Không thể hủy chuyến sau khi đã xuất kho; hãy khởi hành và ghi nhận kết quả giao");
             }
-            rollbackPreparedRedelivery(orderId);
+            releaseFromPendingTrip(orderId);
         }
         repository.cancelTrip(id);
         return repository.viewTrip(repository.findTrip(id));
@@ -158,17 +160,20 @@ public class DeliveryService {
                     || !order.deliveryFailed() || !repository.hasDispatch(order.id())) {
                 throw new ConflictException("Chỉ đơn giao thất bại đã kiểm nhận hàng trả mới được giao lại");
             }
-            var managedOrder = orderRepository.findForUpdateById(order.id())
-                    .orElseThrow(() -> new com.aquaflow.shared.api.NotFoundException("Không tìm thấy đơn hàng"));
+            var managedOrder = managedOrder(order.id());
             var lines = orderItemRepository.findAllByOrder_Id(order.id()).stream()
                     .map(item -> new ReservationLine(item.getId(), item.getProductId(), item.getQuantity())).toList();
             if (lines.isEmpty()) throw new ConflictException("Đơn không có dòng hàng để giao lại");
             redeliveryReservations.reserve(lines);
             managedOrder.prepareForRedelivery();
             orderRepository.flush();
-        } else if (!"DELIVERY".equals(order.fulfillmentType()) || !"PREPARING".equals(order.status())
+        } else if (!"DELIVERY".equals(order.fulfillmentType()) || !List.of("CONFIRMED", "PREPARING").contains(order.status())
                 || order.deliveryFailed() || repository.hasDispatch(order.id())) {
-            throw new ConflictException("Chỉ được thêm đơn DELIVERY đang PREPARING vào chuyến");
+            throw new ConflictException("Chỉ xếp được đơn giao tận nơi đã xác nhận vào chuyến");
+        } else if ("CONFIRMED".equals(order.status())) {
+            // Lên chuyến là bắt đầu chuẩn bị giao: khóa sửa đơn, không cần nhân viên bấm thêm bước nào.
+            managedOrder(order.id()).transitionTo(OrderStatus.PREPARING);
+            orderRepository.flush();
         }
         requireCapacity(trip, order.id());
         repository.addOrder(tripId, order.id());
@@ -203,7 +208,7 @@ public class DeliveryService {
         if ("OUT_FOR_DELIVERY".equals(order.status()) && repository.hasDispatch(orderId)) {
             throw new ConflictException("Không thể bỏ đơn khỏi chuyến sau khi đã xuất kho");
         }
-        rollbackPreparedRedelivery(orderId);
+        releaseFromPendingTrip(orderId);
         repository.removeOrder(tripId, orderId);
         return repository.viewTrip(repository.findTrip(tripId));
     }
@@ -315,11 +320,22 @@ public class DeliveryService {
                 new BadRequestException("Nhân viên phụ trách không tồn tại, không hoạt động hoặc không có role cửa hàng (SALES_STAFF/DELIVERY_STAFF)"));
     }
 
-    private void rollbackPreparedRedelivery(long orderId) {
-        var order = repository.lockOrder(orderId);
-        if (!"PREPARING".equals(order.status()) || !order.deliveryFailed() || !repository.hasDispatch(orderId)) return;
-        var managedOrder = orderRepository.findForUpdateById(orderId)
+    private Order managedOrder(long orderId) {
+        return orderRepository.findForUpdateById(orderId)
                 .orElseThrow(() -> new com.aquaflow.shared.api.NotFoundException("Không tìm thấy đơn hàng"));
+    }
+
+    /** Đơn rời chuyến chưa xuất kho: đơn thường về "Đã xác nhận", đơn giao lại nhả hàng và về trạng thái đã hủy. */
+    private void releaseFromPendingTrip(long orderId) {
+        var order = repository.lockOrder(orderId);
+        if (!"PREPARING".equals(order.status())) return;
+        if (!order.deliveryFailed()) {
+            managedOrder(orderId).returnToConfirmed();
+            orderRepository.flush();
+            return;
+        }
+        if (!repository.hasDispatch(orderId)) return;
+        var managedOrder = managedOrder(orderId);
         var lines = orderItemRepository.findAllByOrder_Id(orderId).stream()
                 .map(item -> new ReservationLine(item.getId(), item.getProductId(), item.getQuantity())).toList();
         redeliveryReservations.releaseBeforeDispatch(lines);

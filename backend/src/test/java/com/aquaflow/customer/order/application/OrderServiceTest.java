@@ -335,12 +335,16 @@ class OrderServiceTest {
         AtomicReference<List<OrderItem>> savedItems =
                 new AtomicReference<>(List.of());
 
+        AtomicReference<Order> savedOrder = new AtomicReference<>();
         when(orderRepository.save(any(Order.class)))
                 .thenAnswer(invocation -> {
                     Order order = invocation.getArgument(0);
                     ReflectionTestUtils.setField(order, "id", 25L);
+                    savedOrder.set(order);
                     return order;
                 });
+        when(orderRepository.findForUpdateById(25L)).thenAnswer(invocation -> Optional.ofNullable(savedOrder.get()));
+        when(stockReservationService.tryReserve(anyList())).thenReturn(true);
 
         when(orderItemRepository.saveAll(anyList()))
                 .thenAnswer(invocation -> {
@@ -378,6 +382,8 @@ class OrderServiceTest {
         assertThat(response.customerId()).isEqualTo(5L);
         assertThat(response.createdBy()).isEqualTo(7L);
         assertThat(response.channel()).isEqualTo(OrderChannel.COUNTER);
+        // Đủ hàng: đơn nhân viên nhập được giữ hàng và xác nhận ngay như đơn web.
+        assertThat(response.status()).isEqualTo(OrderStatus.CONFIRMED);
 
         assertThat(response.subtotal())
                 .isEqualByComparingTo("250.00");
@@ -393,7 +399,7 @@ class OrderServiceTest {
         assertThat(savedItems.get().get(0).getLineTotal())
                 .isEqualByComparingTo("250.00");
 
-        verify(orderRepository).save(any(Order.class));
+        verify(orderRepository, org.mockito.Mockito.times(2)).save(any(Order.class));
         verify(orderItemRepository).saveAll(anyList());
     }
 

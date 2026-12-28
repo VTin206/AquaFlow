@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Form, Input, InputNumber, Modal, Select, Skeleton, Space, Table, Tag } from 'antd'
 import { QueryError } from '@/shared/components/QueryError'
@@ -11,7 +11,10 @@ import { useStaff } from '@/features/auth/useStaff'
 import { can } from '@/features/auth/permissions'
 import type { PaymentReceipt } from './paymentApi'
 
-export function LiveOrderPayments({ orderId }: { orderId: number }) {
+export type OrderPaymentsHandle = { collect: () => void }
+
+/** `collectInMenu`: nút ghi nhận thu nằm ở menu của cửa sổ đơn, mở qua `ref.collect()`. */
+export function LiveOrderPayments({ orderId, collectInMenu = false, ref }: { orderId: number; collectInMenu?: boolean; ref?: Ref<OrderPaymentsHandle> }) {
   const query = useOrderPayments(orderId)
   const client = useQueryClient()
   const { message } = App.useApp()
@@ -38,6 +41,7 @@ export function LiveOrderPayments({ orderId }: { orderId: number }) {
     request.current = null; mutation.reset(); setDirection(next)
     form.setFieldsValue({ amount: next === 'IN' ? query.data?.balance.due : query.data?.balance.refundDue, method: 'CASH', reference: '', note: '' })
   }
+  useImperativeHandle(ref, () => ({ collect: () => start('IN') }))
   const submit = async (values: Pick<PaymentInput, 'amount' | 'method' | 'reference' | 'note'>) => {
     if (!direction || lock.current) return
     lock.current = true
@@ -77,7 +81,7 @@ export function LiveOrderPayments({ orderId }: { orderId: number }) {
       </span>
       <Space size={8}>
         {balance.refundDue > 0 && <Button size="small" onClick={() => start('OUT')}>Ghi nhận hoàn tiền</Button>}
-        {balance.status !== 'PENDING' && balance.status !== 'CANCELLED' && balance.due > 0 && <Button size="small" type="primary" onClick={() => start('IN')}>Ghi nhận thu tiền</Button>}
+        {!collectInMenu && balance.status !== 'PENDING' && balance.status !== 'CANCELLED' && balance.due > 0 && <Button size="small" type="primary" onClick={() => start('IN')}>Ghi nhận thu tiền</Button>}
       </Space>
     </div>
     {payments.length === 0 ? <p className="af-order-more-empty">Chưa có phiếu thanh toán.</p> : <Table rowKey="id" size="small" dataSource={payments} pagination={{ pageSize: 5, hideOnSinglePage: true }} scroll={{ x: 620 }} locale={{ emptyText: 'Chưa có phiếu thanh toán.' }} columns={[
