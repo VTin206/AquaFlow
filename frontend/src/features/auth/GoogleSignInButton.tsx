@@ -12,7 +12,9 @@ type Props = {
 
 /**
  * Nút "Đăng nhập bằng Google". Cửa hàng đã cấu hình Client ID thì dùng nút chính thức của Google (bắt buộc để lấy
- * ID token); chưa cấu hình hoặc không tải được thư viện của Google thì hiện nút thường kèm lời giải thích.
+ * ID token). Nút đó nằm trong iframe, rộng tối đa 400px và không chỉnh được kiểu, nên đặt trong suốt phủ lên nút của
+ * trang: người dùng thấy nút cùng kiểu với "Đăng nhập" nhưng bấm vào nút thật của Google.
+ * Chưa cấu hình hoặc không tải được thư viện của Google thì hiện nút thường kèm lời giải thích.
  */
 export function GoogleSignInButton({ onCredential, busy }: Props) {
   const settings = useGoogleSettings()
@@ -20,6 +22,7 @@ export function GoogleSignInButton({ onCredential, busy }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const latest = useRef(onCredential)
   const [failed, setFailed] = useState(false)
+  const [ready, setReady] = useState(false)
   const clientId = settings.data?.enabled ? settings.data.clientId : undefined
 
   useEffect(() => {
@@ -46,10 +49,11 @@ export function GoogleSignInButton({ onCredential, busy }: Props) {
           text: 'signin_with',
           shape: 'rectangular',
           logo_alignment: 'center',
-          // Nút của Google rộng tối đa 400px; lấp đầy cột đăng nhập như nút "Đăng nhập".
+          // Google cho rộng tối đa 400px; CSS phóng phần trong suốt này phủ hết nút hiển thị.
           width: Math.min(400, parent.offsetWidth || 400),
           locale: 'vi',
         })
+        setReady(true)
       })
       .catch(() => {
         if (active) setFailed(true)
@@ -60,13 +64,19 @@ export function GoogleSignInButton({ onCredential, busy }: Props) {
   }, [clientId])
 
   if (clientId && !failed)
-    return <div ref={container} className={`af-google-signin${busy ? ' is-busy' : ''}`} aria-busy={busy} data-testid="google-signin" />
+    return (
+      <div className="af-google-signin-box">
+        <Button size="large" block icon={<GoogleMark />} loading={!ready} disabled={busy} tabIndex={-1} aria-hidden>
+          Đăng nhập bằng Google
+        </Button>
+        <div ref={container} className={`af-google-signin${busy ? ' is-busy' : ''}`} aria-busy={busy} data-testid="google-signin" />
+      </div>
+    )
 
   return (
     <Button
       size="large"
       block
-      className="af-shop-account-google"
       icon={<GoogleMark />}
       loading={settings.isPending}
       onClick={() =>
