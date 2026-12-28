@@ -1,9 +1,10 @@
-import { Alert, Form, Input, InputNumber, Modal, Segmented, Select, Tag } from 'antd'
+import { Alert, Form, Input, Modal, Segmented, Select, Tag } from 'antd'
 import { QueryError } from '@/shared/components/QueryError'
 import { modalWidth } from '@/shared/utils/modal'
 import type { DeliveryStop, ResultInput, SettlementInput } from '../deliveryApi'
 import { TextArea } from '@/shared/components/TextArea'
 import { FAILURE_REASONS } from './deliveryActionConstants'
+import { TripSettleFields, type ExpectedHandover } from './TripSettleFields'
 
 export type DeliveryAction = { kind: 'driver' | 'add' | 'settle'; tripId: number } | { kind: 'result'; tripId: number; order: DeliveryStop }
 export type DeliveryFormValues = Partial<SettlementInput & ResultInput> & { driverId?: number; orderId?: number }
@@ -21,7 +22,7 @@ export function DeliveryActionModal({
   onSubmit,
 }: {
   action: DeliveryAction
-  expected?: { cash: number; bottles: number; deposit: number }
+  expected?: ExpectedHandover
   drivers: { id: number; name: string }[]
   available: { id: number; orderCode: string; recipientName: string | null; deliveryFailed: boolean; redeliveryEligible: boolean }[]
   optionError: Error | null
@@ -37,7 +38,7 @@ export function DeliveryActionModal({
     driver: 'Phân tài xế',
     add: 'Thêm đơn vào chuyến',
     result: action.kind === 'result' ? `Kết quả giao · ${action.order.orderCode}` : '',
-    settle: 'Đối soát chuyến',
+    settle: `Đối soát chuyến #${action.tripId}`,
   }[action.kind]
   return (
     <Modal
@@ -49,7 +50,7 @@ export function DeliveryActionModal({
       onOk={() => form.submit()}
       confirmLoading={loading}
       okButtonProps={{ disabled: !!optionError || loading }}
-      okText="Lưu"
+      okText={action.kind === 'settle' ? 'Xác nhận đối soát' : 'Lưu'}
       cancelText="Đóng"
     >
       {optionError && <QueryError error={optionError} onRetry={onRetry} />}
@@ -135,53 +136,10 @@ export function DeliveryActionModal({
             )}
           </>
         )}
-        {action.kind === 'settle' && (
-          <>
-            <Alert
-              type="info"
-              title="Ghi nhận tiền và vỏ tài xế bàn giao. Số liệu này không tự thanh toán đơn hoặc nhập lại hàng vào kho."
-              style={{ marginBottom: 12 }}
-            />
-            {(
-              [
-                ['cashReported', 'Tiền tài xế báo'],
-                ['cashConfirmed', 'Tiền thực nhận'],
-                ['bottlesExpected', 'Vỏ dự kiến'],
-                ['bottlesConfirmed', 'Vỏ thực nhận'],
-              ] as const
-            ).map(([name, label]) => (
-              <Form.Item key={name} name={name} label={label} rules={[{ required: true, message: 'Nhập số lượng / số tiền.' }]}>
-                <InputNumber
-                  disabled={!!expected && (name === 'cashReported' || name === 'bottlesExpected')}
-                  min={0}
-                  max={name.startsWith('cash') ? 999999999999.99 : 2147483647}
-                  precision={name.startsWith('cash') ? 2 : 0}
-                  style={{ width: '100%' }}
-                />
-              </Form.Item>
-            ))}
-            {(expected?.deposit ?? 0) > 0 &&
-              (
-              [
-                ['depositReported', 'Cọc vỏ tài xế báo'],
-                ['depositConfirmed', 'Cọc vỏ thực nhận'],
-              ] as const
-            ).map(([name, label]) => (
-              <Form.Item key={name} name={name} label={label} rules={[{ required: true, message: 'Nhập số tiền cọc.' }]}>
-                <InputNumber
-                  disabled={!!expected && name === 'depositReported'}
-                  min={0}
-                  max={999999999999.99}
-                  precision={2}
-                  style={{ width: '100%' }}
-                />
-              </Form.Item>
-            ))}
-          </>
-        )}
-        {(action.kind === 'result' || action.kind === 'settle') && (
-          <Form.Item name="note" label={action.kind === 'settle' ? 'Ghi chú / lý do chênh lệch' : 'Ghi chú'}>
-            <TextArea maxLength={action.kind === 'result' ? 1000 : 2000} />
+        {action.kind === 'settle' && <TripSettleFields expected={expected} />}
+        {action.kind === 'result' && (
+          <Form.Item name="note" label="Ghi chú">
+            <TextArea maxLength={1000} />
           </Form.Item>
         )}
       </Form>
