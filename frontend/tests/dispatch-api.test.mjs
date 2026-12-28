@@ -36,9 +36,11 @@ test('dispatch creates a receipt with POST, reads resources and preserves confli
   const previousUrl = httpClient.defaults.baseURL
   httpClient.defaults.baseURL = `http://127.0.0.1:${server.address().port}/api/v1`
   try {
-    const { dispatchApi, canDispatch } = await import('/src/features/live/dispatchApi.ts')
+    const { dispatchApi, canDispatch, canHandover } = await import('/src/features/live/dispatchApi.ts')
     for (const status of ['PENDING', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED', 'CANCELLED']) {
-      assert.equal(canDispatch({ status, fulfillmentType: 'DELIVERY' }), status === 'PREPARING')
+      const reserved = status === 'CONFIRMED' || status === 'PREPARING'
+      assert.equal(canDispatch({ status, fulfillmentType: 'DELIVERY' }), reserved)
+      assert.equal(canHandover({ status, fulfillmentType: 'COUNTER' }), reserved)
     }
     assert.equal(canDispatch({ status: 'PREPARING', fulfillmentType: 'COUNTER' }), false)
     assert.deepEqual(await dispatchApi.list(8), [])

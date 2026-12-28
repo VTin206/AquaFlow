@@ -73,7 +73,7 @@ export function useIntakeDeliveryFee(lines: IntakeLine[], stairFloor: number, en
   return { fee: ready && quote.data ? Number(quote.data.deliveryFee) : undefined, isError: ready && quote.isError }
 }
 
-/** Lưu đơn đang sửa (chỉ đơn chờ xác nhận). */
+/** Lưu đơn đang sửa (chỉ đơn chưa lên chuyến). */
 export function useSaveOrderEdit() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -85,14 +85,14 @@ export function useSaveOrderEdit() {
   })
 }
 
-/** Tạo đơn chờ xác nhận; trả về mã để mở chi tiết và mã hiển thị. */
+/** Tạo đơn: đủ hàng thì BE giữ hàng và xác nhận luôn, thiếu thì đơn chờ xác nhận (`waiting`). */
 export function useSubmitIntake() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ values, customerId }: { values: IntakeValues; customerId?: string }) => {
       const order = await orderApi.create(toLiveOrderInput(values, customerId))
       void invalidateLiveData(queryClient)
-      return { id: String(order.id), code: order.orderCode }
+      return { id: String(order.id), code: order.orderCode, waiting: order.status === 'PENDING' }
     },
   })
 }

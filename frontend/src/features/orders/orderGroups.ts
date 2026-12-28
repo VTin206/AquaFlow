@@ -3,7 +3,7 @@ import type { OrderStatus } from './types'
 
 /**
  * Trang Đơn hàng gom 8 trạng thái thành 5 nhóm theo việc nhân viên cần làm.
- * "Đơn mới": đơn web đủ hàng được tự xác nhận và giữ hàng, nhân viên chỉ việc chuẩn bị.
+ * "Đơn mới": đơn đủ hàng được tự xác nhận và giữ hàng, nhân viên chỉ việc xếp chuyến hoặc bàn giao.
  * "Cần xử lý": đơn thiếu hàng còn chờ xác nhận, đơn giao thất bại.
  * "Tất cả" đứng đầu (thống nhất với trang Chuyến giao) và gồm cả đơn đã hủy; muốn xem riêng thì lọc trạng thái trong nhóm này.
  */

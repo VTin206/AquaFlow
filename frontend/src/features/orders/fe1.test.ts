@@ -59,7 +59,9 @@ describe('FE1 access and API contracts', () => {
     expect(progressSteps({ fulfillmentType: 'DELIVERY', status: 'PREPARING' }).current).toBe(2)
     expect(progressSteps({ fulfillmentType: 'DELIVERY', status: 'OUT_FOR_DELIVERY' }).current).toBe(3)
     expect(progressSteps({ fulfillmentType: 'DELIVERY', status: 'DELIVERED' }).current).toBe(4)
-    expect(progressSteps({ fulfillmentType: 'COUNTER', status: 'DELIVERED' }).states).not.toContain('OUT_FOR_DELIVERY')
+    expect(progressSteps({ fulfillmentType: 'COUNTER', status: 'CONFIRMED' }).states).toEqual(['PENDING', 'CONFIRMED', 'DELIVERED'])
+    // Đơn cũ từ khi còn bước soạn hàng vẫn hiện đúng bước đang đứng.
+    expect(progressSteps({ fulfillmentType: 'COUNTER', status: 'PREPARING' }).current).toBe(2)
   })
   it('loads full attempt histories only for trips containing the selected order', async () => {
     vi.mocked(deliveryApi.list).mockResolvedValue([

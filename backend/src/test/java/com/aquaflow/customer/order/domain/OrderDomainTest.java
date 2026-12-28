@@ -160,6 +160,29 @@ class OrderDomainTest {
                 .isEqualTo(OrderStatus.OUT_FOR_DELIVERY);
     }
 
+    @Test
+    void confirmedDeliveryOrderMustBeOnATripBeforeItIsDispatched() {
+        Order order = createOrder();
+        order.transitionTo(OrderStatus.CONFIRMED);
+
+        assertThatThrownBy(order::markDispatched)
+                .isInstanceOf(com.aquaflow.shared.api.ConflictException.class);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
+    @Test
+    void orderTakenOffATripGoesBackToConfirmed() {
+        Order order = createOrder();
+        order.transitionTo(OrderStatus.CONFIRMED);
+        assertThatThrownBy(order::returnToConfirmed)
+                .isInstanceOf(com.aquaflow.shared.api.ConflictException.class);
+
+        order.transitionTo(OrderStatus.PREPARING);
+        order.returnToConfirmed();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
     private Order createOrder() {
         return new Order(
                 "AF-1001",

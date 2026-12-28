@@ -2,7 +2,7 @@ import { useOrderDepositLabel } from '@/features/live/bottleDeposits'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { App, Button, Dropdown } from 'antd'
-import { CheckCheck, FileSpreadsheet, PackageCheck, Printer, Truck } from 'lucide-react'
+import { CheckCheck, FileSpreadsheet, Printer, Truck } from 'lucide-react'
 import { BulkBar } from '@/shared/components/BulkBar'
 import { usePrinter } from '@/shared/print/usePrinter'
 import { runEach } from '@/shared/utils/bulk'
@@ -20,28 +20,29 @@ import { formatDeliveryWindow } from '@/shared/utils/deliveryWindow'
 
 const codeOf = (order: Order) => order.code ?? order.id
 
-/** Đơn giao tận nơi đang chuẩn bị, hoặc giao thất bại đã kiểm hàng trả về: bước tiếp theo là xếp vào chuyến. */
+/** Đơn giao tận nơi đã giữ hàng, hoặc giao thất bại đã kiểm hàng trả về: bước tiếp theo là xếp vào chuyến. */
 const awaitsTrip = (order: Order) =>
   order.method === 'Giao tận nơi' &&
-  (order.status === 'Đang chuẩn bị' || (order.status === 'Giao thất bại' && !awaitingReturnInspection(order)))
+  (order.status === 'Đã xác nhận' ||
+    order.status === 'Đang chuẩn bị' ||
+    (order.status === 'Giao thất bại' && !awaitingReturnInspection(order)))
 
 /**
- * Thao tác cho các đơn đã tích chọn: nút chính đổi theo bước tiếp theo của đơn (xác nhận đơn chờ, chuẩn bị hàng
- * cho đơn đã xác nhận, xếp chuyến cho đơn chờ giao), kèm in chứng từ và xuất Excel. Bước không làm hàng loạt được thì không hiện nút chính.
+ * Thao tác cho các đơn đã tích chọn: nút chính đổi theo bước tiếp theo của đơn (xác nhận đơn chờ,
+ * xếp chuyến cho đơn chờ giao), kèm in chứng từ và xuất Excel. Bước không làm hàng loạt được thì không hiện nút chính.
  */
 export function OrderBulkActions({ orders, onSelect }: { orders: Order[]; onSelect: (ids: string[]) => void }) {
   const { message, modal } = App.useApp()
   const navigate = useNavigate()
-  const { confirm, prepare, refresh } = useOrderStepRequests()
+  const { confirm, refresh } = useOrderStepRequests()
   const printer = usePrinter()
   const depositOf = useOrderDepositLabel()
   const notifyTripCreated = useTripCreatedNotice()
   const { data: settings } = useSettings()
-  const [running, setRunning] = useState<'confirm' | 'prepare' | null>(null)
+  const [running, setRunning] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [tripOrders, setTripOrders] = useState<WaitingOrder[] | null>(null)
   const pending = orders.filter((order) => order.status === 'Chờ xác nhận')
-  const confirmed = orders.filter((order) => order.status === 'Đã xác nhận')
   const tripCandidates = orders.filter(awaitsTrip)
   // Chỉ hỏi BE danh sách chờ xếp chuyến khi đang chọn đơn cần xếp; BE quyết định đơn nào còn thêm được.
   const available = useAvailableOrders(tripCandidates.length > 0)
@@ -67,51 +68,35 @@ export function OrderBulkActions({ orders, onSelect }: { orders: Order[]; onSele
     setTripOrders(ready)
   }
 
-  /** Chạy một bước cho từng đơn theo thứ tự trong bảng; đơn lỗi vẫn được chọn để xử lý tiếp. */
-  const runStep = (step: 'confirm' | 'prepare') => {
-    const { targets, verb, title, note, run } =
-      step === 'confirm'
-        ? {
-            targets: pending,
-            verb: 'xác nhận',
-            title: `Xác nhận ${pending.length} đơn chờ?`,
-            note: 'Hàng của các đơn này sẽ được giữ trong kho, lần lượt theo thứ tự trong bảng.',
-            run: confirm,
-          }
-        : {
-            targets: confirmed,
-            verb: 'chuyển sang chuẩn bị',
-            title: `Chuẩn bị hàng cho ${confirmed.length} đơn?`,
-            note: 'Các đơn này chuyển sang "Đang chuẩn bị" để soạn hàng; đơn giao tận nơi sau đó xếp vào chuyến.',
-            run: prepare,
-          }
-    const skipped = orders.length - targets.length
+  /** Xác nhận từng đơn theo thứ tự trong bảng; đơn lỗi vẫn được chọn để xử lý tiếp. */
+  const confirmPending = () => {
+    const skipped = orders.length - pending.length
     modal.confirm({
-      title,
+      title: `Xác nhận ${pending.length} đơn chờ?`,
       content: (
         <div className="af-confirm-body">
-          <p>{note}</p>
+          <p>Hàng của các đơn này sẽ được giữ trong kho, lần lượt theo thứ tự trong bảng.</p>
           {skipped > 0 && <p>{skipped} đơn đã chọn không ở bước này nên được bỏ qua.</p>}
         </div>
       ),
-      okText: step === 'confirm' ? 'Xác nhận' : 'Chuẩn bị',
+      okText: 'Xác nhận',
       cancelText: 'Không',
       onOk: async () => {
-        setRunning(step)
-        const result = await runEach(targets, run)
+        setRunning(true)
+        const result = await runEach(pending, confirm)
         refresh()
-        setRunning(null)
+        setRunning(false)
         if (!result.failed.length) {
-          message.success(`Đã ${verb} ${result.done.length} đơn.`)
+          message.success(`Đã xác nhận ${result.done.length} đơn.`)
           onSelect([])
           return
         }
         onSelect(result.failed.map(({ item }) => item.id))
         modal.warning({
-          title: `Đã ${verb} ${result.done.length}/${targets.length} đơn`,
+          title: `Đã xác nhận ${result.done.length}/${pending.length} đơn`,
           content: (
             <div className="af-confirm-body">
-              <p>Các đơn chưa {verb} được vẫn được chọn để xử lý tiếp:</p>
+              <p>Các đơn chưa xác nhận được vẫn được chọn để xử lý tiếp:</p>
               <ul className="af-bulk-errors">
                 {result.failed.map(({ item, error }) => (
                   <li key={item.id}>
@@ -162,22 +147,10 @@ export function OrderBulkActions({ orders, onSelect }: { orders: Order[]; onSele
           <Button
             type="primary"
             icon={<CheckCheck size={16} />}
-            loading={running === 'confirm'}
-            disabled={running === 'prepare'}
-            onClick={() => runStep('confirm')}
+            loading={running}
+            onClick={confirmPending}
           >
             Xác nhận{orders.length > pending.length ? ` (${pending.length})` : ''}
-          </Button>
-        )}
-        {confirmed.length > 0 && (
-          <Button
-            type="primary"
-            icon={<PackageCheck size={16} />}
-            loading={running === 'prepare'}
-            disabled={running === 'confirm'}
-            onClick={() => runStep('prepare')}
-          >
-            Chuẩn bị hàng{orders.length > confirmed.length ? ` (${confirmed.length})` : ''}
           </Button>
         )}
         {tripCandidates.length > 0 && (
