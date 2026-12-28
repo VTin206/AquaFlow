@@ -1,5 +1,6 @@
 package com.aquaflow.auth.application;
 
+import com.aquaflow.shared.mail.MailProviderConfig;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
@@ -7,7 +8,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 /**
- * Gửi mã xác nhận đăng ký. Chỉ bật khi đặt {@code REGISTRATION_VERIFY_EMAIL=true} và đã cấu hình SMTP;
+ * Gửi mã xác nhận đăng ký. Chỉ bật khi đặt {@code REGISTRATION_VERIFY_EMAIL=true} và đã cấu hình gửi thư;
  * khi tắt, khách đăng ký không cần mã như trước (máy chưa cấu hình mail vẫn chạy được).
  */
 @Service
@@ -19,10 +20,13 @@ public class RegistrationMail {
     public RegistrationMail(ObjectProvider<JavaMailSender> sender,
             @Value("${app.registration.verify-email:false}") boolean enabled,
             @Value("${app.registration.from:}") String from,
-            @Value("${spring.mail.host:}") String host) {
+            @Value("${spring.mail.host:}") String host,
+            @Value("${app.mail.provider:smtp}") String provider) {
         this.sender = sender; this.enabled = enabled; this.from = from;
-        if (enabled && (from.isBlank() || host.isBlank()))
-            throw new IllegalArgumentException("REGISTRATION_VERIFY_EMAIL=true needs SMTP_HOST and SMTP_FROM");
+        boolean needsHost = !MailProviderConfig.GMAIL_API.equalsIgnoreCase(provider);
+        if (enabled && (from.isBlank() || (needsHost && host.isBlank())))
+            throw new IllegalArgumentException("REGISTRATION_VERIFY_EMAIL=true needs SMTP_HOST and SMTP_FROM"
+                    + " (only SMTP_FROM when MAIL_PROVIDER=gmail-api)");
     }
 
     public boolean enabled() { return enabled; }

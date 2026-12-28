@@ -38,6 +38,13 @@ server:
     include-message: always
 
 app:
+  mail:
+    # smtp (mặc định) hoặc gmail-api: gửi qua HTTPS cho nơi chặn cổng SMTP (Railway gói Free/Hobby). Xem docs/EMAIL_SETUP.md.
+    provider: ${MAIL_PROVIDER:smtp}
+    gmail:
+      client-id: ${GMAIL_CLIENT_ID:}
+      client-secret: ${GMAIL_CLIENT_SECRET:}
+      refresh-token: ${GMAIL_REFRESH_TOKEN:}
   message-order:
     # Tổng thời gian chờ bộ phân tích tin nhắn (Gemini cần vài giây).
     parser-timeout-ms: ${MESSAGE_ORDER_PARSER_TIMEOUT_MS:10000}
@@ -69,7 +76,7 @@ app:
     from: ${SMTP_FROM:}
     frontend-url: ${FRONTEND_URL:}
   registration:
-    # true: khách tự đăng ký phải nhập mã 6 số gửi qua email (cần SMTP_HOST, SMTP_FROM). false: đăng ký không cần mã.
+    # true: khách tự đăng ký phải nhập mã 6 số gửi qua email (cần SMTP_FROM, và SMTP_HOST nếu gửi bằng SMTP). false: đăng ký không cần mã.
     verify-email: ${REGISTRATION_VERIFY_EMAIL:false}
     from: ${SMTP_FROM:}
   google:

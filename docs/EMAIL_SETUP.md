@@ -1,6 +1,11 @@
-# Cấu hình gửi email (Gmail SMTP)
+# Cấu hình gửi email (Gmail SMTP hoặc Gmail API)
 
 Backend dùng **một Gmail của cửa hàng** để gửi thư cho khách. Gmail này là **người gửi**; khách chỉ là người nhận và không phải cung cấp mật khẩu gì.
+
+Có hai cách gửi, chọn bằng `MAIL_PROVIDER`:
+
+- `smtp` (mặc định): dùng khi chạy ở máy. Làm theo bước 1 đến 6.
+- `gmail-api`: gửi qua HTTPS, dùng khi nơi deploy chặn SMTP như Railway gói Free, Trial và Hobby. Làm theo mục [Gửi qua Gmail API](#gửi-qua-gmail-api-railway).
 
 Mỗi chức năng gửi email có một biến bật riêng.
 
@@ -112,6 +117,10 @@ Không thấy mail thì xem thêm thư mục **Thư rác / Spam**.
 | Hiện tượng | Nguyên nhân và cách sửa |
 | --- | --- |
 | Backend không khởi động, log có `REGISTRATION_VERIFY_EMAIL=true needs SMTP_HOST and SMTP_FROM` | Đã bật mã đăng ký nhưng thiếu `SMTP_HOST` hoặc `SMTP_FROM`. Điền đủ, hoặc đặt `REGISTRATION_VERIFY_EMAIL=false`. |
+| Backend không khởi động, log có `MAIL_PROVIDER=gmail-api needs ...` | Thiếu một trong ba biến `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`. |
+| Log có `Gmail API token request failed: HTTP 400 invalid_grant` | Refresh token hết hạn hoặc bị thu hồi: OAuth app còn ở **Testing** (hết hạn sau 7 ngày), đã đổi mật khẩu Gmail, hoặc đã gỡ quyền của app. Lấy refresh token mới. |
+| Log có `Gmail API token request failed: HTTP 401 invalid_client` | Sai `GMAIL_CLIENT_ID` hoặc `GMAIL_CLIENT_SECRET`. |
+| Log có `Gmail API send failed: HTTP 403 PERMISSION_DENIED` | Chưa bật Gmail API trong project, hoặc refresh token không có quyền `gmail.send`. |
 | Backend không khởi động, log có `Invalid password reset mail configuration` | Đã bật quên mật khẩu nhưng `FRONTEND_URL` sai (phải là `http://127.0.0.1:5173`, `http://localhost:5173` hoặc một địa chỉ `https://...`) hoặc thiếu `SMTP_FROM`. |
 | Bấm **Tạo tài khoản** thì báo "Không gửi được email xác nhận" | Backend không đăng nhập được Gmail: sai mật khẩu ứng dụng, còn dấu cách trong mật khẩu, dùng nhầm mật khẩu đăng nhập Gmail, hoặc mật khẩu ứng dụng đã bị thu hồi. Làm lại bước 3 và 4. Log backend có dòng `Registration code email could not be sent`. |
 | Không hiện cửa sổ nhập mã, tạo tài khoản luôn | Backend đang chạy chưa có `REGISTRATION_VERIFY_EMAIL=true`. Nạp lại `.env` (bước 5) rồi chạy lại backend. |
@@ -120,10 +129,59 @@ Không thấy mail thì xem thêm thư mục **Thư rác / Spam**.
 | "Bạn đã xin mã quá nhiều lần" | Một máy chỉ được xin 10 mã trong 15 phút. Đợi 15 phút hoặc khởi động lại backend (bộ đếm nằm trong bộ nhớ). |
 | Mail về chậm hoặc vào Spam | Gmail mới tạo hay bị lọc. Đánh dấu "Không phải thư rác" vài lần. Gmail thường gửi được khoảng 500 thư/ngày, đủ cho demo. |
 
+## Gửi qua Gmail API (Railway)
+
+Một người giữ Gmail cửa hàng làm các bước này một lần.
+
+### 1. Tạo project và bật Gmail API
+
+1. Đăng nhập Gmail cửa hàng, mở <https://console.cloud.google.com> và tạo project mới, ví dụ `aquaflow-mail`. Nên tách khỏi project dùng cho Đăng nhập bằng Google để hai phần không ảnh hưởng nhau.
+2. Vào **APIs & Services > Library**, tìm **Gmail API** và bấm **Enable**.
+
+### 2. Cấu hình màn hình xin quyền
+
+1. Mở **Google Auth Platform** (OAuth consent screen), điền tên app và email liên hệ, chọn đối tượng **External**.
+2. Ở **Data Access**, thêm đúng một quyền: `https://www.googleapis.com/auth/gmail.send`. Quyền này chỉ gửi thư, không đọc được hộp thư.
+3. Ở **Audience**, bấm **Publish app** để chuyển sang **In production**. Làm việc này **trước khi** lấy refresh token, vì token cấp lúc còn **Testing** hết hạn sau 7 ngày.
+
+### 3. Tạo OAuth client
+
+1. Ở **Clients**, tạo client loại **Web application**.
+2. Thêm **Authorized redirect URI**: `https://developers.google.com/oauthplayground`
+3. Chép **Client ID** và **Client secret**.
+
+### 4. Lấy refresh token
+
+1. Mở <https://developers.google.com/oauthplayground>, bấm biểu tượng bánh răng, chọn **Use your own OAuth credentials** rồi dán Client ID và Client secret.
+2. Ở ô **Input your own scopes**, nhập `https://www.googleapis.com/auth/gmail.send` và bấm **Authorize APIs**.
+3. Đăng nhập bằng **Gmail cửa hàng**. Google cảnh báo app chưa được xác minh: bấm **Advanced** rồi tiếp tục, vì đây là app của chính nhóm.
+4. Bấm **Exchange authorization code for tokens** và chép **Refresh token**.
+
+### 5. Đặt biến trên Railway
+
+Mở service backend, vào **Variables**:
+
+```dotenv
+MAIL_PROVIDER=gmail-api
+GMAIL_CLIENT_ID=...
+GMAIL_CLIENT_SECRET=...
+GMAIL_REFRESH_TOKEN=...
+SMTP_FROM=aquaflow.cuahang@gmail.com
+
+ORDER_EMAIL_ENABLED=true
+PASSWORD_RESET_ENABLED=true
+REGISTRATION_VERIFY_EMAIL=true
+FRONTEND_URL=https://ten-mien-frontend
+```
+
+- `SMTP_FROM` phải là đúng Gmail đã đăng nhập ở bước 4. Không cần `SMTP_HOST`, `SMTP_USERNAME` và `SMTP_PASSWORD`.
+- Deploy lại rồi kiểm tra như [bước 6](#bước-6-kiểm-tra).
+- Client secret và refresh token là bí mật như mật khẩu. Nếu lộ, gỡ quyền của app tại <https://myaccount.google.com/connections> rồi lấy token mới.
+
 ## Khi triển khai (production)
 
-- Điền cùng các biến trên vào `.env.prod`. `docker-compose.prod.yml` đã chuyển `ORDER_EMAIL_ENABLED`, `PASSWORD_RESET_ENABLED`, `REGISTRATION_VERIFY_EMAIL`, `FRONTEND_URL` và `SMTP_*` vào container backend.
-- [Railway](https://docs.railway.com/networking/outbound-networking) chặn SMTP trên gói Free, Trial và Hobby. Các gói này cần tích hợp dịch vụ gửi mail qua HTTPS trước khi bật gửi thư.
+- Điền cùng các biến trên vào `.env.prod`. `docker-compose.prod.yml` đã chuyển `ORDER_EMAIL_ENABLED`, `PASSWORD_RESET_ENABLED`, `REGISTRATION_VERIFY_EMAIL`, `FRONTEND_URL`, `SMTP_*`, `MAIL_PROVIDER` và `GMAIL_*` vào container backend.
+- [Railway](https://docs.railway.com/networking/outbound-networking) chặn SMTP trên gói Free, Trial và Hobby. Các gói này phải đặt `MAIL_PROVIDER=gmail-api` (xem mục trên) trước khi bật gửi thư.
 - `FRONTEND_URL` phải là tên miền HTTPS thật của cửa hàng.
 - Sửa biến môi trường thì phải tạo lại container (`docker compose --env-file .env.prod -f docker-compose.prod.yml up -d`). Chỉ `restart` thì container vẫn dùng biến cũ.
 

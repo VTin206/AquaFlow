@@ -2,6 +2,7 @@
 
 Migration: `V31__shop_articles.sql`. Trước đây 5 bài tin và 4 trang chính sách viết cứng trong FE (`shopNews.ts`);
 migration nạp sẵn đúng nội dung đó (đã đăng) nên trang khách không đổi sau khi nâng cấp.
+`V50__privacy_policy_article.sql` thêm trang Chính sách bảo mật (`/shop/policy/bao-mat`).
 
 ## 1. Trang khách (không cần đăng nhập)
 
