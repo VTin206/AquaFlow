@@ -4,6 +4,7 @@ import { Truck } from 'lucide-react'
 import { Money } from '@/shared/components/Money'
 import { dueTone } from '@/shared/utils/money'
 import { formatDeliveryWindowShort } from '@/shared/utils/deliveryWindow'
+import { sortWaiting } from '../waitingOrders'
 
 export type WaitingOrder = {
   id: string
@@ -15,6 +16,8 @@ export type WaitingOrder = {
   appointment?: string
   /** Cuối khung giờ khách chọn. */
   appointmentUntil?: string
+  /** Mốc xếp thứ tự (mili giây): giờ hẹn, không hẹn thì đầu ngày đặt. */
+  dueAt?: number
   jugs: number
   /** Số kiện (mọi bình, thùng, chai) để so với sức chở của xe. */
   units: number
@@ -49,13 +52,7 @@ export function WaitingOrdersCard({ orders, loading, selected, onSelect, onCreat
     })
   // Phường đang lọc không còn đơn (vừa xếp chuyến hết) thì quay về tất cả.
   const areaFilter = area && areas.some((item) => item.name === area) ? area : undefined
-  // Đơn cùng phường nằm cạnh nhau; trong một phường giữ thứ tự cũ.
-  const rank = new Map(areas.map((item, index) => [item.name, index]))
-  const shown = orders
-    .filter((order) => !areaFilter || areaOf(order) === areaFilter)
-    .map((order, index) => ({ order, index }))
-    .sort((a, b) => rank.get(areaOf(a.order))! - rank.get(areaOf(b.order))! || a.index - b.index)
-    .map(({ order }) => order)
+  const shown = sortWaiting(orders.filter((order) => !areaFilter || areaOf(order) === areaFilter))
   const chosen = orders.filter((order) => selected.includes(order.id))
   const chosenJugs = chosen.reduce((sum, order) => sum + order.jugs, 0)
   const chosenIds = chosen.map((order) => order.id)

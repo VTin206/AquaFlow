@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Collapse, Descriptions, Dropdown, Modal, Popconfirm, Skeleton, Tag, type MenuProps } from 'antd'
-import { Ellipsis, MapPin, Phone, Truck } from 'lucide-react'
+import { Clock, Ellipsis, MapPin, Phone, StickyNote, Truck } from 'lucide-react'
 import { Money } from '@/shared/components/Money'
 import { QueryError } from '@/shared/components/QueryError'
 import { usePrinter } from '@/shared/print/usePrinter'
 import { modalScrollBody, modalWidth } from '@/shared/utils/modal'
 import { currency, formatPhone } from '@/shared/utils/format'
+import { formatDeliveryWindow } from '@/shared/utils/deliveryWindow'
 import { dueTone } from '@/shared/utils/money'
 import { useStaff } from '@/features/auth/useStaff'
 import { LateTag } from '@/features/orders/components/LateTag'
@@ -17,6 +18,7 @@ import { awaitingReturnInspection } from '@/features/orders/types'
 import { useSettings } from '@/features/settings/settingsService'
 import type { DeliveryStop, SettlementInput } from '../deliveryApi'
 import { stopOrderId, useTripBackend } from '../tripBackend'
+import { stopNote, stopPlace } from '../stopDetails'
 import { liveTripFocus, liveTripStatus } from '../tripFocus'
 import { AttemptsTimeline } from './AttemptsTimeline'
 import { DeliveryActionModal, type DeliveryAction } from './DeliveryActionModal'
@@ -213,11 +215,13 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
         }
       >
         <OrderFocusBanner focus={focus} />
-        <TripRouteButton addresses={trip.orders.map((stop) => stop.deliveryAddress)} />
+        <TripRouteButton addresses={trip.orders.map((stop) => stopPlace(stop.deliveryAddress, orderOf(stop)?.area))} />
         <ol className="af-trip-stops af-trip-stops-detail">
           {trip.orders.map((stop, index) => {
             const balance = collections.data?.balances.find((item) => item.orderId === stop.orderId)
             const order = orderOf(stop)
+            const place = stopPlace(stop.deliveryAddress, order?.area)
+            const note = stopNote(stop.note)
             // Mỗi phân công chỉ ghi một kết quả; giao lại phải qua kiểm hàng hoàn rồi xếp chuyến mới (BE trả 409 nếu ghi lần nữa).
             const canRecord = trip.status === 'IN_PROGRESS' && stop.orderStatus === 'OUT_FOR_DELIVERY' && !stop.latestAttempt
             return (
@@ -234,18 +238,28 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
                   </div>
                   <strong>{stop.recipientName || 'Khách hàng'}</strong>
                   {stop.latestAttempt?.failureReason && <small className="af-text-danger">Lý do: {stop.latestAttempt.failureReason}</small>}
-                  {stop.deliveryAddress && (
+                  {stop.requestedDeliveryAt && (
+                    <div className="af-delivery-line">
+                      <Clock size={14} /> <span>{formatDeliveryWindow(stop.requestedDeliveryAt, stop.requestedDeliveryUntil)}</span>
+                    </div>
+                  )}
+                  {place && (
                     <div className="af-delivery-line">
                       <MapPin size={14} />
                       <span>
-                        {stop.deliveryAddress}
-                        <MapLink address={stop.deliveryAddress} />
+                        {place}
+                        <MapLink address={place} />
                       </span>
                     </div>
                   )}
                   {stop.recipientPhone && (
                     <div className="af-delivery-line">
                       <Phone size={14} /> <a href={`tel:${stop.recipientPhone}`}>{formatPhone(stop.recipientPhone)}</a>
+                    </div>
+                  )}
+                  {note && (
+                    <div className="af-delivery-line">
+                      <StickyNote size={14} /> <span>{note}</span>
                     </div>
                   )}
                   {stop.items.length > 0 && (

@@ -2,6 +2,8 @@ import { PrintHeader } from '@/shared/print/PrintHeader'
 import { currency, printDate, formatPhone } from '@/shared/utils/format'
 import { jugCount, knownAmountDue, type Order } from '@/features/orders/types'
 import type { StoreSettings } from '@/features/settings/types'
+import { formatDeliveryWindowShort } from '@/shared/utils/deliveryWindow'
+import { stopNote, stopPlace } from '../stopDetails'
 import type { Trip } from '../types'
 
 /** Phiếu chuyến cho tài xế mang theo: danh sách điểm giao, tiền và vỏ cần xử lý, cột ký nhận. */
@@ -17,7 +19,7 @@ export function TripManifest({ trip, stops, settings }: { trip: Trip; stops: Ord
         <span>
           Nhân viên phụ trách: <strong>{trip.driver || 'Chưa có nhân viên phụ trách'}</strong>
         </span>
-        <span>Biển số: {trip.vehicle ?? '—'}</span>
+        {trip.vehicle && <span>Xe: {trip.vehicle}</span>}
         <span>
           Số điểm giao: <strong>{stops.length}</strong>
         </span>
@@ -35,6 +37,7 @@ export function TripManifest({ trip, stops, settings }: { trip: Trip; stops: Ord
           <tr>
             <th>#</th>
             <th>Đơn / khách</th>
+            <th>Hẹn giao</th>
             <th>Địa chỉ</th>
             <th>Hàng</th>
             <th className="af-doc-num">Cần thu</th>
@@ -53,9 +56,15 @@ export function TripManifest({ trip, stops, settings }: { trip: Trip; stops: Ord
                 <br />
                 {formatPhone(order.phone)}
               </td>
+              <td>{order.appointment ? formatDeliveryWindowShort(order.appointment, order.appointmentUntil) : '—'}</td>
               <td>
-                {order.address}
-                {order.floor ? ` · lầu ${order.floor}` : ''}
+                {stopPlace(order.address, order.area)}
+                {stopNote(order.note) && (
+                  <>
+                    <br />
+                    <strong>{stopNote(order.note)}</strong>
+                  </>
+                )}
               </td>
               <td>{order.items}</td>
               <td className="af-doc-num">{knownAmountDue(order) === null ? '' : currency(knownAmountDue(order) ?? 0)}</td>

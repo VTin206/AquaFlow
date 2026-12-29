@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Col, Form, Input, Modal, Row, Select } from 'antd'
+import { Alert, App, Form, Modal, Select } from 'antd'
 import { ModalTotalFooter } from '@/shared/components/ModalTotalFooter'
 import { currency } from '@/shared/utils/format'
 import { modalWidth } from '@/shared/utils/modal'
@@ -8,7 +8,7 @@ import { useTripBackend, type CreateResult } from '../tripBackend'
 import type { WaitingOrder } from './WaitingOrdersCard'
 import { suggestVehicle, vehicleBlocker, vehicleLabel } from '../vehiclePlan'
 
-type Values = { vehicle?: string; vehicleId?: number }
+type Values = { vehicleId?: number }
 
 /** Tạo chuyến rồi thêm lần lượt từng đơn; đơn nào lỗi thì báo lại, các đơn khác vẫn ở trên chuyến. */
 export function CreateTripModal({
@@ -63,34 +63,26 @@ export function CreateTripModal({
       onCancel={onClose}
     >
       <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)}>
-        {/* Chọn xe theo cỡ hàng trước, rồi tới tài xế; tài xế có thể chọn sau, khi xuất kho mới bắt buộc. */}
-        <Row gutter={12}>
-          <Col xs={24} sm={fleet.length ? 24 : 12}>
-            {fleet.length ? (
-              <Form.Item
-                name="vehicleId"
-                label="Xe"
-                validateStatus={blocker ? 'error' : undefined}
-                help={blocker ? `Xe ${chosen?.plate} ${blocker}` : undefined}
-              >
-                <Select
-                  allowClear
-                  placeholder="Không dùng xe trong danh sách"
-                  popupMatchSelectWidth={false}
-                  options={fleet.map((vehicle) => ({
-                    value: vehicle.id,
-                    label: vehicleLabel(vehicle, units),
-                    disabled: Boolean(vehicleBlocker(vehicle, units)),
-                  }))}
-                />
-              </Form.Item>
-            ) : (
-              <Form.Item name="vehicle" label="Biển số xe" rules={[{ max: 40 }]}>
-                <Input placeholder={vehicles.isPending ? 'Đang tải danh sách xe…' : 'Không bắt buộc'} />
-              </Form.Item>
-            )}
-          </Col>
-        </Row>
+        {/* Gợi ý xe theo cỡ hàng; cửa hàng chưa khai xe nào thì không hỏi. */}
+        {fleet.length > 0 && (
+          <Form.Item
+            name="vehicleId"
+            label="Xe"
+            validateStatus={blocker ? 'error' : undefined}
+            help={blocker ? `Xe ${chosen?.plate} ${blocker}` : undefined}
+          >
+            <Select
+              allowClear
+              placeholder="Không dùng xe trong danh sách"
+              popupMatchSelectWidth={false}
+              options={fleet.map((vehicle) => ({
+                value: vehicle.id,
+                label: vehicleLabel(vehicle, units),
+                disabled: Boolean(vehicleBlocker(vehicle, units)),
+              }))}
+            />
+          </Form.Item>
+        )}
         {fleet.length > 0 && !suggested && (
           <Alert
             type="warning"
