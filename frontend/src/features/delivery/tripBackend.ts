@@ -32,6 +32,8 @@ export type TripOps = {
   cancel: (trip: DeliveryTrip) => Promise<unknown>
   removeStop: (trip: DeliveryTrip, stop: DeliveryStop) => Promise<unknown>
   addOrder: (trip: DeliveryTrip, order: AvailableOrder) => Promise<unknown>
+  /** Khách không nhận lại đơn giao thất bại: thôi chờ xếp chuyến. */
+  declineRedelivery: (orderId: string) => Promise<unknown>
   settle: (trip: DeliveryTrip, input: SettlementInput) => Promise<unknown>
   attempts: (stop: DeliveryStop) => Promise<DeliveryAttempt[]>
   assignDriver: (trip: DeliveryTrip, driverId: number) => Promise<unknown>
@@ -79,6 +81,7 @@ const liveTripBackend: TripBackend = {
     cancel: (trip) => deliveryApi.cancel(trip.id),
     removeStop: (trip, stop) => deliveryApi.remove(trip.id, stop.orderId),
     addOrder: (trip, order) => deliveryApi.add(trip.id, order.id, order.redeliveryEligible),
+    declineRedelivery: (orderId) => deliveryApi.declineRedelivery(Number(orderId)),
     settle: (trip, input) => deliveryApi.settle(trip.id, input),
     attempts: (stop) => deliveryApi.assignmentAttempts(stop.id),
     assignDriver: (trip, driverId) => deliveryApi.assign(trip.id, driverId),

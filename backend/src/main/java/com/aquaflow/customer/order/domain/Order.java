@@ -295,6 +295,14 @@ public class Order {
         cancelledAt = null;
     }
 
+    /** Khách không nhận lại đơn giao thất bại: đơn đã hủy hẳn, không còn chờ xếp chuyến giao lại. */
+    public void declineRedelivery() {
+        if (!OrderStatusPolicy.canPrepareForRedelivery(status, fulfillmentType, deliveryFailed)) {
+            throw new com.aquaflow.shared.api.ConflictException("Đơn không ở danh sách chờ giao lại");
+        }
+        deliveryFailed = false;
+    }
+
     public void cancelPreparedRedelivery() {
         if (status != OrderStatus.PREPARING || fulfillmentType != FulfillmentType.DELIVERY || !deliveryFailed) {
             throw new com.aquaflow.shared.api.ConflictException("Đơn không ở trạng thái chuẩn bị giao lại");

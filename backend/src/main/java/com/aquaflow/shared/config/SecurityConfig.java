@@ -117,6 +117,8 @@ public class SecurityConfig {
                                 "/api/v1/delivery/available-orders",
                                 "/api/v1/delivery/vehicles")
                                 .hasAnyRole("ADMIN", "SALES_STAFF")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/delivery/available-orders/*")
+                                .hasAnyRole("ADMIN", "SALES_STAFF")
                         // Danh mục xe chỉ chủ cửa hàng thêm/sửa.
                         .requestMatchers(HttpMethod.POST, "/api/v1/delivery/vehicles").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/delivery/vehicles/*").hasRole("ADMIN")

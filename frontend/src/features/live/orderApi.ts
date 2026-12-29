@@ -51,7 +51,14 @@ export type LiveOrder = {
   trackingToken?: string | null
   /** Cách khách chọn trả tiền khi đặt; chưa có (backend cũ, đơn cũ) thì coi như chưa rõ. */
   paymentMethod?: PaymentMethod | null
+  /** Lần giao gần nhất thất bại; đơn CANCELLED có cờ này là đang chờ giao lại. */
+  deliveryFailed?: boolean
 }
+
+/** Đơn vừa giao thất bại hoặc đã nhận hàng về kho chờ giao lại: khách thấy "Giao thất bại", không phải "Đã hủy". */
+export const isFailedDelivery = (order: { status: LiveOrder['status']; deliveryFailed?: boolean }) =>
+  !!order.deliveryFailed && ['OUT_FOR_DELIVERY', 'CONFIRMED', 'CANCELLED'].includes(order.status)
+
 /** COD: thanh toán khi nhận hàng; TRANSFER: chuyển khoản trước theo mã QR sau khi cửa hàng xác nhận giá. */
 export type PaymentMethod = 'COD' | 'TRANSFER'
 export type OrderStatus = LiveOrder['status']

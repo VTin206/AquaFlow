@@ -35,6 +35,7 @@ Base `/api/v1/delivery`.
 | GET | `/trips/{id}/settlement` | Biên bản đối soát (`404` nếu chưa có) |
 | GET | `/drivers` | Nhân viên phụ trách được chuyến (ADMIN, SALES_STAFF, DELIVERY_STAFF đang hoạt động), kèm `busyTripId` là chuyến đang giữ người đó; ADMIN/SALES_STAFF |
 | GET | `/available-orders` | Đơn DELIVERY đã giữ hàng (CONFIRMED, PREPARING) chưa thuộc chuyến nào hoặc đủ điều kiện redelivery sau kiểm nhận; chỉ ADMIN/SALES_STAFF |
+| DELETE | `/available-orders/{orderId}` | Khách không nhận lại đơn giao thất bại đã kiểm hàng hoàn: đơn hủy hẳn, rời danh sách chờ; `204`, `409` nếu đơn không chờ giao lại; ADMIN/SALES_STAFF |
 
 Kết quả giao:
 

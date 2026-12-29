@@ -292,6 +292,11 @@ public class DeliveryRepository {
                 UPDATE delivery_trips SET status = 'IN_PROGRESS', started_at = NOW()
                 WHERE id = ?
                 """, tripId);
+        // Đơn giao lại đã lên đường: cờ thất bại của lần trước không còn đúng, khách phải thấy "Đang giao".
+        jdbc.update("""
+                UPDATE orders SET delivery_failed = FALSE
+                WHERE delivery_failed AND id IN (SELECT order_id FROM delivery_assignments WHERE trip_id = ? AND active)
+                """, tripId);
     }
 
     public Optional<Outcome> latestOutcome(long assignmentId) {

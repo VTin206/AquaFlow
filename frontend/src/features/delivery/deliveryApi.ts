@@ -123,6 +123,7 @@ export const deliveryApi = {
   createVehicle: (input: VehicleInput) => api.post<Vehicle>('/delivery/vehicles', input),
   updateVehicle: (id: number, input: VehicleInput) => api.put<Vehicle>(`/delivery/vehicles/${id}`, input),
   available: () => api.get<AvailableOrder[]>('/delivery/available-orders'),
+  declineRedelivery: (orderId: number) => api.delete<void>(`/delivery/available-orders/${orderId}`),
   create: (input: { driverId?: number; vehicle?: string; vehicleId?: number }) => api.post<DeliveryTrip>(base, input),
   assign: (id: number, driverId: number) => api.put<DeliveryTrip>(`${base}/${id}/driver`, { driverId }),
   add: (id: number, orderId: number, redelivery = false) => api.post<DeliveryStop>(`${base}/${id}/orders`, { orderId, redelivery }),
