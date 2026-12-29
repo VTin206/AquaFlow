@@ -57,6 +57,11 @@ public class User {
     public void updateStaffProfile(String fullName, String phone, UserStatus status) {
         this.fullName = fullName;
         this.phone = phone;
+        changeStatus(status);
+    }
+
+    /** Khóa hoặc mở khóa; đổi trạng thái thì mọi phiên đăng nhập cũ hết hiệu lực, kể cả sau khi mở lại. */
+    public void changeStatus(UserStatus status) {
         if (this.status != status) credentialsVersion++;
         this.status = status;
     }

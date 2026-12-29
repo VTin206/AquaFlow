@@ -50,11 +50,13 @@ public class CustomerService {
      * Trang Khách hàng: tìm, lọc "lâu chưa mua" và phân trang ở SQL.
      *
      * @param idle {@code null}/"all": không lọc; "7"/"14"/"30": chưa mua quá số ngày đó; "never": chưa mua lần nào
+     * @param account {@code null}: không lọc theo tài khoản web
      * @param sort {@code null}: theo tên A → Z
      */
-    public CustomerPageResponse search(String q, String idle, CustomerQueryRepository.Sort sort, PageRequestParams page) {
+    public CustomerPageResponse search(String q, String idle, CustomerQueryRepository.AccountFilter account,
+            CustomerQueryRepository.Sort sort, PageRequestParams page) {
         CustomerQueryRepository.SummaryPage result = customerQueryRepository.search(
-                SearchKeyword.of(q), idleFilter(idle), sort == null ? CustomerQueryRepository.Sort.DEFAULT : sort, page);
+                SearchKeyword.of(q), idleFilter(idle), account, sort == null ? CustomerQueryRepository.Sort.DEFAULT : sort, page);
         return new CustomerPageResponse(
                 result.items(), page.page(), page.size(), result.total(), page.totalPages(result.total()),
                 customerQueryRepository.totals());
