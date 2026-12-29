@@ -21,7 +21,8 @@ export function vehicleBlocker(vehicle: Vehicle, units: number) {
 
 export function vehicleLabel(vehicle: Vehicle, units: number) {
   const blocker = vehicleBlocker(vehicle, units)
-  return [vehicle.plate, `${vehicle.capacity} kiện`, vehicle.name, blocker].filter(Boolean).join(' · ')
+  // Tên gọi quen thuộc đứng trước, biển số để phân biệt hai xe cùng tên.
+  return [vehicle.name || vehicle.plate, `${vehicle.capacity} kiện`, vehicle.name && vehicle.plate, blocker].filter(Boolean).join(' · ')
 }
 
 export function driverLabel(driver: DeliveryDriver) {

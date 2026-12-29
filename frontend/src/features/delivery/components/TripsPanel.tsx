@@ -6,7 +6,7 @@ import { useOrderList } from '@/features/orders/orderData'
 import { knownAmountDue } from '@/features/orders/types'
 import type { DeliveryTrip } from '../deliveryApi'
 import { stopOrderId, useTripBackend } from '../tripBackend'
-import { toWaitingOrder } from '../waitingOrders'
+import { sortWaiting, toWaitingOrder } from '../waitingOrders'
 import { useTripCreatedNotice } from '../useTripCreatedNotice'
 import { CreateTripModal } from './CreateTripModal'
 import { TripDrawer } from './TripDrawer'
@@ -31,7 +31,8 @@ export function TripsPanel() {
   const orders = ordersQuery.data ?? []
   const orderOf = (id: string) => orders.find((order) => order.id === id)
   const waiting: WaitingOrder[] = (availableQuery.data ?? []).map((item) => toWaitingOrder(item, orderOf(String(item.id))))
-  const chosen = waiting.filter((order) => selected.includes(order.id))
+  // Điểm giao trên chuyến và phiếu in theo đúng thứ tự này.
+  const chosen = sortWaiting(waiting.filter((order) => selected.includes(order.id)))
   const dueLabel = (trip: DeliveryTrip) => {
     const dues = trip.orders.map((stop) => {
       const order = orderOf(stopOrderId(stop))
