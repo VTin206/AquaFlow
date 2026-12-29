@@ -7,7 +7,7 @@ import { QueryError } from '@/shared/components/QueryError'
 import { TextArea } from '@/shared/components/TextArea'
 import { currency } from '@/shared/utils/format'
 import { modalWidth } from '@/shared/utils/modal'
-import { depositShortfall } from '../bottleDeposit'
+import { depositShortfall, maxReturn } from '../bottleDeposit'
 import type { DeliveryStop, TripCollections } from '../deliveryApi'
 import { deliveryBottleApi } from '../deliveryBottleApi'
 import { stopInput, type FinishStopInput, type StopValues } from '../finishStop'
@@ -161,7 +161,7 @@ export function FinishStopModal({
                       name={['bottles', String(line.bottleTypeId)]}
                       rules={[
                         { required: !delivered, message: 'Nhập số vỏ, không có thì ghi 0.' },
-                        { type: 'number', max: left, message: `Tối đa ${left} vỏ.` },
+                        { type: 'number', max: maxReturn(line), message: `Khách chỉ giữ ${maxReturn(line)} vỏ.` },
                       ]}
                     >
                       <AmountInput money={false} aria-label={`${line.name} thực thu`} />

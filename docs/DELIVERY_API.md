@@ -54,6 +54,8 @@ Thành công bắt buộc người nhận; thất bại bắt buộc lý do. Đ�
 
 Tiền và vỏ không âm; tiền tối đa 12 chữ số nguyên, 2 chữ số thập phân.
 Có chênh lệch phải ghi chú. Phải có kết quả cho mọi đơn trước khi đối soát.
+Khách trả vỏ: `GET /assignments/{id}/bottles` có `lines[].returnable` là số vỏ loại đó khách đang giữ, gồm vỏ nợ từ đơn trước. `POST /assignments/{id}/bottle-returns` nhận tối đa số này (409 nếu hơn); vỏ nhận thêm được trừ vào sổ vỏ của khách và cộng vào số vỏ chuyến phải nộp.
+
 Biên bản ghi số liệu bàn giao thực tế, chưa thay thế module thanh toán/công nợ/sổ vỏ.
 
 ## Trạng thái và tồn kho

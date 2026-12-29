@@ -107,6 +107,29 @@ class DeliveryPostgresIntegrationTest {
         assertThat(bottleLedger.ledger(ids[0]).balance().depositHeld()).isZero();
     }
 
+    @Test void customerCanAlsoReturnBottlesOwedFromEarlierOrders() {
+        var ids=bottleCustomer();
+        jdbc.update("UPDATE orders SET subtotal=30000 WHERE id=?",orderId);
+        bottleLedger.create(ids[0],ownerId,true,new com.aquaflow.bottle.BottleLedgerDtos.Create(UUID.randomUUID(),"GIVE",ids[1],3,null,"Vỏ giao từ đơn trước"));
+        long trip=service.create(new CreateTripRequest(driverId,null),ownerId,true).id();
+        long assignment=service.addOrder(trip,new AddOrderRequest(orderId),ownerId,true).orders().getFirst().id();
+        dispatch(trip); service.start(trip,driverId,false);
+        // Trước khi giao đã biết khách trả được tối đa: 3 vỏ nợ cũ + 2 vỏ của đơn này.
+        assertThat(deliveryBottles.view(assignment,driverId,false).lines().getFirst().returnable()).isEqualTo(5);
+        service.recordResult(trip,orderId,new DeliveryResultRequest(Outcome.SUCCESS,"Recipient",null,null),driverId,false);
+        assertThatThrownBy(()->deliveryBottles.receive(assignment,driverId,false,bottleReturn(ids[1],6)))
+            .isInstanceOf(ConflictException.class).hasMessageContaining("5 vỏ");
+        deliveryBottles.receive(assignment,driverId,false,bottleReturn(ids[1],5));
+        assertThat(bottleLedger.ledger(ids[0]).balance().bottlesHeld()).isZero();
+        assertThat(deliveryBottles.view(assignment,driverId,false).lines().getFirst().returnable()).isZero();
+        assertThat(deliveryBottles.depositShortfall(assignment)).isZero();
+        // Thu tiền hàng sau khi nhận dư vỏ vẫn ghi được, và số vỏ phải nộp gồm cả vỏ cũ.
+        service.collect(trip,orderId,new CollectionRequest(UUID.randomUUID(),new BigDecimal("30000"),"CASH",0),driverId,false);
+        assertThat(service.collections(trip,driverId,false).bottlesExpected()).isEqualTo(5);
+        service.settle(trip,new SettleTripRequest(new BigDecimal("30000"),new BigDecimal("30000"),5,5,null),ownerId,true);
+        assertThat(service.get(trip,ownerId,true).status()).isEqualTo("COMPLETED");
+    }
+
     @Test void depositForUnreturnedBottlesGoesToCustomerLedgerAndSettlement() throws Exception {
         var ids=bottleCustomer();
         long trip=service.create(new CreateTripRequest(driverId,null),ownerId,true).id();

@@ -363,8 +363,6 @@ public class DeliveryService {
             throw new BadRequestException("Enter an amount or returned bottles");
         var balance = repository.balance(orderId);
         if (request.amount().compareTo(balance.due())>0) throw new ConflictException("Amount exceeds the outstanding balance");
-        int returned = repository.collections(tripId).receipts().stream().filter(r -> r.orderId()==orderId).mapToInt(CollectionResponse::bottlesReturned).sum();
-        if ((long)returned+request.bottlesReturned()>balance.bottlesToExchange()) throw new BadRequestException("Returned bottles exceed the order quantity");
         java.util.UUID depositEntry = null;
         if (request.depositAmount().signum()>0) {
             // Cọc chỉ thu cho phần vỏ khách chưa đổi của đơn đã giao thành công, ghi vào sổ cọc của khách.

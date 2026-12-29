@@ -80,8 +80,8 @@ test('submits each bottle type and refreshes the remaining quantities after succ
     return updated
   })
   show()
-  fireEvent.change(await screen.findByLabelText('Vỏ A — còn tối đa 2 vỏ'), { target: { value: '2' } })
-  fireEvent.change(screen.getByLabelText('Vỏ B — còn tối đa 1 vỏ'), { target: { value: '1' } })
+  fireEvent.change(await screen.findByLabelText('Vỏ A — khách đang giữ 2 vỏ'), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText('Vỏ B — khách đang giữ 1 vỏ'), { target: { value: '1' } })
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã thu vỏ' }))
   await confirmDialog('Đã thu vỏ')
   await waitFor(() =>
@@ -98,7 +98,7 @@ test('submits each bottle type and refreshes the remaining quantities after succ
 test('preserves payload and request id on retry; changing quantities creates a new request', async () => {
   vi.mocked(deliveryBottleApi.receive).mockRejectedValue(new Error('Mất kết nối'))
   show()
-  const input = await screen.findByLabelText('Vỏ A — còn tối đa 2 vỏ')
+  const input = await screen.findByLabelText('Vỏ A — khách đang giữ 2 vỏ')
   fireEvent.change(input, { target: { value: '1' } })
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đã thu vỏ' }))
   await confirmDialog('Đã thu vỏ')
@@ -140,5 +140,5 @@ test('initial API failures offer a retry', async () => {
   show()
   expect(await screen.findByText('Không tải được vỏ')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
-  expect(await screen.findByLabelText('Vỏ A — còn tối đa 2 vỏ')).toBeTruthy()
+  expect(await screen.findByLabelText('Vỏ A — khách đang giữ 2 vỏ')).toBeTruthy()
 })
