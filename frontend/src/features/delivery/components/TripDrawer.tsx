@@ -55,6 +55,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
   const printer = usePrinter()
   const [action, setAction] = useState<DeliveryAction | null>(null)
   const [orderId, setOrderId] = useState<string | null>(null)
+  const drivers = backend.useDrivers(canManage && action?.kind === 'driver')
   const [finishing, setFinishing] = useState<number | null>(null)
   const [returning, setReturning] = useState(false)
   const [history, setHistory] = useState<DeliveryStop | null>(null)
@@ -119,6 +120,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
     ...(editable && next !== 'addOrders'
       ? [{ key: 'add', label: 'Thêm đơn', onClick: () => setAction({ kind: 'add', tripId: trip.id }) }]
       : []),
+    ...(editable ? [{ key: 'driver', label: 'Đổi người phụ trách', onClick: () => setAction({ kind: 'driver', tripId: trip.id }) }] : []),
   ]
 
   const primary =
@@ -309,11 +311,7 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
                         </Popconfirm>
                       )}
                       {canRecord && (
-                        <Button
-                          size="small"
-                          disabled={change.isPending || !collections.data}
-                          onClick={() => setFinishing(stop.id)}
-                        >
+                        <Button size="small" disabled={change.isPending || !collections.data} onClick={() => setFinishing(stop.id)}>
                           Ghi kết quả
                         </Button>
                       )}
@@ -379,11 +377,11 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
               : undefined
           }
           loading={change.isPending}
-          drivers={[]}
+          drivers={drivers.data ?? []}
           available={available.data ?? []}
-          optionError={action.kind === 'add' ? available.error : null}
+          optionError={action.kind === 'driver' ? drivers.error : action.kind === 'add' ? available.error : null}
           onRetry={() => {
-            void available.refetch()
+            void (action.kind === 'driver' ? drivers : available).refetch()
           }}
           onClose={() => setAction(null)}
           onSubmit={async (values) => {
@@ -461,8 +459,8 @@ function SettlementResult({ settlement }: { settlement: SettlementInput & { hand
           label: 'Tiền mặt',
           children: (
             <>
-              <Money value={settlement.cashConfirmed} tone={settlement.cashConfirmed < settlement.cashReported ? 'refund' : 'paid'} /> / phải
-              nộp {currency(settlement.cashReported)}{' '}
+              <Money value={settlement.cashConfirmed} tone={settlement.cashConfirmed < settlement.cashReported ? 'refund' : 'paid'} /> /
+              phải nộp {currency(settlement.cashReported)}{' '}
               {settlement.cashConfirmed !== settlement.cashReported && <Tag color="red">Lệch</Tag>}
             </>
           ),

@@ -1,7 +1,7 @@
 import type { DeliveryDriver, Vehicle } from './deliveryApi'
 
 /**
- * Xếp chuyến theo cỡ hàng: chọn xe trước (đủ sức chở, đang rảnh), rồi mới chọn tài xế rảnh.
+ * Xếp chuyến theo cỡ hàng: chọn xe trước (đủ sức chở, đang rảnh), rồi mới chọn nhân viên phụ trách đang rảnh.
  * Sức chở tính theo kiện: mỗi bình, thùng hay chai trên đơn là một kiện (giống backend).
  */
 
@@ -27,4 +27,21 @@ export function vehicleLabel(vehicle: Vehicle, units: number) {
 
 export function driverLabel(driver: DeliveryDriver) {
   return driver.busyTripId != null ? `${driver.name} · đang ở chuyến #${driver.busyTripId}` : driver.name
+}
+
+/**
+ * Lựa chọn nhân viên phụ trách: người rảnh lên đầu, người đang ở chuyến khác bị khóa vì mỗi người chỉ chạy một chuyến
+ * (backend trả 409). `tripId`: chuyến đang đổi người, nên người phụ trách hiện tại của nó không tính là bận.
+ */
+export function operatorOptions(drivers: DeliveryDriver[], tripId?: number) {
+  return drivers
+    .map((driver) => {
+      const current = tripId !== undefined && driver.busyTripId === tripId
+      return {
+        value: driver.id,
+        label: current ? `${driver.name} · đang phụ trách` : driverLabel(driver),
+        disabled: driver.busyTripId != null && !current,
+      }
+    })
+    .sort((a, b) => Number(a.disabled) - Number(b.disabled))
 }

@@ -38,13 +38,16 @@ export function useAvailableOrders(enabled = true) {
   return useQuery({ queryKey: ['live', 'delivery-available', ...who], queryFn: deliveryApi.available, refetchInterval: 15000, enabled })
 }
 
+/** Nhân viên và xe đổi rảnh/bận theo thao tác của người khác: mở form là tải lại, để không chọn nhầm người vừa bận. */
+const availability = { refetchInterval: 15000, refetchOnMount: 'always' } as const
+
 export function useDeliveryDrivers(enabled = true) {
   const who = useWho()
-  return useQuery({ queryKey: ['live', 'delivery-drivers', ...who], queryFn: deliveryApi.drivers, enabled })
+  return useQuery({ queryKey: ['live', 'delivery-drivers', ...who], queryFn: deliveryApi.drivers, enabled, ...availability })
 }
 
 /** Danh mục xe, kèm chuyến đang giữ từng xe. */
 export function useVehicles(enabled = true) {
   const who = useWho()
-  return useQuery({ queryKey: ['live', 'delivery-vehicles', ...who], queryFn: deliveryApi.vehicles, enabled })
+  return useQuery({ queryKey: ['live', 'delivery-vehicles', ...who], queryFn: deliveryApi.vehicles, enabled, ...availability })
 }

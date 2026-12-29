@@ -1,14 +1,16 @@
 import { useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Form, Modal, Select } from 'antd'
+import { useAuth } from '@/features/auth/useAuth'
 import { ModalTotalFooter } from '@/shared/components/ModalTotalFooter'
+import { QueryError } from '@/shared/components/QueryError'
 import { currency } from '@/shared/utils/format'
 import { modalWidth } from '@/shared/utils/modal'
 import { useTripBackend, type CreateResult } from '../tripBackend'
 import type { WaitingOrder } from './WaitingOrdersCard'
-import { suggestVehicle, vehicleBlocker, vehicleLabel } from '../vehiclePlan'
+import { driverLabel, operatorOptions, suggestVehicle, vehicleBlocker, vehicleLabel } from '../vehiclePlan'
 
-type Values = { vehicleId?: number }
+type Values = { driverId?: number; vehicleId?: number }
 
 /** Tạo chuyến rồi thêm lần lượt từng đơn; đơn nào lỗi thì báo lại, các đơn khác vẫn ở trên chuyến. */
 export function CreateTripModal({
@@ -36,6 +38,17 @@ export function CreateTripModal({
   useEffect(() => {
     if (suggestedId && !form.isFieldTouched('vehicleId')) form.setFieldValue('vehicleId', suggestedId)
   }, [suggestedId, form])
+  // Mỗi người chỉ phụ trách một chuyến chưa giao xong. Chọn sẵn người đang thao tác nếu rảnh; bận thì phải chọn người khác.
+  const { user } = useAuth()
+  const drivers = backend.useDrivers()
+  const staff = drivers.data ?? []
+  const driverId: number | undefined = Form.useWatch('driverId', form)
+  const operator = staff.find((driver) => driver.id === driverId)
+  const selfId = staff.find((driver) => driver.id === user?.id && driver.busyTripId == null)?.id
+  const allBusy = staff.length > 0 && staff.every((driver) => driver.busyTripId != null)
+  useEffect(() => {
+    if (selfId && !form.isFieldTouched('driverId')) form.setFieldValue('driverId', selfId)
+  }, [selfId, form])
   const due = orders.reduce((sum, order) => sum + (order.due ?? 0), 0)
   const create = useMutation({
     mutationFn: (values: Values) => backend.ops.create(values, orders),
@@ -43,6 +56,8 @@ export function CreateTripModal({
     onError: (error: Error) => message.error(error.message),
     onSettled: () => backend.ops.refresh(client),
   })
+  // Lúc đang tạo, danh sách tải lại sẽ thấy người vừa chọn bận vì chính chuyến này: không báo lỗi.
+  const operatorBusy = operator?.busyTripId != null && !create.isPending && !create.isSuccess
 
   return (
     <Modal
@@ -58,7 +73,7 @@ export function CreateTripModal({
         </ModalTotalFooter>
       )}
       confirmLoading={create.isPending}
-      okButtonProps={{ disabled: Boolean(blocker) }}
+      okButtonProps={{ disabled: Boolean(blocker) || operatorBusy || allBusy }}
       onOk={() => form.submit()}
       onCancel={onClose}
     >
@@ -82,6 +97,30 @@ export function CreateTripModal({
               }))}
             />
           </Form.Item>
+        )}
+        <Form.Item
+          name="driverId"
+          label="Nhân viên phụ trách"
+          rules={[{ required: true, message: 'Chọn nhân viên phụ trách.' }]}
+          {...(operatorBusy && { validateStatus: 'error', help: driverLabel(operator) })}
+        >
+          <Select
+            showSearch
+            optionFilterProp="label"
+            loading={drivers.isPending}
+            popupMatchSelectWidth={false}
+            placeholder="Chọn người đi giao"
+            options={operatorOptions(staff)}
+          />
+        </Form.Item>
+        {drivers.isError && drivers.error && <QueryError error={drivers.error} onRetry={drivers.refetch} />}
+        {allBusy && !create.isPending && !create.isSuccess && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Mọi nhân viên đều đang có chuyến. Thêm đơn vào một chuyến chờ xuất phát, hoặc đợi chuyến đang giao xong."
+            style={{ marginBottom: 16 }}
+          />
         )}
         {fleet.length > 0 && !suggested && (
           <Alert

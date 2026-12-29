@@ -1,7 +1,14 @@
 import { createContext } from 'react'
 import type { LoginCredentials } from './authService'
 
-export type AuthUser = { name: string; role: string; email?: string; phone?: string | null }
+export type AuthUser = {
+  /** Phiên lưu từ bản cũ chưa có; được bổ sung khi mở lại app (GET /auth/me). */
+  id?: number
+  name: string
+  role: string
+  email?: string
+  phone?: string | null
+}
 
 export type AuthContextValue = {
   user: AuthUser | null
