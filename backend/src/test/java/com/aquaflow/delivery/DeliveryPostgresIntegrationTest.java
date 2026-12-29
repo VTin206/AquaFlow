@@ -107,6 +107,29 @@ class DeliveryPostgresIntegrationTest {
         assertThat(bottleLedger.ledger(ids[0]).balance().depositHeld()).isZero();
     }
 
+    @Test void customerCanAlsoReturnBottlesOwedFromEarlierOrders() {
+        var ids=bottleCustomer();
+        jdbc.update("UPDATE orders SET subtotal=30000 WHERE id=?",orderId);
+        bottleLedger.create(ids[0],ownerId,true,new com.aquaflow.bottle.BottleLedgerDtos.Create(UUID.randomUUID(),"GIVE",ids[1],3,null,"Vỏ giao từ đơn trước"));
+        long trip=service.create(new CreateTripRequest(driverId,null),ownerId,true).id();
+        long assignment=service.addOrder(trip,new AddOrderRequest(orderId),ownerId,true).orders().getFirst().id();
+        dispatch(trip); service.start(trip,driverId,false);
+        // Trước khi giao đã biết khách trả được tối đa: 3 vỏ nợ cũ + 2 vỏ của đơn này.
+        assertThat(deliveryBottles.view(assignment,driverId,false).lines().getFirst().returnable()).isEqualTo(5);
+        service.recordResult(trip,orderId,new DeliveryResultRequest(Outcome.SUCCESS,"Recipient",null,null),driverId,false);
+        assertThatThrownBy(()->deliveryBottles.receive(assignment,driverId,false,bottleReturn(ids[1],6)))
+            .isInstanceOf(ConflictException.class).hasMessageContaining("5 vỏ");
+        deliveryBottles.receive(assignment,driverId,false,bottleReturn(ids[1],5));
+        assertThat(bottleLedger.ledger(ids[0]).balance().bottlesHeld()).isZero();
+        assertThat(deliveryBottles.view(assignment,driverId,false).lines().getFirst().returnable()).isZero();
+        assertThat(deliveryBottles.depositShortfall(assignment)).isZero();
+        // Thu tiền hàng sau khi nhận dư vỏ vẫn ghi được, và số vỏ phải nộp gồm cả vỏ cũ.
+        service.collect(trip,orderId,new CollectionRequest(UUID.randomUUID(),new BigDecimal("30000"),"CASH",0),driverId,false);
+        assertThat(service.collections(trip,driverId,false).bottlesExpected()).isEqualTo(5);
+        service.settle(trip,new SettleTripRequest(new BigDecimal("30000"),new BigDecimal("30000"),5,5,null),ownerId,true);
+        assertThat(service.get(trip,ownerId,true).status()).isEqualTo("COMPLETED");
+    }
+
     @Test void depositForUnreturnedBottlesGoesToCustomerLedgerAndSettlement() throws Exception {
         var ids=bottleCustomer();
         long trip=service.create(new CreateTripRequest(driverId,null),ownerId,true).id();
@@ -470,10 +493,10 @@ class DeliveryPostgresIntegrationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post(base + "/" + trip + "/dispatch").with(actor(ownerId, "ADMIN")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orders[0].orderStatus").value("OUT_FOR_DELIVERY"));
-        assertThatThrownBy(() -> service.cancel(trip, ownerId, true)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.removeOrder(trip, orderId, ownerId, true)).isInstanceOf(ConflictException.class);
         mvc.perform(put(base + "/" + trip + "/departure").with(actor(driverId, "DELIVERY_STAFF")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+        assertThatThrownBy(() -> service.cancel(trip, ownerId, true)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.removeOrder(trip, orderId, ownerId, true)).isInstanceOf(ConflictException.class);
         mvc.perform(post(base + "/" + trip + "/orders/" + orderId + "/attempts").with(actor(driverId, "DELIVERY_STAFF"))
                 .contentType("application/json").content("{\"outcome\":\"FAILED\"}"))
                 .andExpect(status().isBadRequest());
@@ -794,6 +817,114 @@ class DeliveryPostgresIntegrationTest {
         service.addOrder(trip, new AddOrderRequest(other), ownerId, true);
         startTrip(trip, driverId);
         assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, other)).isEqualTo("OUT_FOR_DELIVERY");
+    }
+
+    private int[] stock() {
+        return jdbc.queryForObject("SELECT on_hand, reserved FROM inventory_balances WHERE batch_id = ?",
+                (rs, i) -> new int[]{rs.getInt(1), rs.getInt(2)}, batchId);
+    }
+
+    @Test
+    void dispatchedOrderCanLeaveATripThatHasNotDepartedAndStockComesBack() {
+        long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
+        service.addOrder(trip, new AddOrderRequest(orderId), ownerId, true);
+        int[] before = stock();
+        dispatch(trip);
+        assertThat(stock()).containsExactly(before[0] - 2, before[1] - 2);
+
+        assertThat(service.removeOrder(trip, orderId, ownerId, true).orders()).isEmpty();
+
+        assertThat(stock()).containsExactly(before);
+        assertThat(jdbc.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)).isEqualTo("CONFIRMED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_dispatches WHERE order_id = ?", Integer.class, orderId)).isZero();
+        assertThat(jdbc.queryForList("SELECT movement_type FROM inventory_movements WHERE reference_type = 'ORDER' AND reference_id = ? ORDER BY id",
+                String.class, orderId)).containsExactly("DISPATCH", "RETURN");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_logs WHERE order_id = ? AND action = 'undoForTrip'", Integer.class, orderId)).isEqualTo(1);
+
+        // Xếp lại, xuất kho lại rồi hủy cả chuyến: vẫn về đúng số ban đầu và hủy được đơn.
+        service.addOrder(trip, new AddOrderRequest(orderId), ownerId, true);
+        dispatch(trip);
+        assertThat(service.cancel(trip, ownerId, true).status()).isEqualTo("CANCELLED");
+        assertThat(stock()).containsExactly(before);
+        assertThat(service.availableOrders(true)).anyMatch(o -> o.id() == orderId);
+        orders.transitionStatus(orderId, com.aquaflow.customer.order.domain.OrderStatus.CANCELLED);
+        assertThat(stock()).containsExactly(before[0], before[1] - 2);
+    }
+
+    @Test
+    void dispatchedRedeliveryLeavingATripKeepsTheFirstDispatchAndCanBeSentAgain() {
+        inspectedFailure();
+        int[] before = stock();
+        long retry = service.create(new CreateTripRequest(otherDriverId, null), ownerId, true).id();
+        service.addOrder(retry, new AddOrderRequest(orderId, true), ownerId, true);
+        dispatch(retry);
+
+        service.removeOrder(retry, orderId, ownerId, true);
+
+        assertThat(stock()).containsExactly(before);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_dispatches WHERE order_id = ?", Integer.class, orderId)).isEqualTo(1);
+        assertThat(service.availableOrders(true)).anyMatch(o -> o.id() == orderId && o.redeliveryEligible());
+        service.addOrder(retry, new AddOrderRequest(orderId, true), ownerId, true);
+        startTrip(retry, otherDriverId);
+        assertThat(stock()).containsExactly(before[0] - 2, before[1]);
+    }
+
+    @Test
+    void ordersCannotLeaveATripThatIsOnTheRoad() {
+        long trip = service.create(new CreateTripRequest(driverId, null), ownerId, true).id();
+        service.addOrder(trip, new AddOrderRequest(orderId), ownerId, true);
+        startTrip(trip, driverId);
+        int[] before = stock();
+        assertThatThrownBy(() -> service.removeOrder(trip, orderId, ownerId, true)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.cancel(trip, ownerId, true)).isInstanceOf(ConflictException.class);
+        assertThat(stock()).containsExactly(before);
+    }
+
+    /** Đơn giao thất bại, chuyến đã đối soát, hàng hoàn đã kiểm nhận về kho. */
+    private void inspectedFailure() {
+        long trip = failedTrip();
+        service.settle(trip, new SettleTripRequest(BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, null), ownerId, true);
+        var pending = returns.pending().stream().filter(p -> p.orderId() == orderId).findFirst().orElseThrow();
+        returns.create(new com.aquaflow.inventory.api.ReturnDtos.Create(orderId,
+                List.of(new com.aquaflow.inventory.api.ReturnDtos.LineInput(
+                        pending.lines().getFirst().loadItemId(), 2)), null), ownerId);
+    }
+
+    @Test
+    void refusedOrderCanLeaveTheWaitingListForGood() throws Exception {
+        String path = "/api/v1/delivery/available-orders/" + orderId;
+        mvc.perform(delete(path).with(actor(ownerId, "ADMIN"))).andExpect(status().isConflict());
+        inspectedFailure();
+        assertThat(service.availableOrders(true)).anyMatch(o -> o.id() == orderId && o.redeliveryEligible());
+        assertThat(orders.findById(orderId).orElseThrow().deliveryFailed()).isTrue();
+
+        mvc.perform(delete(path).with(actor(driverId, "DELIVERY_STAFF"))).andExpect(status().isForbidden());
+        mvc.perform(delete(path).with(actor(ownerId, "SALES_STAFF"))).andExpect(status().isNoContent());
+
+        assertThat(service.availableOrders(true)).noneMatch(o -> o.id() == orderId);
+        assertThat(orders.findById(orderId).orElseThrow()).satisfies(order -> {
+            assertThat(order.status()).isEqualTo(com.aquaflow.customer.order.domain.OrderStatus.CANCELLED);
+            assertThat(order.deliveryFailed()).isFalse();
+        });
+        assertThat(jdbc.queryForObject("SELECT on_hand - reserved FROM inventory_balances WHERE batch_id = ?", Integer.class, batchId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM delivery_attempts da JOIN delivery_assignments a ON a.id = da.assignment_id WHERE a.order_id = ?",
+                Integer.class, orderId)).isEqualTo(1);
+        mvc.perform(delete(path).with(actor(ownerId, "ADMIN"))).andExpect(status().isConflict());
+        mvc.perform(delete("/api/v1/delivery/available-orders/999999999").with(actor(ownerId, "ADMIN"))).andExpect(status().isNotFound());
+        long retry = service.create(new CreateTripRequest(otherDriverId, null), ownerId, true).id();
+        assertThatThrownBy(() -> service.addOrder(retry, new AddOrderRequest(orderId, true), ownerId, true)).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void redeliveryOnTheRoadIsNoLongerMarkedAsFailed() {
+        inspectedFailure();
+        long retry = service.create(new CreateTripRequest(otherDriverId, null), ownerId, true).id();
+        service.addOrder(retry, new AddOrderRequest(orderId, true), ownerId, true);
+        startTrip(retry, otherDriverId);
+        assertThat(orders.findById(orderId).orElseThrow().deliveryFailed()).isFalse();
+        // Lại thất bại thì cờ bật lại và vẫn giao lại được lần nữa.
+        service.recordResult(retry, orderId, new DeliveryResultRequest(Outcome.FAILED, null, "Vắng nhà", null), otherDriverId, false);
+        assertThat(orders.findById(orderId).orElseThrow().deliveryFailed()).isTrue();
     }
 
     @Test

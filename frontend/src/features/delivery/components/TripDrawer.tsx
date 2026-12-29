@@ -192,10 +192,14 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
         footer={
           <div className="af-order-footer">
             <div>
-              {editable && !trip.orders.some((stop) => stop.orderStatus === 'OUT_FOR_DELIVERY') && (
+              {editable && (
                 <Popconfirm
                   title="Hủy chuyến này?"
-                  description="Các đơn chưa xuất kho trở lại danh sách chờ xếp chuyến."
+                  description={
+                    trip.orders.some((stop) => stop.orderStatus === 'OUT_FOR_DELIVERY')
+                      ? 'Hàng đã xuất về lại kho, các đơn trở lại danh sách chờ xếp chuyến.'
+                      : 'Các đơn trở lại danh sách chờ xếp chuyến.'
+                  }
                   okText="Hủy chuyến"
                   okButtonProps={{ danger: true }}
                   cancelText="Giữ"
@@ -284,10 +288,14 @@ export function TripDrawer({ tripId, onClose }: { tripId: number; onClose: () =>
                           Lịch sử giao
                         </Button>
                       )}
-                      {editable && stop.orderStatus !== 'OUT_FOR_DELIVERY' && (
+                      {editable && (
                         <Popconfirm
                           title={`Bỏ ${stop.orderCode} khỏi chuyến?`}
-                          description="Đơn quay lại danh sách chờ xếp chuyến."
+                          description={
+                            stop.orderStatus === 'OUT_FOR_DELIVERY'
+                              ? 'Hàng đã xuất về lại kho, đơn quay lại danh sách chờ xếp chuyến.'
+                              : 'Đơn quay lại danh sách chờ xếp chuyến.'
+                          }
                           okText="Bỏ khỏi chuyến"
                           okButtonProps={{ danger: true }}
                           cancelText="Giữ"

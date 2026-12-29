@@ -68,6 +68,14 @@ public class StockReservation {
         return outstanding;
     }
 
+    /** Hàng đã xuất nhưng chưa rời cửa hàng quay lại kho: tiếp tục giữ cho đơn. */
+    public void undoDispatch(int quantity) {
+        if (quantity <= 0 || quantity > quantityDispatched) {
+            throw new IllegalStateException("Trả lại vượt số lượng đã xuất");
+        }
+        quantityDispatched -= quantity;
+    }
+
     public Long getId() { return id; }
     public Long getOrderItemId() { return orderItemId; }
     public ProductBatch getBatch() { return batch; }

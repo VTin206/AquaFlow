@@ -35,6 +35,7 @@ Base `/api/v1/delivery`.
 | GET | `/trips/{id}/settlement` | Biên bản đối soát (`404` nếu chưa có) |
 | GET | `/drivers` | Nhân viên phụ trách được chuyến (ADMIN, SALES_STAFF, DELIVERY_STAFF đang hoạt động), kèm `busyTripId` là chuyến đang giữ người đó; ADMIN/SALES_STAFF |
 | GET | `/available-orders` | Đơn DELIVERY đã giữ hàng (CONFIRMED, PREPARING) chưa thuộc chuyến nào hoặc đủ điều kiện redelivery sau kiểm nhận; chỉ ADMIN/SALES_STAFF |
+| DELETE | `/available-orders/{orderId}` | Khách không nhận lại đơn giao thất bại đã kiểm hàng hoàn: đơn hủy hẳn, rời danh sách chờ; `204`, `409` nếu đơn không chờ giao lại; ADMIN/SALES_STAFF |
 
 Kết quả giao:
 
@@ -54,6 +55,8 @@ Thành công bắt buộc người nhận; thất bại bắt buộc lý do. Đ�
 
 Tiền và vỏ không âm; tiền tối đa 12 chữ số nguyên, 2 chữ số thập phân.
 Có chênh lệch phải ghi chú. Phải có kết quả cho mọi đơn trước khi đối soát.
+Khách trả vỏ: `GET /assignments/{id}/bottles` có `lines[].returnable` là số vỏ loại đó khách đang giữ, gồm vỏ nợ từ đơn trước. `POST /assignments/{id}/bottle-returns` nhận tối đa số này (409 nếu hơn); vỏ nhận thêm được trừ vào sổ vỏ của khách và cộng vào số vỏ chuyến phải nộp.
+
 Biên bản ghi số liệu bàn giao thực tế, chưa thay thế module thanh toán/công nợ/sổ vỏ.
 
 ## Trạng thái và tồn kho
@@ -67,7 +70,7 @@ Biên bản ghi số liệu bàn giao thực tế, chưa thay thế module thanh
 - Khởi hành yêu cầu nhân viên phụ trách active, có đơn và mọi đơn đã Dispatch. Chi tiết hàng lấy từ phiếu xuất gốc; không trừ tồn lần nữa.
 - Giao thành công: đơn `DELIVERED`, ghi thời gian nhận và số hàng đã giao; thanh toán giữ nguyên.
 - Giao thất bại: giữ `OUT_FOR_DELIVERY`, bật `delivery_failed`, lưu lý do. Có thể ghi lần giao tiếp trên cùng chuyến.
-- Hủy Trip hoặc bỏ đơn khỏi Trip trước Dispatch giải phóng Assignment và đưa đơn về `CONFIRMED`, vẫn giữ hàng, để sửa hoặc điều phối lại.
+- Hủy Trip hoặc bỏ đơn khỏi Trip khi chuyến còn `CREATED` giải phóng Assignment và đưa đơn về `CONFIRMED`, vẫn giữ hàng, để sửa, hủy hoặc điều phối lại. Đơn đã Dispatch thì hàng về lại đúng lô (thêm dòng `RETURN` trong sổ kho) và phiếu xuất của lần đó bị bỏ. Chuyến đã khởi hành thì không bỏ hay hủy được (`409`).
 - Đơn giao thất bại chỉ được xếp giao lại sau khi kho nhận và kiểm tra hàng hoàn; hàng bán được cần reservation mới, lịch sử Dispatch cũ được giữ nguyên.
 - Các thao tác ghi khóa chuyến; thêm đơn còn khóa đơn. Unique index ngăn một đơn xuất hiện ở hai chuyến hoạt động.
 

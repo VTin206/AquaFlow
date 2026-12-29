@@ -1300,6 +1300,13 @@ body {
   margin: 0;
   justify-self: start;
 }
+/* Nút chữ nằm cùng dòng với chú thích nhỏ trong ô bảng. */
+.af-inline-action.ant-btn {
+  height: auto;
+  padding: 0 0 0 8px;
+  font-size: inherit;
+  line-height: inherit;
+}
 .af-dash-tasks .af-cell-stack small,
 .af-dash-shipping .af-cell-stack small {
   display: block;

@@ -102,11 +102,7 @@ public class DeliveryService {
         if ("CANCELLED".equals(trip.status())) return repository.viewTrip(trip);
         requireStatus(trip, "CREATED");
         for (Long orderId : repository.assignedOrders(id)) {
-            var order = repository.lockOrder(orderId);
-            if ("OUT_FOR_DELIVERY".equals(order.status()) && repository.hasDispatch(orderId)) {
-                throw new ConflictException("Không thể hủy chuyến sau khi đã xuất kho; hãy khởi hành và ghi nhận kết quả giao");
-            }
-            releaseFromPendingTrip(orderId);
+            releaseFromPendingTrip(orderId, actorId);
         }
         repository.cancelTrip(id);
         return repository.viewTrip(repository.findTrip(id));
@@ -204,11 +200,7 @@ public class DeliveryService {
         TripRow trip = repository.lockTrip(tripId);
         requireStatus(trip, "CREATED");
         repository.activeAssignment(tripId, orderId);
-        var order = repository.lockOrder(orderId);
-        if ("OUT_FOR_DELIVERY".equals(order.status()) && repository.hasDispatch(orderId)) {
-            throw new ConflictException("Không thể bỏ đơn khỏi chuyến sau khi đã xuất kho");
-        }
-        releaseFromPendingTrip(orderId);
+        releaseFromPendingTrip(orderId, actorId);
         repository.removeOrder(tripId, orderId);
         return repository.viewTrip(repository.findTrip(tripId));
     }
@@ -325,9 +317,13 @@ public class DeliveryService {
                 .orElseThrow(() -> new com.aquaflow.shared.api.NotFoundException("Không tìm thấy đơn hàng"));
     }
 
-    /** Đơn rời chuyến chưa xuất kho: đơn thường về "Đã xác nhận", đơn giao lại nhả hàng và về trạng thái đã hủy. */
-    private void releaseFromPendingTrip(long orderId) {
+    /** Đơn rời chuyến chưa khởi hành (đã xuất kho thì hàng về lại kho trước): đơn thường về "Đã xác nhận", đơn giao lại nhả hàng và về trạng thái đã hủy. */
+    private void releaseFromPendingTrip(long orderId, long actorId) {
         var order = repository.lockOrder(orderId);
+        if ("OUT_FOR_DELIVERY".equals(order.status()) && repository.hasDispatch(orderId)) {
+            assignmentDispatch.undo(orderId, actorId);
+            order = repository.lockOrder(orderId);
+        }
         if (!"PREPARING".equals(order.status())) return;
         if (!order.deliveryFailed()) {
             managedOrder(orderId).returnToConfirmed();
@@ -363,8 +359,6 @@ public class DeliveryService {
             throw new BadRequestException("Enter an amount or returned bottles");
         var balance = repository.balance(orderId);
         if (request.amount().compareTo(balance.due())>0) throw new ConflictException("Amount exceeds the outstanding balance");
-        int returned = repository.collections(tripId).receipts().stream().filter(r -> r.orderId()==orderId).mapToInt(CollectionResponse::bottlesReturned).sum();
-        if ((long)returned+request.bottlesReturned()>balance.bottlesToExchange()) throw new BadRequestException("Returned bottles exceed the order quantity");
         java.util.UUID depositEntry = null;
         if (request.depositAmount().signum()>0) {
             // Cọc chỉ thu cho phần vỏ khách chưa đổi của đơn đã giao thành công, ghi vào sổ cọc của khách.

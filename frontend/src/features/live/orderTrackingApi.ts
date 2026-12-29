@@ -1,6 +1,6 @@
 import { api } from '@/shared/api/client'
 import type { OrderStatus, PublicOrder } from '@/features/orders/types'
-import { orderStatusLabels, type LiveOrder } from './orderApi'
+import { isFailedDelivery, orderStatusLabels, type LiveOrder } from './orderApi'
 import type { PaymentRequest } from './paymentApi'
 
 /** Theo PublicOrderResponse của OrderTrackingController: không có id nội bộ, số điện thoại đã che. */
@@ -57,7 +57,7 @@ export type TrackedOrderSummary = {
 
 /** Giao thất bại chưa có bước riêng ở BE: đơn vẫn ở trạng thái cũ, kèm cờ deliveryFailed. */
 const statusOf = (order: Pick<LiveTrackedOrder, 'status' | 'deliveryFailed'>): OrderStatus => {
-  if (order.deliveryFailed && ['OUT_FOR_DELIVERY', 'CONFIRMED'].includes(order.status)) return 'Giao thất bại'
+  if (isFailedDelivery(order)) return 'Giao thất bại'
   return orderStatusLabels[order.status] as OrderStatus
 }
 

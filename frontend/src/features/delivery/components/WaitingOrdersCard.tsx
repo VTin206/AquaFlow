@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Card, Empty, Select, Table, Tag, Typography } from 'antd'
+import { Button, Card, Empty, Popconfirm, Select, Table, Tag, Typography } from 'antd'
 import { Truck } from 'lucide-react'
 import { Money } from '@/shared/components/Money'
 import { dueTone } from '@/shared/utils/money'
@@ -33,6 +33,8 @@ type WaitingOrdersCardProps = {
   selected: string[]
   onSelect: (ids: string[]) => void
   onCreate: () => void
+  /** Khách không nhận lại đơn giao thất bại. */
+  onDecline?: (order: WaitingOrder) => unknown
   /** Thay bảng khi không tải được danh sách. */
   error?: ReactNode
 }
@@ -41,7 +43,7 @@ const NO_AREA = 'Chưa rõ phường'
 const areaOf = (order: WaitingOrder) => order.area ?? NO_AREA
 
 /** Đơn chờ xếp chuyến: lọc theo phường, chọn đơn rồi tạo chuyến. */
-export function WaitingOrdersCard({ orders, loading, selected, onSelect, onCreate, error }: WaitingOrdersCardProps) {
+export function WaitingOrdersCard({ orders, loading, selected, onSelect, onCreate, onDecline, error }: WaitingOrdersCardProps) {
   const [area, setArea] = useState<string>()
   // Mỗi phường kèm số đơn và số bình để biết gom bao nhiêu đơn thì đủ một chuyến.
   const areas = [...new Set(orders.map(areaOf))]
@@ -58,7 +60,7 @@ export function WaitingOrdersCard({ orders, loading, selected, onSelect, onCreat
   const chosenIds = chosen.map((order) => order.id)
   // Bấm chỗ nào trên dòng cũng chọn/bỏ chọn đơn; ô vuông tự xử lý nên bỏ qua để không đổi hai lần.
   const toggleRow = (id: string, target: EventTarget) => {
-    if (target instanceof Element && target.closest('.ant-table-selection-column, button, a, input, label')) return
+    if (target instanceof Element && target.closest('.ant-table-selection-column, button, a, input, label, .ant-popover')) return
     onSelect(chosenIds.includes(id) ? chosenIds.filter((item) => item !== id) : [...chosenIds, id])
   }
   // Không có đơn chờ thì thu khung về một dòng tiêu đề, nhường chỗ cho danh sách chuyến bên dưới.
@@ -130,7 +132,23 @@ export function WaitingOrdersCard({ orders, loading, selected, onSelect, onCreat
                     {code}
                   </span>
                   {order.redelivery ? (
-                    <small className="af-text-warning">Giao lại</small>
+                    <small className="af-text-warning">
+                      Giao lại
+                      {onDecline && (
+                        <Popconfirm
+                          title={`Khách không nhận đơn ${code}?`}
+                          description="Đơn sẽ hủy hẳn, không giao lại nữa."
+                          okText="Không giao lại"
+                          okButtonProps={{ danger: true }}
+                          cancelText="Giữ"
+                          onConfirm={() => onDecline(order)}
+                        >
+                          <Button type="link" size="small" danger className="af-inline-action">
+                            Không giao lại
+                          </Button>
+                        </Popconfirm>
+                      )}
+                    </small>
                   ) : (
                     order.orderedAt && <small title={order.orderedAt.full}>{order.orderedAt.label}</small>
                   )}

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { App } from 'antd'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { QueryError } from '@/shared/components/QueryError'
 import { currency } from '@/shared/utils/format'
@@ -18,6 +20,8 @@ export function TripsPanel() {
   const [searchParams] = useSearchParams()
   const notifyCreated = useTripCreatedNotice()
   const backend = useTripBackend()
+  const client = useQueryClient()
+  const { message } = App.useApp()
   const tripsQuery = backend.useTrips()
   const availableQuery = backend.useAvailable()
   const ordersQuery = useOrderList()
@@ -33,6 +37,16 @@ export function TripsPanel() {
   const waiting: WaitingOrder[] = (availableQuery.data ?? []).map((item) => toWaitingOrder(item, orderOf(String(item.id))))
   // Điểm giao trên chuyến và phiếu in theo đúng thứ tự này.
   const chosen = sortWaiting(waiting.filter((order) => selected.includes(order.id)))
+  const decline = async (order: WaitingOrder) => {
+    try {
+      await backend.ops.declineRedelivery(order.id)
+      setSelected((ids) => ids.filter((id) => id !== order.id))
+      message.success(`Đã hủy hẳn đơn ${order.code}.`)
+    } catch (error) {
+      message.error((error as Error).message)
+    }
+    await backend.ops.refresh(client)
+  }
   const dueLabel = (trip: DeliveryTrip) => {
     const dues = trip.orders.map((stop) => {
       const order = orderOf(stopOrderId(stop))
@@ -50,6 +64,7 @@ export function TripsPanel() {
         selected={selected}
         onSelect={setSelected}
         onCreate={() => setCreating(true)}
+        onDecline={decline}
         error={
           availableQuery.isError && availableQuery.error ? (
             <QueryError error={availableQuery.error} onRetry={availableQuery.refetch} />

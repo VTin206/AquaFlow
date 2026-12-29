@@ -8,7 +8,7 @@ import { QueryError } from '@/shared/components/QueryError'
 import { useConfirm } from '@/shared/components/confirm'
 import { currency } from '@/shared/utils/format'
 import { deliveryBottleApi, type BottleReturnInput } from '../deliveryBottleApi'
-import { depositShortfall } from '../bottleDeposit'
+import { depositShortfall, maxReturn } from '../bottleDeposit'
 
 export function DeliveryBottlesButton({
   assignmentId,
@@ -130,7 +130,7 @@ export function DeliveryBottlesModal({
                   Thiếu {deposit.bottles} vỏ → cọc phải thu <strong>{currency(deposit.total)}</strong> · Thu cọc ở nút Thu tiền sau khi ghi số vỏ.
                 </p>
               )}
-              {data.canReturn && data.lines.some((l) => l.returned < l.given) && (
+              {data.canReturn && data.lines.some((l) => maxReturn(l) > 0) && (
                 <Form
                   form={form}
                   layout="vertical"
@@ -168,23 +168,23 @@ export function DeliveryBottlesModal({
                 >
                   <h3>Thu vỏ thực tế</h3>
                   {data.lines
-                    .filter((l) => l.returned < l.given)
+                    .filter((l) => maxReturn(l) > 0)
                     .map((l) => (
                       <Form.Item
                         key={l.bottleTypeId}
                         name={String(l.bottleTypeId)}
-                        label={`${l.name} — còn tối đa ${l.given - l.returned} vỏ`}
+                        label={`${l.name} — khách đang giữ ${maxReturn(l)} vỏ`}
                         initialValue={0}
                         rules={[
                           {
                             type: 'integer',
                             min: 0,
-                            max: l.given - l.returned,
-                            message: 'Số vỏ phải nguyên và trong giới hạn còn được đổi.',
+                            max: maxReturn(l),
+                            message: `Khách chỉ giữ ${maxReturn(l)} vỏ.`,
                           },
                         ]}
                       >
-                        <InputNumber min={0} max={l.given - l.returned} precision={0} />
+                        <InputNumber min={0} max={maxReturn(l)} precision={0} />
                       </Form.Item>
                     ))}
                   <Button type="primary" htmlType="submit" loading={save.isPending} disabled={query.isError}>

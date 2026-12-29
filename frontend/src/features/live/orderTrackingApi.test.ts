@@ -47,6 +47,9 @@ test('chuyển đơn tra cứu từ BE sang dạng trang theo dõi đang dùng',
 
 test('đơn đang giao bị báo giao thất bại thì hiện "Giao thất bại"', () => {
   expect(toPublicOrder({ ...base, deliveryFailed: true }).status).toBe('Giao thất bại')
+  // Hàng đã nhận về kho, đơn chờ giao lại: chưa phải "Đã hủy".
+  expect(toPublicOrder({ ...base, status: 'CANCELLED', deliveryFailed: true }).status).toBe('Giao thất bại')
+  expect(toPublicOrder({ ...base, status: 'CANCELLED' }).status).toBe('Đã hủy')
   expect(toPublicOrder({ ...base, status: 'DELIVERED', deliveryFailed: true }).status).toBe('Đã giao')
 })
 

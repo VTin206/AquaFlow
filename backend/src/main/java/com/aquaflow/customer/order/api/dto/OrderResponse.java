@@ -62,9 +62,26 @@ public record OrderResponse(
         OffsetDateTime requestedDeliveryUntil,
 
         /** Cách khách chọn trả tiền khi đặt đơn web; null với đơn tại quầy và đơn cũ. */
-        com.aquaflow.customer.order.domain.PaymentMethod paymentMethod
+        com.aquaflow.customer.order.domain.PaymentMethod paymentMethod,
+
+        /** Lần giao gần nhất thất bại; đơn CANCELLED có cờ này là đang chờ giao lại, chưa hủy hẳn. */
+        boolean deliveryFailed
 
 ) {
+
+    public OrderResponse(
+            Long id, String orderCode, Long customerId, Long createdBy, OrderChannel channel,
+            FulfillmentType fulfillmentType, OrderStatus status, PaymentStatus paymentStatus,
+            String recipientName, String recipientPhone, String deliveryAddress, String deliveryArea,
+            OffsetDateTime requestedDeliveryAt, BigDecimal subtotal, BigDecimal discountAmount,
+            BigDecimal deliveryFee, BigDecimal total, OffsetDateTime createdAt, OffsetDateTime confirmedAt,
+            OffsetDateTime cancelledAt, String note, List<OrderItemResponse> items, String trackingToken,
+            OffsetDateTime requestedDeliveryUntil, com.aquaflow.customer.order.domain.PaymentMethod paymentMethod) {
+        this(id, orderCode, customerId, createdBy, channel, fulfillmentType, status, paymentStatus,
+                recipientName, recipientPhone, deliveryAddress, deliveryArea, requestedDeliveryAt, subtotal,
+                discountAmount, deliveryFee, total, createdAt, confirmedAt, cancelledAt, note, items, trackingToken,
+                requestedDeliveryUntil, paymentMethod, false);
+    }
 
     public OrderResponse(
             Long id, String orderCode, Long customerId, Long createdBy, OrderChannel channel,

@@ -31,6 +31,12 @@ public class AssignmentDispatchService {
         return dispatchInternal(tripId, orderId, actorId, storeStaff, true);
     }
 
+    /** Đơn rời chuyến khi đã xuất kho mà chưa khởi hành. Bên gọi đã khóa chuyến CREATED. */
+    @Transactional
+    public void undo(long orderId, long actorId) {
+        orderDispatch.undoForTrip(orderId, actorId);
+    }
+
     private DispatchResponse dispatchInternal(long tripId, long orderId, long actorId,
                                               boolean storeStaff, boolean skipAlreadyDispatched) {
         requireStoreStaff(storeStaff);

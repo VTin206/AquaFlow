@@ -408,6 +408,15 @@ public class OrderService {
                 });
     }
 
+    /** Khách không lấy đơn giao thất bại nữa: hàng hoàn đã kiểm nhận về kho nên chỉ cần thôi chờ giao lại. */
+    @Transactional
+    public Optional<OrderResponse> declineRedelivery(Long id) {
+        return orderRepository.findForUpdateById(id).map(order -> {
+            order.declineRedelivery();
+            return toResponse(orderRepository.save(order));
+        });
+    }
+
     /** Đơn giao thất bại đã được đưa vào chuyến giao lại nhưng chưa xuất kho lần mới. */
     private boolean isPreparedRedelivery(Order order) {
         return order.getStatus() == OrderStatus.PREPARING
@@ -575,7 +584,8 @@ public class OrderService {
                 items,
                 order.getTrackingToken(),
                 order.getRequestedDeliveryUntil(),
-                order.getPaymentMethod()
+                order.getPaymentMethod(),
+                order.isDeliveryFailed()
         );
     }
 

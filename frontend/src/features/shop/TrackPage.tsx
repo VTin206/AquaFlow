@@ -361,7 +361,8 @@ function TrackedOrder({ token }: { token: string }) {
               </dd>
             </div>
           )}
-          {!cancelled && (
+          {/* Đơn chờ giao lại: BE tạm tính số phải trả bằng 0, hiện ra sẽ tưởng khỏi trả tiền. */}
+          {!cancelled && !(failed && order.due === 0 && order.paid < order.total) && (
             <div>
               <dt>Còn phải trả</dt>
               <dd>

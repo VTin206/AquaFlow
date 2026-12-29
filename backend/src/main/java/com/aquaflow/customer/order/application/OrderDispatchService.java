@@ -45,6 +45,22 @@ public class OrderDispatchService {
         return createInternal(orderId, actorId, true, tripId);
     }
 
+    /**
+     * Chuyến chưa rời cửa hàng: trả hàng của phiếu xuất gần nhất về đúng lô, giữ lại cho đơn rồi bỏ phiếu xuất.
+     * Sổ kho vẫn còn đủ hai dòng xuất và nhập lại. Bên gọi đã khóa chuyến và chắc chắn chuyến còn chờ khởi hành.
+     */
+    @Transactional
+    public DispatchResponse undoForTrip(Long orderId, Long actorId) {
+        var order = orders.findForUpdateById(orderId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+        var latest = dispatches.findAllByOrderId(orderId).stream().findFirst()
+                .orElseThrow(() -> new ConflictException("Đơn chưa có phiếu xuất kho"));
+        order.undoDispatch();
+        stock.undo(orderId, latest.items(), actorId);
+        orders.flush();
+        dispatches.delete(latest.id());
+        return latest;
+    }
+
     private DispatchResponse createInternal(Long orderId, Long actorId, boolean redelivery, Long expectedTripId) {
         var snapshot = orders.findById(orderId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
         if (snapshot.getFulfillmentType() == FulfillmentType.DELIVERY) {

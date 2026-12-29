@@ -29,7 +29,8 @@ public class DeliveryBottleService {
     }
     public record ReturnLine(@NotNull @Positive Long bottleTypeId,@Min(1) int quantity) {}
     public record ReturnRequest(@NotNull UUID requestId,@NotEmpty @Size(max=100) List<@NotNull @Valid ReturnLine> lines) {}
-    public record Line(long bottleTypeId,String name,int given,int returned,BigDecimal unitDeposit) {}
+    /** @param returnable số vỏ loại này khách còn trả được: mọi vỏ khách đang giữ, gồm cả vỏ nợ từ đơn trước. */
+    public record Line(long bottleTypeId,String name,int given,int returned,BigDecimal unitDeposit,int returnable) {}
     public record Receipt(UUID requestId,String typeName,int quantity,String actor,OffsetDateTime at) {}
     public record ReturnReceipt(UUID requestId,List<Receipt> lines) {}
     public record View(boolean tracked,boolean linkedCustomer,boolean given,boolean canReturn,List<Line> lines,List<Receipt> receipts) {}
@@ -91,9 +92,14 @@ public class DeliveryBottleService {
     private List<Line> lines(long assignment) {
         return jdbc.query("""
             SELECT l.*,t.name,COALESCE((SELECT SUM(r.quantity) FROM delivery_bottle_return_lines r
-                JOIN delivery_bottle_return_requests q ON q.id=r.request_id WHERE q.assignment_id=l.assignment_id AND r.bottle_type_id=l.bottle_type_id),0) returned
-            FROM delivery_bottle_lines l JOIN bottle_types t ON t.id=l.bottle_type_id WHERE l.assignment_id=? ORDER BY l.bottle_type_id
-            """,(r,n)->new Line(r.getLong("bottle_type_id"),r.getString("name"),r.getInt("quantity"),r.getInt("returned"),r.getBigDecimal("unit_deposit")),assignment);
+                JOIN delivery_bottle_return_requests q ON q.id=r.request_id WHERE q.assignment_id=l.assignment_id AND r.bottle_type_id=l.bottle_type_id),0) returned,
+                m.customer_id IS NOT NULL linked,
+                COALESCE((SELECT SUM(CASE WHEN b.movement IN ('GIVE','ADJUST_GIVE') THEN b.quantity ELSE -b.quantity END) FROM bottle_transactions b
+                    WHERE b.customer_id=m.customer_id AND b.bottle_type_id=l.bottle_type_id),0)+CASE WHEN m.given THEN 0 ELSE l.quantity END held
+            FROM delivery_bottle_lines l JOIN delivery_bottle_manifests m ON m.assignment_id=l.assignment_id
+            JOIN bottle_types t ON t.id=l.bottle_type_id WHERE l.assignment_id=? ORDER BY l.bottle_type_id
+            """,(r,n)->new Line(r.getLong("bottle_type_id"),r.getString("name"),r.getInt("quantity"),r.getInt("returned"),r.getBigDecimal("unit_deposit"),
+                Math.max(0,r.getBoolean("linked") ? r.getInt("held") : r.getInt("quantity")-r.getInt("returned"))),assignment);
     }
     private void visible(DeliveryRepository.TripRow trip,long actor,boolean staff) {
         if(!staff && !Objects.equals(trip.driverId(),actor)) throw new AccessDeniedException("Chỉ xem vỏ của chuyến được phân công");
@@ -140,7 +146,7 @@ public class DeliveryBottleService {
         long total=0;
         for(var item:sorted.entrySet()) {
             var line=state.lines().stream().filter(l->l.bottleTypeId()==item.getKey()).findFirst().orElseThrow(()->new BadRequestException("Loại vỏ không thuộc phân công"));
-            if(item.getValue()>line.given()-line.returned()) throw new ConflictException("Số vỏ vượt số còn được đổi của loại "+line.name());
+            if(item.getValue()>line.returnable()) throw new ConflictException("Khách chỉ đang giữ "+line.returnable()+" vỏ loại "+line.name());
             total+=item.getValue();
         }
         if(total>Integer.MAX_VALUE) throw new BadRequestException("Số vỏ quá lớn");

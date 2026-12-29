@@ -1,11 +1,12 @@
 import { api } from '@/shared/api/client'
+import type { DepositLine } from './bottleDeposit'
 
 export type DeliveryBottles = {
   tracked: boolean
   linkedCustomer: boolean
   given: boolean
   canReturn: boolean
-  lines: { bottleTypeId: number; name: string; given: number; returned: number; unitDeposit: number }[]
+  lines: DepositLine[]
   receipts: { requestId: string; typeName: string; quantity: number; actor: string; at: string }[]
 }
 export type BottleReturnInput = { requestId: string; lines: { bottleTypeId: number; quantity: number }[] }

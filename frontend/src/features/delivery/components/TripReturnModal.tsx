@@ -5,7 +5,7 @@ import { useAuth } from '@/features/auth/useAuth'
 import { QueryError } from '@/shared/components/QueryError'
 import { currency } from '@/shared/utils/format'
 import { modalWidth } from '@/shared/utils/modal'
-import { depositShortfall, type DepositLine } from '../bottleDeposit'
+import { depositShortfall, expectedReturn, maxReturn, type DepositLine } from '../bottleDeposit'
 import type { DeliveryStop, DeliveryTrip, TripCollections } from '../deliveryApi'
 import { deliveryBottleApi } from '../deliveryBottleApi'
 import { stopInput, type StopValues } from '../finishStop'
@@ -31,7 +31,6 @@ type Props = {
 }
 
 const isOpen = (stop: DeliveryStop) => stop.orderStatus === 'OUT_FOR_DELIVERY' && !stop.latestAttempt
-const left = (line: DepositLine) => line.given - line.returned
 
 /** Chuyến về: ghi kết quả, tiền và vỏ của mọi đơn rồi đối soát trong một cửa sổ. */
 export function TripReturnModal(props: Props) {
@@ -108,7 +107,7 @@ function TripReturnForm({
           recipientName: stop.recipientName ?? undefined,
           amount: dueOf(stop),
           method: 'CASH',
-          bottles: Object.fromEntries(liveLines[stop.id].map((line) => [line.bottleTypeId, left(line)])),
+          bottles: Object.fromEntries(liveLines[stop.id].map((line) => [line.bottleTypeId, expectedReturn(line)])),
         } satisfies StopValues,
       ]),
     ),
@@ -334,12 +333,12 @@ function OpenRow({
                     required={false}
                     rules={[
                       { required: true, message: 'Không có thì ghi 0.' },
-                      { type: 'number', max: left(line), message: `Tối đa ${left(line)} vỏ.` },
+                      { type: 'number', max: maxReturn(line), message: `Khách chỉ giữ ${maxReturn(line)} vỏ.` },
                     ]}
                   >
                     <AmountInput
                       money={false}
-                      suffix={`/ ${left(line)} vỏ`}
+                      suffix={`/ ${maxReturn(line)} vỏ`}
                       aria-label={`${name}: ${line.name}`}
                       disabled={loading || done.includes('bottles')}
                     />

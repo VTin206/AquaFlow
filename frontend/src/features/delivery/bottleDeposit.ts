@@ -1,5 +1,19 @@
 /** Một loại vỏ của đơn: số đã giao, đã thu và mức cọc chốt khi khởi hành. */
-export type DepositLine = { bottleTypeId: number; name: string; given: number; returned: number; unitDeposit: number }
+export type DepositLine = {
+  bottleTypeId: number
+  name: string
+  given: number
+  returned: number
+  unitDeposit: number
+  /** Số vỏ khách còn trả được, gồm cả vỏ nợ từ đơn trước. */
+  returnable?: number
+}
+
+/** Số vỏ nhiều nhất có thể ghi: mọi vỏ khách đang giữ. */
+export const maxReturn = (line: DepositLine) => line.returnable ?? Math.max(0, line.given - line.returned)
+
+/** Số vỏ đổi cho đúng đơn này, dùng để điền sẵn. */
+export const expectedReturn = (line: DepositLine) => Math.min(Math.max(0, line.given - line.returned), maxReturn(line))
 
 /**
  * Cọc phải thu cho phần vỏ khách chưa đổi: (giao − đã thu − đang nhập) × cọc/vỏ, theo từng loại.

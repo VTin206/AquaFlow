@@ -286,6 +286,14 @@ public class Order {
                 : OrderStatus.DELIVERED;
     }
 
+    /** Hủy lần xuất kho khi chuyến chưa rời cửa hàng: đơn về lại bước đã lên chuyến, chờ xuất kho. */
+    public void undoDispatch() {
+        if (status != OrderStatus.OUT_FOR_DELIVERY || fulfillmentType != FulfillmentType.DELIVERY) {
+            throw new com.aquaflow.shared.api.ConflictException("Đơn không ở trạng thái đã xuất kho chờ đi giao");
+        }
+        status = OrderStatus.PREPARING;
+    }
+
     public void prepareForRedelivery() {
         if (!OrderStatusPolicy.canPrepareForRedelivery(status, fulfillmentType, deliveryFailed)) {
             throw new com.aquaflow.shared.api.ConflictException(
@@ -293,6 +301,14 @@ public class Order {
         }
         status = OrderStatus.PREPARING;
         cancelledAt = null;
+    }
+
+    /** Khách không nhận lại đơn giao thất bại: đơn đã hủy hẳn, không còn chờ xếp chuyến giao lại. */
+    public void declineRedelivery() {
+        if (!OrderStatusPolicy.canPrepareForRedelivery(status, fulfillmentType, deliveryFailed)) {
+            throw new com.aquaflow.shared.api.ConflictException("Đơn không ở danh sách chờ giao lại");
+        }
+        deliveryFailed = false;
     }
 
     public void cancelPreparedRedelivery() {

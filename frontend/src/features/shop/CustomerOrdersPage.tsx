@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useOutletContext, useParams } from 'react-router'
 import { useAuth } from '@/features/auth/useAuth'
 import { isCustomer } from '@/features/auth/accountAccess'
-import { orderStatusLabels, paymentMethodLabels, paymentStatusLabels, type LiveOrder } from '@/features/live/orderApi'
+import { isFailedDelivery, orderStatusLabels, paymentMethodLabels, paymentStatusLabels, type LiveOrder } from '@/features/live/orderApi'
 import { catalogApi } from '@/features/live/catalogApi'
 import { orderTrackingApi } from '@/features/live/orderTrackingApi'
 import { OrderProgress } from '@/features/orders/OrderProgress'
@@ -33,9 +33,10 @@ const time = (value: string | null) =>
     ? new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
     : '—'
 const productName = (products: Products, id: number) => products.find((product) => product.id === id)?.name ?? `Sản phẩm #${id}`
-const StatusTag = ({ status }: { status: LiveOrder['status'] }) => (
-  <Tag color={statusColor[orderStatusLabels[status] as StaffOrderStatus]}>{orderStatusLabels[status]}</Tag>
-)
+const StatusTag = ({ order }: { order: LiveOrder }) => {
+  const label = (isFailedDelivery(order) ? 'Giao thất bại' : orderStatusLabels[order.status]) as StaffOrderStatus
+  return <Tag color={statusColor[label]}>{label}</Tag>
+}
 /** Địa chỉ giao kèm phường/xã (API trả hai trường riêng). */
 const fullAddress = (order: LiveOrder) => {
   if (!order.deliveryAddress) return 'Nhận tại cửa hàng'
@@ -118,7 +119,7 @@ export function CustomerOrdersPage() {
                     <small>{[time(order.createdAt), itemSummary(order, catalog.data)].filter(Boolean).join(' · ')}</small>
                   </span>
                   <Money value={order.total} />
-                  <StatusTag status={order.status} />
+                  <StatusTag order={order} />
                   <ChevronRight size={18} aria-hidden />
                 </Link>
               </li>
@@ -264,7 +265,7 @@ export function CustomerOrderPage() {
                 <span className="af-shop-order-title">
                   Đơn {order.orderCode}
                   <CopyOrderCode code={order.orderCode} />
-                  <StatusTag status={order.status} />
+                  <StatusTag order={order} />
                 </span>
               }
               extra={

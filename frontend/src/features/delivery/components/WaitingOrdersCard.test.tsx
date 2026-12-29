@@ -40,6 +40,20 @@ test('bấm vào chữ trên dòng thì chọn đơn, bấm lại thì bỏ ch�
   expect(onSelect).toHaveBeenLastCalledWith([])
 })
 
+test('đơn giao lại bỏ được khi khách không nhận, bấm không làm chọn dòng', async () => {
+  const onSelect = vi.fn()
+  const onDecline = vi.fn()
+  const list = [orders[0], { ...orders[1], redelivery: true }]
+  render(<WaitingOrdersCard orders={list} loading={false} selected={[]} onSelect={onSelect} onCreate={() => {}} onDecline={onDecline} />)
+  // Chỉ đơn giao lại mới có nút này.
+  fireEvent.click(screen.getByRole('button', { name: 'Không giao lại' }))
+  fireEvent.click(await screen.findByText('Khách không nhận đơn DH-2?'))
+  expect(onDecline).not.toHaveBeenCalled()
+  fireEvent.click(screen.getAllByRole('button', { name: 'Không giao lại' })[1])
+  expect(onDecline).toHaveBeenCalledWith(list[1])
+  expect(onSelect).not.toHaveBeenCalled()
+})
+
 test('bấm đúng ô vuông chỉ đổi một lần', () => {
   const onSelect = show([])
   const [, first] = screen.getAllByRole('checkbox') // ô đầu tiên là "chọn tất cả"
