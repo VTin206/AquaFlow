@@ -23,7 +23,7 @@ type Q<T> = { data?: T; isPending: boolean; isError: boolean; error: Error | nul
 export type CreateResult = { tripId: number; failed: { item: WaitingOrder; error: string }[] }
 
 export type TripOps = {
-  create: (values: { vehicle?: string; vehicleId?: number }, orders: WaitingOrder[]) => Promise<CreateResult>
+  create: (values: { driverId?: number; vehicle?: string; vehicleId?: number }, orders: WaitingOrder[]) => Promise<CreateResult>
   dispatchAll: (trip: DeliveryTrip) => Promise<unknown>
   dispatchStop: (trip: DeliveryTrip, stop: DeliveryStop) => Promise<unknown>
   /** Xuất kho các đơn còn lại rồi khởi hành; đơn nào không xuất được thì dừng, chuyến chưa chạy. */
@@ -63,6 +63,7 @@ const liveTripBackend: TripBackend = {
   ops: {
     create: async (values, orders) => {
       const trip = await deliveryApi.create({
+        driverId: values.driverId,
         vehicleId: values.vehicleId,
         vehicle: values.vehicleId ? undefined : values.vehicle?.trim() || undefined,
       })

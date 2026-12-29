@@ -85,7 +85,8 @@ const saveUser = (user: AuthUser | null) => {
   }
 }
 
-const toAuthUser = (user: { fullName: string; email: string; phone?: string | null; role: string }): AuthUser => ({
+const toAuthUser = (user: { id?: number; fullName: string; email: string; phone?: string | null; role: string }): AuthUser => ({
+  id: user.id,
   name: user.fullName || user.email,
   email: user.email,
   phone: user.phone,

@@ -1,7 +1,8 @@
 import { Alert, Form, Input, Modal, Segmented, Select, Tag } from 'antd'
 import { QueryError } from '@/shared/components/QueryError'
 import { modalWidth } from '@/shared/utils/modal'
-import type { DeliveryStop, ResultInput, SettlementInput } from '../deliveryApi'
+import type { DeliveryDriver, DeliveryStop, ResultInput, SettlementInput } from '../deliveryApi'
+import { operatorOptions } from '../vehiclePlan'
 import { TextArea } from '@/shared/components/TextArea'
 import { FAILURE_REASONS } from './deliveryActionConstants'
 import { TripSettleFields, type ExpectedHandover } from './TripSettleFields'
@@ -9,7 +10,7 @@ import { TripSettleFields, type ExpectedHandover } from './TripSettleFields'
 export type DeliveryAction = { kind: 'driver' | 'add' | 'settle'; tripId: number } | { kind: 'result'; tripId: number; order: DeliveryStop }
 export type DeliveryFormValues = Partial<SettlementInput & ResultInput> & { driverId?: number; orderId?: number }
 
-/** Các thao tác có nhập liệu trên chuyến: phân tài xế, thêm đơn, ghi kết quả giao, đối soát. */
+/** Các thao tác có nhập liệu trên chuyến: đổi người phụ trách, thêm đơn, ghi kết quả giao, đối soát. */
 export function DeliveryActionModal({
   action,
   expected,
@@ -23,7 +24,7 @@ export function DeliveryActionModal({
 }: {
   action: DeliveryAction
   expected?: ExpectedHandover
-  drivers: { id: number; name: string }[]
+  drivers: DeliveryDriver[]
   available: { id: number; orderCode: string; recipientName: string | null; deliveryFailed: boolean; redeliveryEligible: boolean }[]
   optionError: Error | null
   onRetry: () => void
@@ -35,7 +36,7 @@ export function DeliveryActionModal({
   const outcome = Form.useWatch('outcome', form) ?? 'SUCCESS'
   const reason: string = Form.useWatch('failureReason', form) ?? ''
   const title = {
-    driver: 'Phân tài xế',
+    driver: 'Đổi người phụ trách',
     add: 'Thêm đơn vào chuyến',
     result: action.kind === 'result' ? `Kết quả giao · ${action.order.orderCode}` : '',
     settle: `Đối soát chuyến #${action.tripId}`,
@@ -71,16 +72,17 @@ export function DeliveryActionModal({
       >
         {action.kind === 'driver' && (
           <>
-            <Form.Item name="driverId" label="Tài xế" rules={[{ required: true, message: 'Chọn tài xế.' }]}>
+            <Form.Item name="driverId" label="Nhân viên phụ trách" rules={[{ required: true, message: 'Chọn nhân viên phụ trách.' }]}>
               <Select
-                allowClear
                 showSearch
                 optionFilterProp="label"
-                placeholder="Chọn tài xế đang hoạt động"
-                options={drivers.map((d) => ({ value: d.id, label: d.name }))}
+                placeholder="Chọn người đi giao"
+                options={operatorOptions(drivers, action.tripId)}
               />
             </Form.Item>
-            {!drivers.length && !optionError && <Alert type="info" title="Chưa có tài xế đang hoạt động." />}
+            {drivers.length > 0 && drivers.every((driver) => driver.busyTripId != null) && !optionError && (
+              <Alert type="info" showIcon title="Mọi nhân viên khác đều đang có chuyến." />
+            )}
           </>
         )}
         {action.kind === 'add' && (

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Vehicle } from './deliveryApi'
-import { driverLabel, suggestVehicle, vehicleBlocker, vehicleLabel } from './vehiclePlan'
+import { driverLabel, operatorOptions, suggestVehicle, vehicleBlocker, vehicleLabel } from './vehiclePlan'
 
 const vehicle = (id: number, capacity: number, extra: Partial<Vehicle> = {}): Vehicle => ({
   id,
@@ -26,4 +26,17 @@ test('ghi rõ vì sao không chọn được xe', () => {
   expect(vehicleLabel(vehicle(1, 10, { name: 'Ba gác' }), 14)).toBe('XE-1 · 10 kiện · Ba gác · thiếu 4 kiện')
   expect(driverLabel({ id: 1, name: 'An', busyTripId: 9 })).toBe('An · đang ở chuyến #9')
   expect(driverLabel({ id: 2, name: 'Bình', busyTripId: null })).toBe('Bình')
+})
+
+test('người đang ở chuyến khác bị khóa và xếp sau người rảnh', () => {
+  const staff = [
+    { id: 1, name: 'An', busyTripId: 9 },
+    { id: 2, name: 'Bình', busyTripId: null },
+  ]
+  expect(operatorOptions(staff)).toEqual([
+    { value: 2, label: 'Bình', disabled: false },
+    { value: 1, label: 'An · đang ở chuyến #9', disabled: true },
+  ])
+  // Đổi người cho chuyến #9: An là người phụ trách hiện tại, không phải đang bận chuyến khác.
+  expect(operatorOptions(staff, 9)[0]).toEqual({ value: 1, label: 'An · đang phụ trách', disabled: false })
 })

@@ -92,7 +92,7 @@ export type DeliveryTrip = {
   /** Số kiện (bình, thùng, chai) của các đơn đang trên chuyến. */
   loadUnits?: number
 }
-/** `busyTripId`: chuyến đang giữ tài xế (chưa xuất phát hoặc còn đơn chưa giao xong). */
+/** Nhân viên phụ trách được chuyến. `busyTripId`: chuyến đang giữ người này (chưa xuất phát hoặc còn đơn chưa giao xong). */
 export type DeliveryDriver = { id: number; name: string; busyTripId?: number | null }
 /** Xe giao hàng; sức chở tính theo kiện: mỗi bình, thùng hay chai trên đơn là một kiện. */
 export type Vehicle = {
