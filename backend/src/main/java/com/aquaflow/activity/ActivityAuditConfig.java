@@ -30,7 +30,7 @@ public class ActivityAuditConfig {
         Map.entry("com.aquaflow.inventory.application.SupplierService","SUPPLIER"),
         Map.entry("com.aquaflow.inventory.application.PurchaseReceiptService","PURCHASE_RECEIPT"),
         Map.entry("com.aquaflow.customer.application.CustomerService","CUSTOMER"),
-        Map.entry("com.aquaflow.customer.application.CustomerAccountLockService","CUSTOMER"),
+        Map.entry("com.aquaflow.customer.application.CustomerWebAccountService","CUSTOMER"),
         Map.entry("com.aquaflow.customer.application.CustomerAddressService","CUSTOMER_ADDRESS"),
         Map.entry("com.aquaflow.delivery.application.DeliveryService","DELIVERY_TRIP"),
         Map.entry("com.aquaflow.customer.order.application.OrderReturnService","ORDER_RETURN"),
@@ -48,6 +48,7 @@ public class ActivityAuditConfig {
         Map.entry("reactivate","Mở lại / dùng lại"), Map.entry("receive","Nhận trả hàng sau giao"),
         Map.entry("updatePending","Sửa đơn chờ xác nhận"), Map.entry("cancelForCustomer","Khách hủy đơn"),
         Map.entry("lockAccount","Khóa tài khoản đăng nhập"), Map.entry("unlockAccount","Mở khóa tài khoản đăng nhập"),
+        Map.entry("deleteAccount","Xóa vĩnh viễn tài khoản khách"),
         Map.entry("adjust","Kiểm kê, điều chỉnh tồn"));
 
     @Bean

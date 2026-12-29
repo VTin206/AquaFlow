@@ -102,6 +102,12 @@ Khóa hoặc mở khóa tài khoản web của khách, chỉ `ADMIN`. Trả 204;
 Khóa làm mọi phiên đăng nhập hết hiệu lực ngay, mở khóa không khôi phục phiên cũ. Hồ sơ, đơn, công nợ và sổ vỏ không đổi;
 dùng được cả với hồ sơ đã lưu trữ. 404 khi không có khách, 409 khi khách chưa có tài khoản web. Có ghi nhật ký hoạt động.
 
+### `DELETE /api/v1/admin/customers/{id}/account`
+
+Xóa vĩnh viễn tài khoản web cùng hồ sơ và địa chỉ của khách **chưa phát sinh gì**, chỉ `ADMIN`. Trả 204, không khôi phục được;
+email và số điện thoại đăng ký lại được. 404 khi không có khách; 409 khi khách chưa có tài khoản web, hoặc đã có đơn (kể cả đơn hủy),
+sổ vỏ, tiền cọc, tin nhắn hay đơn nháp đặt qua tin nhắn. Nhật ký vẫn giữ, các dòng do chính khách tạo không còn tên người làm.
+
 ## Công nợ, sổ vỏ và phiếu nhập
 
 Cùng dạng trang `{ items, page, size, total, totalPages }` (`page` từ 0, `size` 1–100, mặc định 20; sai thì 400).

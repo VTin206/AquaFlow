@@ -16,7 +16,7 @@ import { amountDue, paymentLabel, type Order } from '@/features/orders/types'
 import { useIntakeAddresses } from '@/features/orders/useOrderIntake'
 import { LiveCustomerAddresses } from '@/features/live/LiveCustomerAddresses'
 import { customerCode, type Customer } from '../types'
-import { useCustomer, useDeactivateCustomer, useLockCustomerAccount } from '../useCustomers'
+import { useCustomer, useDeactivateCustomer, useDeleteCustomerAccount, useLockCustomerAccount } from '../useCustomers'
 import { LiveBottleLedger } from '../LiveBottleLedger'
 
 type CustomerDrawerProps = {
@@ -30,9 +30,10 @@ type CustomerDrawerProps = {
 export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: CustomerDrawerProps) {
   const { message, modal } = App.useApp()
   const { data: customer } = useCustomer(customerId)
-  const { data: customerOrders = [], isPending: loadingOrders } = useCustomerOrders(customerId)
+  const { data: customerOrders = [], isSuccess: ordersLoaded, isPending: loadingOrders } = useCustomerOrders(customerId)
   const deactivate = useDeactivateCustomer()
   const lockAccount = useLockCustomerAccount()
+  const deleteAccount = useDeleteCustomerAccount()
   const confirm = useConfirm()
   const staff = useStaff()
   const [managingAddresses, setManagingAddresses] = useState(false)
@@ -104,6 +105,32 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
       message.success(`Đã ${locked ? 'khóa' : 'mở khóa'} tài khoản của ${customer.name}.`)
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Không đổi được trạng thái tài khoản.')
+    }
+  }
+
+  // Danh sách đơn gồm cả đơn đã hủy (số đơn thì không); BE vẫn kiểm tra lại toàn bộ trước khi xóa.
+  const unused = ordersLoaded && !customerOrders.length && !customer.orders && !customer.bottlesHeld && !customer.depositHeld
+  const removeAccount = async () => {
+    const ok = await confirm({
+      title: `Xóa vĩnh viễn tài khoản của ${customer.name}?`,
+      content: (
+        <>
+          <p>
+            Tài khoản <strong>{account?.email}</strong>, hồ sơ và địa chỉ của khách bị xóa hẳn, <strong>không khôi phục được</strong>.
+          </p>
+          <p>Khách đăng ký lại được bằng email này. Chỉ muốn chặn đăng nhập thì khóa tài khoản.</p>
+        </>
+      ),
+      okText: 'Xóa vĩnh viễn',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      await deleteAccount.mutateAsync(customer.id)
+      message.success(`Đã xóa vĩnh viễn tài khoản của ${customer.name}.`)
+      onClose()
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không xóa được tài khoản.')
     }
   }
 
@@ -182,6 +209,17 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
                         ]
                       : []),
                     { key: 'archive', label: 'Lưu trữ hồ sơ', danger: true, disabled: deactivate.isPending, onClick: archive },
+                    ...(account && unused && staff && can(staff.role, 'deleteCustomerAccount')
+                      ? [
+                          {
+                            key: 'delete',
+                            label: 'Xóa vĩnh viễn tài khoản',
+                            danger: true,
+                            disabled: deleteAccount.isPending,
+                            onClick: () => void removeAccount(),
+                          },
+                        ]
+                      : []),
                   ],
                 }}
               >

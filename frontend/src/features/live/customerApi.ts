@@ -75,5 +75,7 @@ export const customerApi = {
   summary: (id: number) => api.get<LiveCustomerSummary>(`/sales/customers/${id}`),
   /** Chỉ chủ cửa hàng. Khóa thì khách bị đăng xuất ngay và không đăng nhập lại được. */
   setAccountLocked: (id: number, locked: boolean) => api.post<void>(`/admin/customers/${id}/account/${locked ? 'lock' : 'unlock'}`),
+  /** Chỉ chủ cửa hàng. Xóa hẳn tài khoản và hồ sơ; BE từ chối (409) khi khách đã phát sinh đơn, vỏ, cọc hoặc tin nhắn. */
+  deleteAccount: (id: number) => api.delete<void>(`/admin/customers/${id}/account`),
   addresses: (customerId: number) => api.get<LiveAddress[]>(`/sales/customers/${customerId}/addresses`),
 }

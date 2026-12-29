@@ -190,6 +190,15 @@ export function useLockCustomerAccount() {
   })
 }
 
+/** Xóa hẳn tài khoản web cùng hồ sơ của khách chưa phát sinh gì. */
+export function useDeleteCustomerAccount() {
+  const invalidate = useInvalidateCustomers()
+  return useMutation({
+    mutationFn: (id: string) => customerApi.deleteAccount(Number(id)),
+    onSuccess: () => void invalidate(),
+  })
+}
+
 /** Khách đã lưu trữ (GET /sales/customers/archived). Bảng chỉ hiện tên, số điện thoại, khu vực nên không cần số đơn. */
 export function useArchivedCustomers() {
   const liveKey = useLiveKey()
