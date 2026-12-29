@@ -32,6 +32,10 @@ export type Customer = CustomerRecord & {
   lastOrderAt?: string
   /** Địa chỉ hiện trong danh sách: địa chỉ mặc định, bản thật tạm lấy địa chỉ giao của đơn gần nhất. */
   mainAddress?: string
+  /** Thời điểm tạo hồ sơ; với khách tự đăng ký là lúc đăng ký. */
+  createdAt?: string
+  /** Tài khoản khách tự đăng ký trên web; thiếu là chưa có tài khoản. */
+  account?: { email: string; locked: boolean }
 }
 
 export type CustomerDraft = Pick<CustomerRecord, 'name' | 'phone' | 'type' | 'area' | 'addresses' | 'note'>

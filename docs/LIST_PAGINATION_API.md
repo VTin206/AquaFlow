@@ -68,16 +68,18 @@ Toàn bộ lịch sử đơn của một khách, mới nhất trước, dạng n
 
 | Tham số | Ý nghĩa |
 |---|---|
-| `q` | Mã `KH-xxx`, tên, số điện thoại, khu vực, địa chỉ giao của đơn gần nhất |
+| `q` | Mã `KH-xxx`, tên, số điện thoại, khu vực, địa chỉ giao của đơn gần nhất, email tài khoản web |
 | `idle` | `all` (mặc định), `7`, `14`, `30`: chưa mua quá N ngày (ngày lịch giờ Việt Nam); `never`: chưa mua lần nào |
-| `sort` | `NAME` (mặc định), `ORDERS`, `LAST_ORDER`, `DEBT`, `BOTTLES` |
+| `account` | Bỏ trống: mọi khách; `WEB`: có tài khoản web; `LOCKED`: tài khoản đang bị khóa; `NONE`: chưa có tài khoản |
+| `sort` | `NAME` (mặc định), `ORDERS`, `LAST_ORDER`, `DEBT`, `BOTTLES`, `CREATED` |
 | `direction` | `ASC` (mặc định) hoặc `DESC`. Khách chưa mua lần nào coi là nhỏ nhất. Trùng giá trị thì theo tên. |
 
 ```json
 {
   "items": [{ "id": 3, "fullName": "Nguyễn Văn Đức", "phone": "0901234567", "...": "các trường CustomerResponse",
               "orderCount": 3, "lastOrderAt": "2026-11-10T08:00:00+07:00", "lastDeliveryAddress": "99 Lê Lợi",
-              "due": 50000, "bottlesHeld": 2, "depositHeld": 100000 }],
+              "due": 50000, "bottlesHeld": 2, "depositHeld": 100000,
+              "accountEmail": "duc@example.com", "accountStatus": "ACTIVE" }],
   "page": 0, "size": 20, "total": 1, "totalPages": 1,
   "totals": { "customers": 120, "due": 1500000, "bottlesHeld": 85, "depositHeld": 4250000 }
 }
@@ -90,6 +92,21 @@ Số liệu tính cùng quy tắc với các API cũ: `orderCount`/`lastOrderAt`
 ### `GET /api/v1/sales/customers/{id}`
 
 Trả một khách cùng dạng `items` ở trên (thêm trường so với `CustomerResponse` cũ, không bỏ trường nào).
+
+`accountEmail`/`accountStatus` (`ACTIVE`, `INACTIVE`) là tài khoản khách tự đăng ký trên web, cả hai `null` khi chưa có.
+Hồ sơ gắn với tài khoản quản trị (quản trị viên từng đặt hàng) coi như chưa có tài khoản khách.
+
+### `POST /api/v1/admin/customers/{id}/account/lock` và `/unlock`
+
+Khóa hoặc mở khóa tài khoản web của khách, chỉ `ADMIN`. Trả 204; gọi lại khi trạng thái không đổi thì không làm gì.
+Khóa làm mọi phiên đăng nhập hết hiệu lực ngay, mở khóa không khôi phục phiên cũ. Hồ sơ, đơn, công nợ và sổ vỏ không đổi;
+dùng được cả với hồ sơ đã lưu trữ. 404 khi không có khách, 409 khi khách chưa có tài khoản web. Có ghi nhật ký hoạt động.
+
+### `DELETE /api/v1/admin/customers/{id}/account`
+
+Xóa vĩnh viễn tài khoản web cùng hồ sơ và địa chỉ của khách **chưa phát sinh gì**, chỉ `ADMIN`. Trả 204, không khôi phục được;
+email và số điện thoại đăng ký lại được. 404 khi không có khách; 409 khi khách chưa có tài khoản web, hoặc đã có đơn (kể cả đơn hủy),
+sổ vỏ, tiền cọc, tin nhắn hay đơn nháp đặt qua tin nhắn. Nhật ký vẫn giữ, các dòng do chính khách tạo không còn tên người làm.
 
 ## Công nợ, sổ vỏ và phiếu nhập
 

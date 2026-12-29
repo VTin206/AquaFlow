@@ -58,20 +58,22 @@ public class CustomerController {
 
     @GetMapping
     @Operation(summary = "Search active customers",
-            description = "q matches code KH-xxx, name, phone, area and latest delivery address, ignoring Vietnamese accents. "
+            description = "q matches code KH-xxx, name, phone, area, latest delivery address and web account email, ignoring Vietnamese accents. "
                     + "idle: all | 7 | 14 | 30 (no order for more than N days) | never. "
-                    + "sort: NAME (default) | ORDERS | LAST_ORDER | DEBT | BOTTLES, direction: ASC (default) | DESC. "
+                    + "account: WEB (has a web account) | LOCKED | NONE. "
+                    + "sort: NAME (default) | ORDERS | LAST_ORDER | DEBT | BOTTLES | CREATED, direction: ASC (default) | DESC. "
                     + "totals covers all active customers.")
     public CustomerPageResponse search(
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String idle,
+            @RequestParam(required = false) CustomerQueryRepository.AccountFilter account,
             @RequestParam(required = false) CustomerQueryRepository.SortField sort,
             @RequestParam(required = false) Sort.Direction direction) {
         CustomerQueryRepository.Sort order = sort == null ? null
                 : new CustomerQueryRepository.Sort(sort, direction == Sort.Direction.DESC);
-        return customerService.search(q, idle, order, PageRequestParams.of(page, size));
+        return customerService.search(q, idle, account, order, PageRequestParams.of(page, size));
     }
 
     @GetMapping("/archived")

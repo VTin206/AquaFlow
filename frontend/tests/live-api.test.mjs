@@ -175,8 +175,8 @@ test('live API adapters match the backend contract and never fall back to demo d
   assert.deepEqual(await catalogApi.product('12'), product)
   assert.deepEqual(await catalogApi.suppliers(), [supplier])
   const lastQuery = () => new URL(requests.at(-1).url, 'http://local').searchParams
-  assert.deepEqual(await customerApi.page({ page: 0, size: 10, q: '  Bình  ', idle: '14', sort: { field: 'ORDERS', direction: 'DESC' } }), customerPage)
-  assert.deepEqual(Object.fromEntries(lastQuery()), { page: '0', size: '10', q: 'Bình', idle: '14', sort: 'ORDERS', direction: 'DESC' })
+  assert.deepEqual(await customerApi.page({ page: 0, size: 10, q: '  Bình  ', idle: '14', account: 'WEB', sort: { field: 'ORDERS', direction: 'DESC' } }), customerPage)
+  assert.deepEqual(Object.fromEntries(lastQuery()), { page: '0', size: '10', q: 'Bình', idle: '14', account: 'WEB', sort: 'ORDERS', direction: 'DESC' })
   // Không lọc thì không gửi tham số rỗng: BE hiểu là không lọc và sắp theo tên.
   await customerApi.page({ page: 0, size: 10, q: '  ', idle: 'all' })
   assert.deepEqual(Object.fromEntries(lastQuery()), { page: '0', size: '10' })

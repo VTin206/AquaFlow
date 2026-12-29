@@ -1,4 +1,5 @@
-import { Button, Select } from 'antd'
+import { Button, Select, Tag } from 'antd'
+import dayjs from 'dayjs'
 import type { ServerPagination } from '@/shared/utils/table'
 import type { CustomerCardSort } from '../useCustomers'
 import { Plus } from 'lucide-react'
@@ -36,6 +37,7 @@ export function CustomerCards({ customers, loading, emptyText, onProfile, onCrea
           onChange={onSortChange}
           options={[
             { value: 'recent', label: 'Mua gần đây trước' },
+            { value: 'newest', label: 'Mới tạo trước' },
             { value: 'idle', label: 'Lâu chưa mua trước' },
             { value: 'name', label: 'Tên: A → Z' },
             { value: 'debt' as const, label: 'Còn phải thu: cao trước' },
@@ -49,7 +51,9 @@ export function CustomerCards({ customers, loading, emptyText, onProfile, onCrea
             <span>{customerCode(customer)}</span>
             <span>{lastOrderLabel(customer.lastOrderAt)}</span>
           </div>
-          <h3>{customer.name}</h3>
+          <h3>
+            {customer.name} {customer.account?.locked && <Tag className="af-inactive-tag">Đã khóa</Tag>}
+          </h3>
           <p className="af-record-meta">
             {customer.phone && <a href={`tel:${customer.phone.replace(/[\s().-]/g, '')}`}>{formatPhone(customer.phone)}</a>}
             {(customer.mainAddress || customer.area) && <span>{customer.mainAddress || customer.area}</span>}
@@ -61,6 +65,10 @@ export function CustomerCards({ customers, loading, emptyText, onProfile, onCrea
             </dd>
             <dt>Vỏ đang giữ</dt>
             <dd>{customer.bottlesHeld} vỏ</dd>
+            <dt>Ngày tạo</dt>
+            <dd>{customer.createdAt ? dayjs(customer.createdAt).format('DD/MM/YYYY') : '—'}</dd>
+            <dt>Tài khoản web</dt>
+            <dd>{customer.account ? 'Có' : 'Chưa có'}</dd>
           </dl>
           <div className="af-record-actions">
             <ViewButton title="Xem hồ sơ" subject={customer.name} size="middle" onClick={() => onProfile(customer.id)} />

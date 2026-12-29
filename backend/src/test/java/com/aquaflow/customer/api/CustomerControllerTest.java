@@ -65,11 +65,11 @@ class CustomerControllerTest {
     void searchPassesQueryIdleAndPageAndReturnsTotals() throws Exception {
         CustomerSummary summary = new CustomerSummary(7L, "Nguyễn Văn Đức", "0901234567", null, "Cá nhân", null, null,
                 3, null, "99 Lê Lợi", new BigDecimal("50000"), 2, new BigDecimal("100000"));
-        when(customerService.search("duc", "14", new CustomerQueryRepository.Sort(CustomerQueryRepository.SortField.ORDERS, true), new PageRequestParams(2, 10)))
+        when(customerService.search("duc", "14", CustomerQueryRepository.AccountFilter.WEB, new CustomerQueryRepository.Sort(CustomerQueryRepository.SortField.ORDERS, true), new PageRequestParams(2, 10)))
                 .thenReturn(new CustomerPageResponse(List.of(summary), 2, 10, 21, 3,
                         new CustomerPageResponse.Totals(21, new BigDecimal("50000"), 2, new BigDecimal("100000"))));
 
-        mockMvc.perform(get(CUSTOMER_URL).param("q", "duc").param("idle", "14").param("sort", "ORDERS").param("direction", "DESC").param("page", "2").param("size", "10"))
+        mockMvc.perform(get(CUSTOMER_URL).param("q", "duc").param("idle", "14").param("account", "WEB").param("sort", "ORDERS").param("direction", "DESC").param("page", "2").param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(7))
                 .andExpect(jsonPath("$.items[0].orderCount").value(3))

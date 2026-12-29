@@ -102,6 +102,7 @@ class ListSearchPostgresIntegrationTest {
             jdbc.update("DELETE FROM orders WHERE id = ?", order);
         }
         jdbc.update("DELETE FROM customers WHERE id IN (?, ?)", duc, tran);
+        jdbc.update("DELETE FROM users WHERE email = ?", "customer-" + tag + "@list.test");
         jdbc.update("DELETE FROM products WHERE id = ?", product);
     }
 
@@ -179,7 +180,7 @@ class ListSearchPostgresIntegrationTest {
 
     @Test
     void customerSummariesCountNonCancelledOrdersAndPendingFreeDebt() {
-        CustomerPageResponse page = customerService.search("nguyen van duc " + tag, null, null, new PageRequestParams(0, 20));
+        CustomerPageResponse page = customerService.search("nguyen van duc " + tag, null, null, null, new PageRequestParams(0, 20));
 
         assertThat(page.items()).hasSize(1);
         CustomerSummary summary = page.items().get(0);
@@ -191,8 +192,8 @@ class ListSearchPostgresIntegrationTest {
         assertThat(page.totals().due()).isGreaterThanOrEqualTo(new BigDecimal("50000"));
         assertThat(page.totals().customers()).isGreaterThanOrEqualTo(2);
 
-        assertThat(customerIds(customerService.search("99 le loi " + tag, null, null, new PageRequestParams(0, 20)))).containsExactly(duc);
-        assertThat(customerIds(customerService.search("kh-" + String.format("%03d", duc), null, null, new PageRequestParams(0, 100))))
+        assertThat(customerIds(customerService.search("99 le loi " + tag, null, null, null, new PageRequestParams(0, 20)))).containsExactly(duc);
+        assertThat(customerIds(customerService.search("kh-" + String.format("%03d", duc), null, null, null, new PageRequestParams(0, 100))))
                 .contains(duc);
         assertThat(customerService.findSummary(tran)).hasValueSatisfying(empty -> {
             assertThat(empty.orderCount()).isZero();
@@ -203,13 +204,13 @@ class ListSearchPostgresIntegrationTest {
 
     @Test
     void idleFilterUsesLatestNonCancelledOrder() {
-        assertThat(customerIds(customerService.search(tag, "never", null, new PageRequestParams(0, 20)))).containsExactly(tran);
-        assertThat(customerIds(customerService.search(tag, "7", null, new PageRequestParams(0, 20)))).isEmpty();
-        assertThat(customerIds(customerService.search(tag, "all", null, new PageRequestParams(0, 20)))).containsExactly(duc, tran);
+        assertThat(customerIds(customerService.search(tag, "never", null, null, new PageRequestParams(0, 20)))).containsExactly(tran);
+        assertThat(customerIds(customerService.search(tag, "7", null, null, new PageRequestParams(0, 20)))).isEmpty();
+        assertThat(customerIds(customerService.search(tag, "all", null, null, new PageRequestParams(0, 20)))).containsExactly(duc, tran);
 
         jdbc.update("UPDATE orders SET created_at = created_at - INTERVAL '20 days' WHERE id IN (?, ?)", pendingToday, deliveredRecent);
-        assertThat(customerIds(customerService.search(tag, "14", null, new PageRequestParams(0, 20)))).containsExactly(duc);
-        assertThat(customerIds(customerService.search(tag, "30", null, new PageRequestParams(0, 20)))).isEmpty();
+        assertThat(customerIds(customerService.search(tag, "14", null, null, new PageRequestParams(0, 20)))).containsExactly(duc);
+        assertThat(customerIds(customerService.search(tag, "30", null, null, new PageRequestParams(0, 20)))).isEmpty();
     }
 
     @Test
@@ -222,8 +223,51 @@ class ListSearchPostgresIntegrationTest {
         assertThat(sorted(CustomerQueryRepository.SortField.NAME, true)).containsExactly(tran, duc);
     }
 
+    @Test
+    void accountFilterAndEmailSearchOnlyCountCustomerAccounts() {
+        long web = account(duc, "CUSTOMER", "ACTIVE");
+        // Quản trị viên từng đặt hàng cũng có hồ sơ khách, nhưng không tính là tài khoản khách.
+        jdbc.update("UPDATE customers SET user_id = ? WHERE id = ?", actor, tran);
+
+        assertThat(byAccount(CustomerQueryRepository.AccountFilter.WEB)).containsExactly(duc);
+        assertThat(byAccount(CustomerQueryRepository.AccountFilter.NONE)).containsExactly(tran);
+        assertThat(byAccount(CustomerQueryRepository.AccountFilter.LOCKED)).isEmpty();
+        assertThat(customerIds(customerService.search("CUSTOMER-" + tag + "@list.test", null, null, null, new PageRequestParams(0, 20))))
+                .containsExactly(duc);
+
+        jdbc.update("UPDATE users SET status = 'INACTIVE' WHERE id = ?", web);
+        assertThat(byAccount(CustomerQueryRepository.AccountFilter.LOCKED)).containsExactly(duc);
+        assertThat(customerService.findSummary(duc)).hasValueSatisfying(summary -> {
+            assertThat(summary.accountEmail()).isEqualTo("customer-" + tag + "@list.test");
+            assertThat(summary.accountStatus()).isEqualTo("INACTIVE");
+        });
+        assertThat(customerService.findSummary(tran)).hasValueSatisfying(summary -> {
+            assertThat(summary.accountEmail()).isNull();
+            assertThat(summary.accountStatus()).isNull();
+        });
+    }
+
+    @Test
+    void customersSortByCreationTime() {
+        jdbc.update("UPDATE customers SET created_at = NOW() - INTERVAL '3 days' WHERE id = ?", duc);
+        assertThat(sorted(CustomerQueryRepository.SortField.CREATED, true)).containsExactly(tran, duc);
+        assertThat(sorted(CustomerQueryRepository.SortField.CREATED, false)).containsExactly(duc, tran);
+    }
+
+    private List<Long> byAccount(CustomerQueryRepository.AccountFilter account) {
+        return customerIds(customerService.search(tag, null, account, null, new PageRequestParams(0, 20)));
+    }
+
+    private long account(long customer, String role, String status) {
+        long id = jdbc.queryForObject("INSERT INTO users(role_id,full_name,email,password_hash,status) VALUES "
+                + "((SELECT id FROM roles WHERE code=?),'List customer',?,'unused',?) RETURNING id",
+                Long.class, role, "customer-" + tag + "@list.test", status);
+        jdbc.update("UPDATE customers SET user_id = ? WHERE id = ?", id, customer);
+        return id;
+    }
+
     private List<Long> sorted(CustomerQueryRepository.SortField field, boolean descending) {
-        return customerIds(customerService.search(tag, null, new CustomerQueryRepository.Sort(field, descending), new PageRequestParams(0, 20)));
+        return customerIds(customerService.search(tag, null, null, new CustomerQueryRepository.Sort(field, descending), new PageRequestParams(0, 20)));
     }
 
     private OrderPageResponse search(String keyword) {

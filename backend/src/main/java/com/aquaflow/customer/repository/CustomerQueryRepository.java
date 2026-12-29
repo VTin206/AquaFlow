@@ -34,6 +34,19 @@ public class CustomerQueryRepository {
         }
     }
 
+    /** Lọc theo tài khoản web của khách: có tài khoản, tài khoản đang bị khóa, hoặc chưa có tài khoản. */
+    public enum AccountFilter {
+        WEB("account_status IS NOT NULL"),
+        LOCKED("account_status = 'INACTIVE'"),
+        NONE("account_status IS NULL");
+
+        private final String condition;
+
+        AccountFilter(String condition) {
+            this.condition = condition;
+        }
+    }
+
     private static final String SUMMARY = """
             WITH order_stats AS (
                 SELECT customer_id, COUNT(*) AS order_count, MAX(created_at) AS last_order_at
@@ -51,17 +64,22 @@ public class CustomerQueryRepository {
             ), deposits AS (
                 SELECT customer_id, SUM(CASE WHEN direction IN ('COLLECT', 'ADJUST_COLLECT') THEN amount ELSE -amount END) AS held
                 FROM deposit_transactions GROUP BY customer_id
+            ), accounts AS (
+                -- Quản trị viên từng đặt hàng cũng có hồ sơ khách; đó không phải tài khoản khách.
+                SELECT u.id, u.email, u.status FROM users u JOIN roles r ON r.id = u.role_id WHERE r.code = 'CUSTOMER'
             ), summary AS (
                 SELECT c.id, c.full_name, c.phone, c.created_at, c.customer_type, c.area, c.note,
                        COALESCE(s.order_count, 0) AS order_count, s.last_order_at,
                        a.delivery_address AS last_delivery_address,
-                       COALESCE(d.due, 0) AS due, COALESCE(bt.held, 0) AS bottles_held, COALESCE(dp.held, 0) AS deposit_held
+                       COALESCE(d.due, 0) AS due, COALESCE(bt.held, 0) AS bottles_held, COALESCE(dp.held, 0) AS deposit_held,
+                       ac.email AS account_email, ac.status AS account_status
                 FROM customers c
                 LEFT JOIN order_stats s ON s.customer_id = c.id
                 LEFT JOIN last_address a ON a.customer_id = c.id
                 LEFT JOIN debt d ON d.customer_id = c.id
                 LEFT JOIN bottles bt ON bt.customer_id = c.id
                 LEFT JOIN deposits dp ON dp.customer_id = c.id
+                LEFT JOIN accounts ac ON ac.id = c.user_id
                 WHERE c.active = TRUE
             )
             """;
@@ -74,7 +92,8 @@ public class CustomerQueryRepository {
                 rs.getString("customer_type"), rs.getString("area"), rs.getString("note"),
                 rs.getLong("order_count"), rs.getObject("last_order_at", OffsetDateTime.class),
                 rs.getString("last_delivery_address"), rs.getBigDecimal("due"),
-                rs.getLong("bottles_held"), rs.getBigDecimal("deposit_held"));
+                rs.getLong("bottles_held"), rs.getBigDecimal("deposit_held"),
+                rs.getString("account_email"), rs.getString("account_status"));
     };
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -92,7 +111,8 @@ public class CustomerQueryRepository {
         ORDERS("order_count"),
         LAST_ORDER("last_order_at"),
         DEBT("due"),
-        BOTTLES("bottles_held");
+        BOTTLES("bottles_held"),
+        CREATED("created_at");
 
         private final String expression;
 
@@ -116,9 +136,9 @@ public class CustomerQueryRepository {
         }
     }
 
-    public SummaryPage search(SearchKeyword keyword, IdleFilter idle, Sort sort, PageRequestParams page) {
+    public SummaryPage search(SearchKeyword keyword, IdleFilter idle, AccountFilter account, Sort sort, PageRequestParams page) {
         MapSqlParameterSource params = new MapSqlParameterSource();
-        String where = where(keyword, idle, params);
+        String where = where(keyword, idle, account, params);
         long total = jdbc.queryForObject(SUMMARY + "SELECT COUNT(*) FROM summary" + where, params, Long.class);
         if (total == 0 || page.offset() >= total) return new SummaryPage(List.of(), total);
         params.addValue("limit", page.size()).addValue("offset", page.offset());
@@ -142,13 +162,13 @@ public class CustomerQueryRepository {
                         rs.getLong("customers"), rs.getBigDecimal("due"), rs.getLong("bottles_held"), rs.getBigDecimal("deposit_held")));
     }
 
-    private static String where(SearchKeyword keyword, IdleFilter idle, MapSqlParameterSource params) {
+    private static String where(SearchKeyword keyword, IdleFilter idle, AccountFilter account, MapSqlParameterSource params) {
         List<String> conditions = new ArrayList<>();
         if (keyword != null) {
             params.addValue("keyword", keyword.text());
-            // Cùng các trường trang Khách hàng từng tìm: mã KH-xxx, tên, điện thoại, khu vực, địa chỉ giao gần nhất.
+            // Cùng các trường trang Khách hàng từng tìm: mã KH-xxx, tên, điện thoại, khu vực, địa chỉ giao gần nhất, email tài khoản web.
             String text = """
-                    (af_search_text(concat_ws(' ', 'KH-' || lpad(id::text, 3, '0'), full_name, phone, area, last_delivery_address))
+                    (af_search_text(concat_ws(' ', 'KH-' || lpad(id::text, 3, '0'), full_name, phone, area, last_delivery_address, account_email))
                          LIKE '%' || af_search_text(:keyword) || '%'""";
             if (keyword.phone() != null && !keyword.phone().isEmpty()) {
                 params.addValue("phone", keyword.phone());
@@ -162,6 +182,7 @@ public class CustomerQueryRepository {
             conditions.add("last_order_at IS NOT NULL AND CAST(:today AS date) - (last_order_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date > :days");
             params.addValue("today", today).addValue("days", days);
         }
+        if (account != null) conditions.add(account.condition);
         return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
     }
 }
