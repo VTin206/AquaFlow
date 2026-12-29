@@ -17,6 +17,8 @@ describe('fromSummary', () => {
       due: 50000,
       bottlesHeld: 2,
       depositHeld: 100000,
+      accountEmail: 'duc@example.test',
+      accountStatus: 'INACTIVE',
     })
     expect(mapped).toMatchObject({
       id: '7',
@@ -28,6 +30,8 @@ describe('fromSummary', () => {
       debt: 50000,
       bottlesHeld: 2,
       depositHeld: 100000,
+      createdAt: '2026-01-01T00:00:00Z',
+      account: { email: 'duc@example.test', locked: true },
     })
   })
 })

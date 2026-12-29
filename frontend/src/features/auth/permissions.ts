@@ -62,6 +62,8 @@ const actionRoles = {
   /** Kiểm kê (sửa tồn), hủy phiếu thu ghi nhầm: đổi số liệu kế toán nên chỉ chủ cửa hàng. */
   adjustStock: ['ADMIN'],
   voidPayment: ['ADMIN'],
+  /** Khóa/mở khóa tài khoản web của khách (BE: /api/v1/admin/customers). */
+  lockCustomerAccount: ['ADMIN'],
   /** Sửa đơn còn chờ xác nhận. */
   editOrder: ['ADMIN', 'SALES_STAFF'],
 } satisfies Record<string, RoleCode[]>

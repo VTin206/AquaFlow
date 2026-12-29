@@ -1039,6 +1039,16 @@ body {
   min-width: 0;
   max-width: 100%;
 }
+/* Tên dài đứng cạnh nhãn: chỉ tên bị cắt "…", nhãn luôn hiện đủ. */
+.af-cell-stack > .af-name-with-tag:has(> .af-cell-truncate) {
+  display: flex;
+}
+.af-name-with-tag > .af-cell-truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .af-inactive-tag.ant-tag {
   margin: 0;
   flex: none;
@@ -3708,6 +3718,18 @@ html:has(.af-shell) body {
 @media (max-width: 768px) {
   .af-customer-idle {
     width: 100%;
+  }
+  /* Hai ô lọc chung một dòng, ô tìm xuống dòng riêng để còn đủ rộng. */
+  .af-customer-filters {
+    flex-wrap: wrap;
+  }
+  .af-customer-filters .af-customer-idle {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+    width: auto;
+  }
+  .af-customer-filters .af-search {
+    flex: 1 1 100%;
   }
 }
 

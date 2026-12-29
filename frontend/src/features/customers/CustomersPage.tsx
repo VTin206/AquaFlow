@@ -26,10 +26,12 @@ import { CustomerFormModal } from './components/CustomerFormModal'
 import { CustomerCards } from './components/CustomerCards'
 import { customerCode, type Customer } from './types'
 import {
+  accountOptions,
   cardSortOrder,
   useActivateCustomer,
   useArchivedCustomers,
   useCustomerPage,
+  type AccountFilter,
   type CustomerCardSort,
   type CustomerSort,
 } from './useCustomers'
@@ -70,6 +72,7 @@ export function CustomersPage() {
   const [orderFor, setOrderFor] = useState<Customer | null>(null)
   // Lọc khách lâu chưa mua để gọi mời đặt nước.
   const [idle, setIdle] = useState<IdleFilter>('all')
+  const [account, setAccount] = useState<AccountFilter>('all')
   // Bảng sắp xếp theo cột (mặc định nhiều đơn trước), thẻ trên điện thoại có ô chọn riêng; BE sắp xếp trên toàn bộ khách.
   const sort = useColumnSort<Customer>({ key: 'orders', order: 'descend' })
   const [cardSort, setCardSort] = useState<CustomerCardSort>('recent')
@@ -77,7 +80,7 @@ export function CustomersPage() {
   const sortOrder = narrow ? cardSortOrder[cardSort] : (sort.state as CustomerSort)
   // Tìm ở BE: chờ ngừng gõ rồi mới gửi.
   const searched = useDebouncedValue(query)
-  const pageFilters = useMemo(() => ({ query: searched, idle, sort: sortOrder }), [searched, idle, sortOrder])
+  const pageFilters = useMemo(() => ({ query: searched, idle, account, sort: sortOrder }), [searched, idle, account, sortOrder])
   const filterKey = JSON.stringify(pageFilters)
   // Đổi bộ lọc hoặc cách sắp xếp thì về trang đầu và bỏ các khách đã tích; cỡ trang giữ nguyên.
   const [paging, setPaging] = useState({ filterKey, page: 0, size: tablePagination.defaultPageSize ?? 10 })
@@ -91,7 +94,7 @@ export function CustomersPage() {
     total: customersQuery.data?.total ?? 0,
     onChange: (next, size) => setPaging({ filterKey, page: next, size }),
   }
-  const filtered = Boolean(query.trim()) || idle !== 'all'
+  const filtered = Boolean(query.trim()) || idle !== 'all' || account !== 'all'
   // Khách đã tích được giữ khi lật trang (lưu cả hồ sơ để xuất Excel), xóa khi đổi bộ lọc.
   const [checkedState, setCheckedState] = useState<{ filterKey: string; customers: Customer[] }>({ filterKey, customers: [] })
   const checked = checkedState.filterKey === filterKey ? checkedState.customers : []
@@ -120,6 +123,8 @@ export function CustomersPage() {
       { title: 'Vỏ đang giữ', width: 12, format: 'count', value: (customer) => customer.bottlesHeld },
       { title: 'Tiền cọc đang giữ', width: 18, format: 'money', value: (customer) => customer.depositHeld },
       { title: 'Còn phải thu', width: 16, format: 'money', value: (customer) => customer.debt },
+      { title: 'Ngày tạo', width: 14, value: (customer) => (customer.createdAt ? dayjs(customer.createdAt).format('DD/MM/YYYY') : '') },
+      { title: 'Email tài khoản web', width: 28, value: (customer) => customer.account?.email ?? '' },
       { title: 'Ghi chú', width: 30, value: (customer) => customer.note },
     ]
     try {
@@ -190,18 +195,21 @@ export function CustomersPage() {
       ...sort.column('Khách hàng', 'name', 'text'),
       dataIndex: 'name',
       // Tên dài thì cắt "…" và hiện đủ khi rê chuột; phần dư của màn rộng dành cho cột địa chỉ.
-      width: 235,
+      width: 205,
       sorter: (a, b) => a.name.localeCompare(b.name, 'vi'),
       render: (_, customer) => (
         <div className="af-cell-stack">
-          <button
-            type="button"
-            className="af-link-button af-cell-truncate"
-            title={`Xem hồ sơ ${customer.name}`}
-            onClick={() => setProfileId(customer.id)}
-          >
-            {customer.name}
-          </button>
+          <span className="af-name-with-tag">
+            <button
+              type="button"
+              className="af-link-button af-cell-truncate"
+              title={`Xem hồ sơ ${customer.name}`}
+              onClick={() => setProfileId(customer.id)}
+            >
+              {customer.name}
+            </button>
+            {customer.account?.locked && <Tag className="af-inactive-tag">Đã khóa</Tag>}
+          </span>
           <small>
             {customer.phone ? (
               <a href={`tel:${customer.phone.replace(/\s/g, '')}`}>{formatPhone(customer.phone)}</a>
@@ -215,7 +223,7 @@ export function CustomersPage() {
     {
       title: 'Địa chỉ',
       key: 'address',
-      minWidth: 200,
+      minWidth: 150,
       render: (_, customer) => {
         const address = customer.mainAddress || customer.area
         return address ? (
@@ -230,7 +238,7 @@ export function CustomersPage() {
     {
       ...sort.column('Mua gần nhất', 'lastOrderAt', 'time'),
       dataIndex: 'lastOrderAt',
-      width: 145,
+      width: 144,
       sorter: (a, b) => (a.lastOrderAt ?? '').localeCompare(b.lastOrderAt ?? ''),
       render: (at: string | undefined, customer) => (
         <div className="af-cell-stack">
@@ -246,17 +254,29 @@ export function CustomersPage() {
       ),
     },
     {
+      ...sort.column('Ngày tạo', 'createdAt', 'time'),
+      dataIndex: 'createdAt',
+      width: 110,
+      sorter: (a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''),
+      render: (at: string | undefined, customer) => (
+        <div className="af-cell-stack">
+          <span title={at && dayjs(at).format('HH:mm DD/MM/YYYY')}>{at ? dayjs(at).format('DD/MM/YYYY') : '—'}</span>
+          {customer.account && <small title={customer.account.email}>Tài khoản web</small>}
+        </div>
+      ),
+    },
+    {
       ...sort.column('Còn phải thu', 'debt', 'number'),
       dataIndex: 'debt',
       align: 'right',
-      width: 150,
+      width: 136,
       sorter: (a, b) => a.debt - b.debt,
       render: (debt: number, customer) => <CustomerDebt debt={debt} orders={customer.orders} />,
     },
     {
       ...sort.column('Vỏ đang giữ', 'bottlesHeld', 'number'),
       dataIndex: 'bottlesHeld',
-      width: 145,
+      width: 130,
       sorter: (a, b) => a.bottlesHeld - b.bottlesHeld,
       render: (count: number, customer) => (
         <div className="af-cell-stack">
@@ -270,7 +290,7 @@ export function CustomersPage() {
     {
       title: 'Thao tác',
       key: 'action',
-      width: 150,
+      width: 132,
       fixed: 'right',
       render: (_, customer) => (
         <span className="af-row-actions">
@@ -340,15 +360,24 @@ export function CustomersPage() {
                 ]}
               />
               {/* Bộ lọc và ô tìm gom về bên phải như trang Đơn hàng. */}
-              <div className="af-toolbar-end">
+              <div className="af-toolbar-end af-customer-filters">
                 {view === 'active' && (
-                  <Select<IdleFilter>
-                    aria-label="Lọc theo lần mua gần nhất"
-                    className={`af-customer-idle ${filterOn(idle !== 'all')}`}
-                    value={idle}
-                    onChange={setIdle}
-                    options={idleOptions}
-                  />
+                  <>
+                    <Select<AccountFilter>
+                      aria-label="Lọc theo tài khoản web"
+                      className={`af-customer-idle ${filterOn(account !== 'all')}`}
+                      value={account}
+                      onChange={setAccount}
+                      options={accountOptions}
+                    />
+                    <Select<IdleFilter>
+                      aria-label="Lọc theo lần mua gần nhất"
+                      className={`af-customer-idle ${filterOn(idle !== 'all')}`}
+                      value={idle}
+                      onChange={setIdle}
+                      options={idleOptions}
+                    />
+                  </>
                 )}
                 <Input
                   allowClear
@@ -396,7 +425,7 @@ export function CustomersPage() {
                   </Button>
                 </BulkBar>
                 <Table<Customer>
-                  className="af-data-table af-table-flush af-table-dense"
+                  className="af-data-table af-table-flush af-table-dense af-table-snug"
                   size="middle"
                   rowKey="id"
                   columns={columns}

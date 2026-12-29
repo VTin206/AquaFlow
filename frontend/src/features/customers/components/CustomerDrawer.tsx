@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { App, Avatar, Button, Descriptions, Dropdown, Empty, Modal, Table, Tabs, Tag } from 'antd'
+import dayjs from 'dayjs'
+import { can } from '@/features/auth/permissions'
+import { useStaff } from '@/features/auth/useStaff'
+import { useConfirm } from '@/shared/components/confirm'
 import { modalTabBody, modalWidth } from '@/shared/utils/modal'
 import { Ellipsis, Pencil, Phone, ShoppingBag } from 'lucide-react'
 import { MapLink } from '@/shared/address/MapLink'
@@ -12,7 +16,7 @@ import { amountDue, paymentLabel, type Order } from '@/features/orders/types'
 import { useIntakeAddresses } from '@/features/orders/useOrderIntake'
 import { LiveCustomerAddresses } from '@/features/live/LiveCustomerAddresses'
 import { customerCode, type Customer } from '../types'
-import { useCustomer, useDeactivateCustomer } from '../useCustomers'
+import { useCustomer, useDeactivateCustomer, useLockCustomerAccount } from '../useCustomers'
 import { LiveBottleLedger } from '../LiveBottleLedger'
 
 type CustomerDrawerProps = {
@@ -28,6 +32,9 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
   const { data: customer } = useCustomer(customerId)
   const { data: customerOrders = [], isPending: loadingOrders } = useCustomerOrders(customerId)
   const deactivate = useDeactivateCustomer()
+  const lockAccount = useLockCustomerAccount()
+  const confirm = useConfirm()
+  const staff = useStaff()
   const [managingAddresses, setManagingAddresses] = useState(false)
   const [orderId, setOrderId] = useState<string | null>(null)
   const { addresses, isError: addressesFailed } = useIntakeAddresses(customer)
@@ -53,6 +60,9 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
             <strong>{customer.name}</strong> sẽ không còn trong danh sách và ô chọn khách khi tạo đơn.
           </p>
           <p>Đơn, công nợ và sổ vỏ cũ vẫn giữ nguyên.</p>
+          {customer.account && !customer.account.locked && (
+            <p>Khách vẫn đăng nhập được trên web. Muốn chặn đăng nhập thì khóa tài khoản trước khi lưu trữ.</p>
+          )}
         </div>
       ),
       centered: true,
@@ -70,6 +80,32 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
           },
         ),
     })
+
+  const { account } = customer
+  const toggleLock = async () => {
+    if (!account) return
+    const locked = !account.locked
+    const ok = await confirm({
+      title: `${locked ? 'Khóa' : 'Mở khóa'} tài khoản web của ${customer.name}?`,
+      content: locked ? (
+        <>
+          <p>Khách bị đăng xuất ngay trên mọi thiết bị và không đăng nhập được cho tới khi mở khóa.</p>
+          <p>Hồ sơ, đơn hàng, công nợ và sổ vỏ vẫn giữ nguyên.</p>
+        </>
+      ) : (
+        <p>Khách đăng nhập lại được bằng mật khẩu hoặc tài khoản Google đang dùng.</p>
+      ),
+      okText: locked ? 'Khóa tài khoản' : 'Mở khóa',
+      danger: locked,
+    })
+    if (!ok) return
+    try {
+      await lockAccount.mutateAsync({ id: customer.id, locked })
+      message.success(`Đã ${locked ? 'khóa' : 'mở khóa'} tài khoản của ${customer.name}.`)
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không đổi được trạng thái tài khoản.')
+    }
+  }
 
   // Chữ và nút "Quản lý địa chỉ" cùng một dòng, thẳng hàng với nhãn bên trái; có danh sách thì nút xuống dòng dưới.
   const addressView = (
@@ -133,7 +169,20 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
               <Dropdown
                 trigger={['click']}
                 menu={{
-                  items: [{ key: 'archive', label: 'Lưu trữ hồ sơ', danger: true, disabled: deactivate.isPending, onClick: archive }],
+                  items: [
+                    ...(account && staff && can(staff.role, 'lockCustomerAccount')
+                      ? [
+                          {
+                            key: 'lock',
+                            label: account.locked ? 'Mở khóa tài khoản web' : 'Khóa tài khoản web',
+                            danger: !account.locked,
+                            disabled: lockAccount.isPending,
+                            onClick: () => void toggleLock(),
+                          },
+                        ]
+                      : []),
+                    { key: 'archive', label: 'Lưu trữ hồ sơ', danger: true, disabled: deactivate.isPending, onClick: archive },
+                  ],
                 }}
               >
                 <Button icon={<Ellipsis size={16} />}>Thao tác khác</Button>
@@ -182,6 +231,23 @@ export function CustomerDrawer({ customerId, onClose, onEdit, onCreateOrder }: C
                     },
                     { key: 'area', label: 'Khu vực', children: customer.area || '—' },
                     { key: 'addresses', label: 'Địa chỉ giao', children: addressView },
+                    {
+                      key: 'account',
+                      label: 'Tài khoản web',
+                      children: account ? (
+                        <span className="af-name-with-tag">
+                          {account.email}
+                          <Tag color={account.locked ? 'default' : 'green'}>{account.locked ? 'Đã khóa' : 'Đang hoạt động'}</Tag>
+                        </span>
+                      ) : (
+                        'Chưa có'
+                      ),
+                    },
+                    {
+                      key: 'createdAt',
+                      label: 'Ngày tạo',
+                      children: customer.createdAt ? dayjs(customer.createdAt).format('HH:mm DD/MM/YYYY') : '—',
+                    },
                     { key: 'note', label: 'Ghi chú', children: customer.note || '—' },
                   ]}
                 />

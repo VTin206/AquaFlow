@@ -27,17 +27,25 @@ export type LiveCustomerSummary = LiveCustomer & {
   due: number
   bottlesHeld: number
   depositHeld: number
+  /** Tài khoản khách tự đăng ký trên web; trạng thái null là chưa có tài khoản. */
+  accountEmail: string | null
+  accountStatus: 'ACTIVE' | 'INACTIVE' | null
 }
 
 export type CustomerIdleFilter = 'all' | '7' | '14' | '30' | 'never'
 
-export type CustomerSortField = 'NAME' | 'ORDERS' | 'LAST_ORDER' | 'DEBT' | 'BOTTLES'
+/** Có tài khoản web, tài khoản đang bị khóa, chưa có tài khoản. */
+export type CustomerAccountFilter = 'WEB' | 'LOCKED' | 'NONE'
+
+export type CustomerSortField = 'NAME' | 'ORDERS' | 'LAST_ORDER' | 'DEBT' | 'BOTTLES' | 'CREATED'
 
 export type CustomerPageQuery = {
   page: number
   size: number
   q?: string
   idle?: CustomerIdleFilter
+  /** Bỏ trống: mọi khách. */
+  account?: CustomerAccountFilter
   /** Bỏ trống: theo tên A → Z. */
   sort?: { field: CustomerSortField; direction: 'ASC' | 'DESC' }
 }
@@ -53,16 +61,19 @@ export type CustomerPage = {
 }
 
 export const customerApi = {
-  page: ({ page, size, q, idle, sort }: CustomerPageQuery) =>
+  page: ({ page, size, q, idle, account, sort }: CustomerPageQuery) =>
     api.get<CustomerPage>('/sales/customers', {
       params: {
         page,
         size,
         ...(q?.trim() ? { q: q.trim() } : {}),
         ...(idle && idle !== 'all' ? { idle } : {}),
+        ...(account ? { account } : {}),
         ...(sort ? { sort: sort.field, direction: sort.direction } : {}),
       },
     }),
   summary: (id: number) => api.get<LiveCustomerSummary>(`/sales/customers/${id}`),
+  /** Chỉ chủ cửa hàng. Khóa thì khách bị đăng xuất ngay và không đăng nhập lại được. */
+  setAccountLocked: (id: number, locked: boolean) => api.post<void>(`/admin/customers/${id}/account/${locked ? 'lock' : 'unlock'}`),
   addresses: (customerId: number) => api.get<LiveAddress[]>(`/sales/customers/${customerId}/addresses`),
 }

@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api } from '@/shared/api/client'
 import { useStaff } from '@/features/auth/useStaff'
 import { invalidateLiveData } from '@/features/live/invalidateLiveData'
-import { customerApi, type CustomerSortField, type LiveCustomerSummary } from '@/features/live/customerApi'
+import { customerApi, type CustomerAccountFilter, type CustomerSortField, type LiveCustomerSummary } from '@/features/live/customerApi'
 import { initialsOf, type Customer, type CustomerDraft } from './types'
 import type { IdleFilter } from './lastOrder'
 
@@ -49,6 +49,8 @@ export const fromSummary = (summary: LiveCustomerSummary): Customer => ({
   mainAddress: summary.lastDeliveryAddress ?? undefined,
   bottlesHeld: summary.bottlesHeld,
   depositHeld: Number(summary.depositHeld),
+  createdAt: summary.createdAt ?? undefined,
+  account: summary.accountStatus ? { email: summary.accountEmail ?? '', locked: summary.accountStatus === 'INACTIVE' } : undefined,
 })
 
 const useLiveKey = () => {
@@ -63,23 +65,33 @@ export const customerSortFields = {
   lastOrderAt: 'LAST_ORDER',
   debt: 'DEBT',
   bottlesHeld: 'BOTTLES',
+  createdAt: 'CREATED',
 } as const satisfies Record<string, CustomerSortField>
 
 export type CustomerSortKey = keyof typeof customerSortFields
 export type CustomerSort = { key: CustomerSortKey; order: 'ascend' | 'descend' } | null
 
 /** Lựa chọn sắp xếp của thẻ khách trên điện thoại, ứng với cột sắp xếp gửi lên BE. */
-export type CustomerCardSort = 'recent' | 'idle' | 'name' | 'debt' | 'bottles'
+export type CustomerCardSort = 'recent' | 'newest' | 'idle' | 'name' | 'debt' | 'bottles'
 export const cardSortOrder: Record<CustomerCardSort, NonNullable<CustomerSort>> = {
   recent: { key: 'lastOrderAt', order: 'descend' },
+  newest: { key: 'createdAt', order: 'descend' },
   idle: { key: 'lastOrderAt', order: 'ascend' },
   name: { key: 'name', order: 'ascend' },
   debt: { key: 'debt', order: 'descend' },
   bottles: { key: 'bottlesHeld', order: 'descend' },
 }
 
+export type AccountFilter = 'all' | CustomerAccountFilter
+export const accountOptions: { value: AccountFilter; label: string }[] = [
+  { value: 'all', label: 'Mọi tài khoản' },
+  { value: 'WEB', label: 'Có tài khoản web' },
+  { value: 'LOCKED', label: 'Tài khoản bị khóa' },
+  { value: 'NONE', label: 'Chưa có tài khoản' },
+]
+
 /** `sort` rỗng: theo tên A → Z như trước khi có sắp xếp theo cột. */
-export type CustomerPageFilters = { query: string; idle: IdleFilter; sort?: CustomerSort }
+export type CustomerPageFilters = { query: string; idle: IdleFilter; account?: AccountFilter; sort?: CustomerSort }
 
 /** Một trang khách đã chuyển về kiểu giao diện; `totals` cộng trên mọi khách, không theo bộ lọc. */
 export type CustomerPageView = {
@@ -92,7 +104,8 @@ async function liveCustomerPage(filters: CustomerPageFilters, page: number, size
   const sort = filters.sort
     ? { field: customerSortFields[filters.sort.key], direction: filters.sort.order === 'descend' ? ('DESC' as const) : ('ASC' as const) }
     : undefined
-  const result = await customerApi.page({ page, size, q: filters.query, idle: filters.idle, sort })
+  const account = filters.account === 'all' ? undefined : filters.account
+  const result = await customerApi.page({ page, size, q: filters.query, idle: filters.idle, account, sort })
   return {
     customers: result.items.map(fromSummary),
     total: result.total,
@@ -168,13 +181,21 @@ export function useDeactivateCustomer() {
   })
 }
 
+/** Khóa/mở khóa tài khoản web của khách; hồ sơ, đơn và công nợ không đổi. */
+export function useLockCustomerAccount() {
+  const invalidate = useInvalidateCustomers()
+  return useMutation({
+    mutationFn: ({ id, locked }: { id: string; locked: boolean }) => customerApi.setAccountLocked(Number(id), locked),
+    onSuccess: () => invalidate(),
+  })
+}
+
 /** Khách đã lưu trữ (GET /sales/customers/archived). Bảng chỉ hiện tên, số điện thoại, khu vực nên không cần số đơn. */
 export function useArchivedCustomers() {
   const liveKey = useLiveKey()
   return useQuery({
     queryKey: [...customerKeys.all, 'archived', liveKey],
-    queryFn: async () =>
-      (await api.get<CustomerResponse[]>('/sales/customers/archived')).map((customer) => fromResponse(customer, 0)),
+    queryFn: async () => (await api.get<CustomerResponse[]>('/sales/customers/archived')).map((customer) => fromResponse(customer, 0)),
   })
 }
 
