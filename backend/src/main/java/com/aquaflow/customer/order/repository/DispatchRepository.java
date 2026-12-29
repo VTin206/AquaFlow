@@ -29,6 +29,11 @@ public class DispatchRepository {
         return findById(id).orElseThrow();
     }
 
+    public void delete(Long dispatchId) {
+        jdbc.update("DELETE FROM order_dispatch_items WHERE dispatch_id = ?", dispatchId);
+        jdbc.update("DELETE FROM order_dispatches WHERE id = ?", dispatchId);
+    }
+
     public List<DispatchResponse> findAllByOrderId(Long orderId) {
         return jdbc.query("SELECT * FROM order_dispatches WHERE order_id = ? ORDER BY dispatched_at DESC, id DESC", (rs, row) -> {
             Long id = rs.getLong("id");

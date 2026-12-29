@@ -67,4 +67,26 @@ public class StockDispatchService {
         }
         return result;
     }
+
+    /** Ngược của {@link #dispatch}: từng dòng về đúng lô đã xuất và được giữ lại cho đơn. Bên gọi đang khóa đơn. */
+    @Transactional
+    public void undo(Long orderId, List<DispatchedLine> lines, Long actorId) {
+        var held = reservations.findByOrderItemIdIn(lines.stream().map(DispatchedLine::orderItemId).distinct().toList());
+        // Cùng thứ tự khóa sản phẩm/hạn dùng/lô với dispatch().
+        for (var line : lines.stream().sorted(Comparator.comparing(DispatchedLine::productId)
+                .thenComparing(DispatchedLine::expiresOn).thenComparing(DispatchedLine::batchId)).toList()) {
+            // Đơn giao lại có thể xuất lại đúng lô cũ: reservation mới nhất là của lần xuất này.
+            var reservation = held.stream()
+                    .filter(r -> r.getOrderItemId().equals(line.orderItemId()) && r.getBatch().getId().equals(line.batchId())
+                            && r.getQuantityDispatched() == line.quantity())
+                    .max(Comparator.comparing(StockReservation::getId))
+                    .orElseThrow(() -> new ConflictException("Không khớp hàng giữ của lô " + line.lotCode()));
+            var balance = balances.findForUpdateByBatchId(line.batchId())
+                    .orElseThrow(() -> new ConflictException("Không tìm thấy tồn kho của lô " + line.lotCode()));
+            balance.undoDispatch(line.quantity());
+            reservation.undoDispatch(line.quantity());
+            movements.save(new InventoryMovement(reservation.getBatch(), MovementType.RETURN, line.quantity(),
+                    MovementReferenceType.ORDER, orderId, "Hủy xuất kho, hàng chưa rời cửa hàng", actorId));
+        }
+    }
 }

@@ -76,6 +76,13 @@ public class InventoryBalance {
         reserved -= quantity;
     }
 
+    /** Ngược của {@link #dispatch}: hàng về lại kho và vẫn giữ cho đơn. */
+    public void undoDispatch(int quantity) {
+        requirePositive(quantity);
+        onHand += quantity;
+        reserved += quantity;
+    }
+
     /** Kiểm kê thấy nhiều hơn sổ: cộng thêm vào tồn. */
     public void adjustUp(int quantity) {
         requirePositive(quantity);

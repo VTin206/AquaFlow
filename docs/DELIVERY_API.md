@@ -70,7 +70,7 @@ Biên bản ghi số liệu bàn giao thực tế, chưa thay thế module thanh
 - Khởi hành yêu cầu nhân viên phụ trách active, có đơn và mọi đơn đã Dispatch. Chi tiết hàng lấy từ phiếu xuất gốc; không trừ tồn lần nữa.
 - Giao thành công: đơn `DELIVERED`, ghi thời gian nhận và số hàng đã giao; thanh toán giữ nguyên.
 - Giao thất bại: giữ `OUT_FOR_DELIVERY`, bật `delivery_failed`, lưu lý do. Có thể ghi lần giao tiếp trên cùng chuyến.
-- Hủy Trip hoặc bỏ đơn khỏi Trip trước Dispatch giải phóng Assignment và đưa đơn về `CONFIRMED`, vẫn giữ hàng, để sửa hoặc điều phối lại.
+- Hủy Trip hoặc bỏ đơn khỏi Trip khi chuyến còn `CREATED` giải phóng Assignment và đưa đơn về `CONFIRMED`, vẫn giữ hàng, để sửa, hủy hoặc điều phối lại. Đơn đã Dispatch thì hàng về lại đúng lô (thêm dòng `RETURN` trong sổ kho) và phiếu xuất của lần đó bị bỏ. Chuyến đã khởi hành thì không bỏ hay hủy được (`409`).
 - Đơn giao thất bại chỉ được xếp giao lại sau khi kho nhận và kiểm tra hàng hoàn; hàng bán được cần reservation mới, lịch sử Dispatch cũ được giữ nguyên.
 - Các thao tác ghi khóa chuyến; thêm đơn còn khóa đơn. Unique index ngăn một đơn xuất hiện ở hai chuyến hoạt động.
 

@@ -49,6 +49,7 @@ public class ActivityAuditConfig {
         Map.entry("updatePending","Sửa đơn chờ xác nhận"), Map.entry("cancelForCustomer","Khách hủy đơn"),
         Map.entry("lockAccount","Khóa tài khoản đăng nhập"), Map.entry("unlockAccount","Mở khóa tài khoản đăng nhập"),
         Map.entry("deleteAccount","Xóa vĩnh viễn tài khoản khách"),
+        Map.entry("undoForTrip","Hủy xuất kho, hàng về lại kho"),
         Map.entry("declineRedelivery","Khách không nhận, thôi giao lại"),
         Map.entry("adjust","Kiểm kê, điều chỉnh tồn"));
 
